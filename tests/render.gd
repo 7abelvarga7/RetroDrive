@@ -23,7 +23,9 @@ func run() -> void:
 		game.hud.map.resize_map(false)
 		match view:
 			"dialogue": game.interact()
-			"wheel": game.combat.wheel = true
+			"wheel":
+				game.combat.wheel = true
+				game.combat.select(Game.Combat.sector_center(Game.Combat.BAGEL))
 			"map": game.hud.map.resize_map(true)
 			"sunset":
 				game.pos = Game.Island.BEACH
@@ -69,6 +71,7 @@ func run() -> void:
 		await capture(game,view)
 	game.free()
 	await story_views()
+	await create_timer(0.4).timeout
 	quit(1 if failed else 0)
 
 func capture(game: Game,view: String) -> void:
@@ -86,6 +89,11 @@ func capture(game: Game,view: String) -> void:
 	for x in range(80,560,4):
 		for y in range(60,310,4):
 			colors[img.get_pixel(x,y).to_rgba32()] = true
+	if view == "wheel":
+		var point := Vector2i(Game.Combat.sector_center(Game.Combat.BAGEL))+Vector2i(0,7)
+		if img.get_pixelv(point).to_html(false) != game.hud.GOLD.to_html(false):
+			push_error("Missing selected bagel tile")
+			failed = true
 	if view == "freeze":
 		for x in range(90,550,6):
 			var sample := img.get_pixel(x,120)
@@ -157,6 +165,7 @@ func story_views() -> void:
 				arc.retry(game)
 			"crown": arc.choose(game,KEY_A)
 			"dawn":
+				arc.cash = 500
 				arc.beat = arc.Beat.DAWN
 				arc.ending = "anchor"
 				arc.retry(game)

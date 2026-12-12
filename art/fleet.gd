@@ -123,7 +123,7 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 				_:
 					var x := w*(0.49 if part == 2 else -0.49)
 					var paint_door := TRIM if kind == "cruiser" else c
-					if patch and part == 2:
+					if patch and part == 3:
 						paint_door = Color("2383ec")
 					m.box(Vector3(x,0.68,cab),Vector3(0.09,0.53,1.26),paint_door)
 					m.box(Vector3(x*1.05,0.82,cab-0.4),Vector3(0.09,0.07,0.24),CHROME)

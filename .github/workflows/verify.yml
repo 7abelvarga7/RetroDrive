@@ -35,6 +35,6 @@ jobs:
       - name: Inspect frames
         if: always()
         run: |
-          for frame in trailers booth pause ledger impound alley race dawn receipt airlift barricade change crown; do
+          for frame in trailers wheel dawn race approach map sunset alley; do
             echo "frame $frame $(base64 -w0 .godot/captures/$frame.png)"
           done
