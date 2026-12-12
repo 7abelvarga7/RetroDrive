@@ -78,6 +78,14 @@ func strike(game: Node,dir: Vector2) -> void:
 		return
 	marker = 0.17
 	if target is Car:
+		if slot>=3 and absf(dir.cross(target.pos-game.pos))>target.radius*0.56:
+			target.puncture()
+		if target.kind=="armored" and not target.door_open and (game.pos-target.pos).dot(target.forward())<0:
+			target.door_open = true
+			game.missions.cash += 500
+			game.missions.notify(game,"CASH +500")
+			for i in 12:
+				game.effects.particle(game.effects.cube(Color("93fc87")),target.position+Vector3.UP,Vector3(randf_range(-2,2),3,randf_range(-2,2)),1.6,true,Vector3(0.34,0.09,0.19))
 		target.damage(POWER[slot])
 		game.wanted.report(5)
 	elif target.has("hp"):

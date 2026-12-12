@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, fog_disabled;
 uniform sampler2D frame : hint_screen_texture, repeat_disable, filter_nearest;
 uniform sampler2D z_buffer : hint_depth_texture, repeat_disable, filter_nearest;
+uniform float dive = 0.0;
 uniform bool monochrome = false;
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1., 1.);
@@ -25,5 +26,5 @@ void fragment() {
 	if (monochrome) {
 		color = vec3(dot(color, vec3(0.26,0.62,0.12)));
 	}
-	ALBEDO = color;
+	ALBEDO = mix(color,color*vec3(0.24,0.75,0.93)+vec3(0.0,0.08,0.15),dive);
 }

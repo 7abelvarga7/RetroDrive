@@ -30,6 +30,10 @@ func _draw() -> void:
 	self_modulate.a = fade if not game.settings.active else 1.0
 	map.modulate.a = fade
 	map.visible = game.outcome == "" and not game.combat.wheel and not game.settings.active
+	if game.motor_pool.shop:
+		map.visible = false
+		game.motor_pool.draw(self)
+		return
 	if game.settings.active:
 		game.settings.draw(self)
 		return
@@ -187,6 +191,7 @@ func guide() -> void:
 	prompt = Language.get_text(prompt)
 	for station: Vector2 in game.regions.RAIL:
 		if game.pos.distance_to(station)<6: prompt = "E   BOARD MONORAIL"
+	if game.riding and game.motor_pool.at_shop(game.pos): prompt = "G   CUSTOMS"
 	if game.stream.aboard: prompt = "E   LEAVE MONORAIL"
 	if prompt != "":
 		panel(Rect2(313-prompt.length()*3,327,prompt.length()*6+14,19),INK)

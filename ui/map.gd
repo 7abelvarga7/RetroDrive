@@ -105,6 +105,12 @@ func _draw() -> void:
 
 func story_markers(story: RefCounted) -> void:
 	var turquoise := Color("51ffdb")
+	for garage: Vector2 in game.motor_pool.SHOPS:
+		game.hud.font.text(self,local(garage),"G",turquoise,1,true,true)
+	if game.riding and game.riding.kind=="submarine":
+		for i in game.motor_pool.WRECKS.size():
+			if not (game.motor_pool.treasure & (1<<i)):
+				game.hud.font.text(self,local(game.motor_pool.WRECKS[i]),"$",GOLD,1,true,true)
 	if story.garage_open or story.beat in [story.Beat.IMPOUND,story.Beat.DEACON]:
 		for zone: Rect2 in story.Props.ALLEYS:
 			var axis := Vector2.RIGHT if zone.size.x > zone.size.y else Vector2.DOWN

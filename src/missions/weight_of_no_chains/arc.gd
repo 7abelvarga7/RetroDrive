@@ -547,21 +547,7 @@ func gate_contact(game: Node,car: Car,previous: Vector2) -> void:
 			continue
 		var impact_speed := absf(car.velocity.dot(axis))
 		if beat == Beat.SMASH_GATES and car.kind in ["tow","garbage"] and impact_speed>=9:
-			broken |= 1<<i
-			game.audio.play("boom",-10)
-			game.shake = 4
-			for j in 8:
-				var debris: Vector3 = game.ground(Props.GATES[i])+Vector3.UP
-				game.effects.particle(game.effects.cube(Props.CORAL if j%2 else Props.WHITE),debris,Vector3(randf_range(-5,5),4+j*0.4,randf_range(-5,5)),1.6,true,Vector3(0.64,0.42,0.55))
-			_refresh(game)
-			if broken == ALL_GATES:
-				game.wanted.clear(game)
-				_go(Beat.PICKUP)
-				_grid(game)
-				_talk(game,"twilight")
-			else:
-				save()
-				notify(game,"LANE OPEN")
+			breach(game,i)
 			return
 		if offset.dot(axis)*car.velocity.dot(axis)<0:
 			car.pos = previous
@@ -720,3 +706,21 @@ func update(game: Node,dt: float) -> void:
 				_go(Beat.CHANGE)
 				_stinger(game)
 	last_pos = game.pos
+
+func breach(game: Node,i: int) -> void:
+	if beat != Beat.SMASH_GATES or broken & (1<<i): return
+	broken |= 1<<i
+	game.audio.play("boom",-10)
+	game.shake = 4
+	for j in 8:
+		var debris: Vector3 = game.ground(Props.GATES[i])+Vector3.UP
+		game.effects.particle(game.effects.cube(Props.CORAL if j%2 else Props.WHITE),debris,Vector3(randf_range(-5,5),4+j*0.4,randf_range(-5,5)),1.6,true,Vector3(0.64,0.42,0.55))
+	_refresh(game)
+	if broken == ALL_GATES:
+		game.wanted.clear(game)
+		_go(Beat.PICKUP)
+		_grid(game)
+		_talk(game,"twilight")
+	else:
+		save()
+		notify(game,"LANE OPEN")

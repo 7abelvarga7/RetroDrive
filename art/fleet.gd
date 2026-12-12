@@ -4,16 +4,15 @@ const Language := preload("res://ui/language.gd")
 const Glyphs := preload("res://art/letters.gd")
 const Geometry := preload("res://art/geometry.gd")
 # Width, length, roof height, maximum speed
-const SPECS := {
-	"pickup":[2.06,4.9,1.78,25.0], "compact":[1.7,3.4,1.48,21.0],
-	"sedan":[1.9,4.35,1.52,23.0], "taxi":[1.9,4.6,1.56,23.0],
-	"suv":[2.0,4.75,1.9,24.0], "van":[2.1,5.3,2.3,19.0],
-	"offroad":[2.1,4.0,1.96,22.0], "ambulance":[2.25,5.7,2.65,21.0],
-	"icecream":[2.16,5.0,2.55,19.0], "tow":[2.18,5.65,2.0,20.0],
-	"garbage":[2.4,6.5,2.95,16.0], "limo":[2.02,6.8,1.53,22.0],
-	"supercar":[2.0,4.55,1.19,34.0], "cruiser":[2.0,4.8,1.49,29.0],
-	"swat":[2.4,5.8,2.5,23.0], "seaplane":[1.54,7.8,2.48,32.0]
-}
+static var registry: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/vehicles.json"))
+static var SPECS: Dictionary = sizes()
+
+static func sizes() -> Dictionary:
+	var result := {}
+	for name: String in registry:
+		result[name] = registry[name]["size"]
+	return result
+
 const FINISH := ["eb5340","4e92d0","f6cb4b","40c4a6","b391e7","ff8c5c","fff0ce","2a3450"]
 const INK := Color("222337")
 const GLASS := Color("25425c")
@@ -30,6 +29,8 @@ func _init() -> void:
 	material.shader = preload("res://art/toon.gdshader")
 
 func paint(kind: String, index: int) -> Color:
+	if index >= 16: return Color(FINISH[index%8])
+	if kind == "firetruck": return RED
 	if kind in ["swat","limo","cruiser"]:
 		return INK
 	if kind in ["ambulance","icecream","seaplane"]:
@@ -52,12 +53,18 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 	var h: float = s[2]
 	var c := paint(kind,index)
 	var patch := kind == "pickup" and index == 10
-	var truck := kind in ["pickup","garbage","tow","van","icecream","ambulance","swat"]
+	var category: String = registry[kind].type
+	var style: int = registry[kind].get("style",0)
+	var truck := category == "truck"
 	var cab := l*0.18 if truck else (0.1 if kind == "supercar" else -0.1)
 	var roof := 1.58 if truck else l*(0.73 if kind in ["suv","compact","limo","offroad"] else 0.54)
 	var top := minf(h,2.0)
 	var belt := minf(0.94,h*0.56)
 	var hood := l*0.5-cab-roof*0.5
+	if category in ["bike","quad","boat","heli"] or (category == "plane" and kind != "seaplane"):
+		_special(m,kind,category,c,w,l,h)
+		cache[key] = m.build(material)
+		return cache[key]
 	if single == -1 and kind == "seaplane":
 		_plane(m)
 	elif single == -1:
@@ -111,6 +118,26 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 				m.box(Vector3(0,0.65+0.11*(i%2),i*0.29-1.6),Vector3(w,0.12,0.15),INK)
 		if kind == "offroad":
 			m.box(Vector3(0,1,-l/2),Vector3(0.85,0.85,0.32),INK)
+		if category == "exotic" or kind in ["rally","muscle","lowrider","drift","coupe","roadster","hatchback","convertible","wagon"]:
+			var accent := Color(FINISH[(index+3+style%4)%8])
+			for side in [-1,1]:
+				m.box(Vector3(side*w*0.49,0.4,0),Vector3(0.1,0.1+style*0.017,l*0.8),accent)
+				m.box(Vector3(side*(0.15+0.03*style),belt+0.11,l*0.375),Vector3(0.1+style*0.015,0.04,l*0.21),accent)
+			if style%3 != 0:
+				m.box(Vector3(0,top*0.78,-l*0.44),Vector3(w,0.13,0.31),INK)
+			if category == "exotic":
+				for j in 4:
+					m.box(Vector3(0,belt+0.11,-l*0.43+j*0.17),Vector3(w*0.67,0.06,0.09),INK)
+		if kind == "firetruck":
+			m.box(Vector3(0,h+0.12,-0.9),Vector3(0.9,0.36,2),TRIM)
+			m.box(Vector3(0,h+0.36,0.6),Vector3(0.38,0.38,2.6),BLUE)
+		if kind == "news":
+			m.box(Vector3(0,h+0.63,0),Vector3(1.45,1.22,0.2),TRIM,Basis(Vector3.RIGHT,-0.7))
+		if kind in ["armored","trailer","tanker","semi","bus","delivery"]:
+			for i in 5:
+				m.box(Vector3(0,h*0.68,-l*0.45+i*0.64),Vector3(w+0.12,0.68,0.35),GLASS if kind=="bus" else INK)
+			if kind == "tanker":
+				m.box(Vector3(0,h,-1),Vector3(1.9,0.7,3.3),GOLD,Basis.IDENTITY,Vector2(0.6,1))
 		if kind == "supercar":
 			m.box(Vector3(0,0.93,-1.92),Vector3(1.98,0.1,0.32),INK)
 			for x in [-0.7,0.7]:
@@ -167,3 +194,50 @@ func _plane(m: Geometry) -> void:
 		m.box(Vector3(side*1.1,0.24,0.6),Vector3(0.51,0.42,5.34),RED)
 		m.beam(Vector3(0,1.15,0),Vector3(side*1.1,0.33,0.5),0.18,INK)
 		m.beam(Vector3(0,1.15,0),Vector3(side*3.7,2.42,0.8),0.12,INK)
+
+func _special(m: Geometry,kind: String,category: String,c: Color,w: float,l: float,h: float) -> void:
+	match category:
+		"bike","quad":
+			var r := 0.84 if kind=="monster" else 0.36
+			m.box(Vector3(0,r*1.65,0),Vector3(w*0.7,r,l*0.85),c)
+			m.box(Vector3(0,r*2.3,-0.22),Vector3(w*0.62,r*0.46,l*0.38),INK)
+			m.box(Vector3(0,r*2.8,l*0.22),Vector3(w,0.12,0.13),CHROME)
+			m.box(Vector3(0,r*2.1,l*0.35),Vector3(w*0.72,r,0.32),c)
+			m.box(Vector3(0,r*2.12,l*0.42),Vector3(w*0.45,0.17,0.18),TRIM)
+			for axle in [-1,1]:
+				for side in ([0] if category=="bike" else [-1,1]):
+					var p := Vector3(w*0.42*side,r,l*0.31*axle)
+					for j in 4:
+						m.box(p,Vector3(r*0.78,2*r,r*0.77),INK,Basis(Vector3.RIGHT,j*PI/4))
+					m.box(p,Vector3(r*0.86,r,r),CHROME)
+			if kind in ["buggy","monster"]:
+				m.box(Vector3(0,r*2.74,0),Vector3(w*0.72,r*1.3,1.64),GLASS,Basis.IDENTITY,Vector2(0.78,0.73))
+				m.box(Vector3(0,r*3.4,0),Vector3(w*0.6,0.14,1.4),c)
+		"boat":
+			m.box(Vector3(0,0.25,0),Vector3(w*0.68,0.91,l*0.73),c,Basis.IDENTITY,Vector2(1.48,1.33))
+			m.box(Vector3(0,0.74,0),Vector3(w,0.18,l),TRIM)
+			m.box(Vector3(0,1,0),Vector3(w*0.73,h*0.55,l*0.45),GLASS,Basis.IDENTITY,Vector2(0.81,0.64))
+			if kind in ["coastguard","yacht","submarine"]:
+				m.box(Vector3(0,1+h*0.29,0),Vector3(w*0.68,0.23,l*0.35),c)
+				m.box(Vector3(0,h,0),Vector3(0.28,1.1,0.28),INK)
+			if kind=="airboat":
+				for i in 6:
+					m.box(Vector3(0,1.8,-2),Vector3(2,0.13,0.2),INK,Basis(Vector3.BACK,i*PI/6))
+		"heli","plane":
+			m.box(Vector3(0,1.26,0.42),Vector3(w,1.6,l*0.71),c,Basis.IDENTITY,Vector2(0.65,0.84))
+			m.box(Vector3(0,1.93,l*0.24),Vector3(w*0.89,1.1,2.4),GLASS,Basis.IDENTITY,Vector2(0.66,0.52))
+			m.box(Vector3(0,1.3,-l*0.35),Vector3(0.56,0.57,3.2),c)
+			m.box(Vector3(0,1.84,-l*0.49),Vector3(0.18,1.46,1.23),RED)
+			for side in [-1,1]:
+				m.box(Vector3(0.75*side,0.28,0),Vector3(0.21,0.53,3.5),INK)
+			if category=="heli":
+				m.box(Vector3(0,2.51,0),Vector3(0.28,1.15,0.28),CHROME)
+				m.box(Vector3(0,1.76,-l*0.49),Vector3(0.35,0.16,2.4),INK,Basis(Vector3.RIGHT,0.45))
+			else:
+				for side in [-1,1]:
+					var wing := Basis(Vector3.UP,side*(0.61 if kind=="jet" else 0.06))
+					m.box(Vector3(side*2.3,1.4,0),Vector3(5.8,0.23,1.6),c,wing)
+					if kind=="biplane":
+						m.box(Vector3(side*2.3,2.8,0),Vector3(5.8,0.21,1.6),RED,wing)
+						m.box(Vector3(side*4,2,0),Vector3(0.12,1.56,0.12),CHROME)
+				m.box(Vector3(0,1.46,-l*0.43),Vector3(4,0.16,1),RED)

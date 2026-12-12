@@ -49,6 +49,7 @@ var foliage_focus := Vector3.INF
 var knocked_down := 0.0
 const regions := preload("res://world/regions.gd")
 var stream := preload("res://world/stream.gd").new()
+var motor_pool := preload("res://simulation/motor_pool.gd").new()
 var weather := preload("res://world/weather.gd").new()
 var street_material := ShaderMaterial.new()
 
@@ -71,6 +72,7 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--classic"):
 		missions = Missions.new()
 	missions.setup(self)
+	motor_pool.setup(self)
 	hud.setup(self)
 	stream.focus(pos,true)
 	People.pose(player,pos,facing,0,0)
@@ -223,6 +225,9 @@ func _input(event: InputEvent) -> void:
 			if event.pressed and event.keycode == KEY_ENTER:
 				restart()
 			return
+		if motor_pool.shop:
+			if event.pressed: motor_pool.shop_key(self,event.keycode)
+			return
 		if settings.active or event.keycode == KEY_ESCAPE:
 			if event.pressed:
 				settings.handle(self,event.keycode)
@@ -259,8 +264,9 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_F11:
 			var window := get_window()
 			window.mode = Window.MODE_WINDOWED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
-		if event.keycode == KEY_E:
-			interact()
+		if event.keycode == KEY_G: motor_pool.open(self)
+		if event.keycode == KEY_F: motor_pool.action(self)
+		if event.keycode == KEY_E: interact()
 
 func nearest() -> Car:
 	var best := 3.85
@@ -271,7 +277,7 @@ func nearest() -> Car:
 		if car == missions.van and missions.stage <= Missions.Stage.CHASE:
 			continue
 		var d := pos.distance_to(car.pos)
-		if car.kind == "seaplane":
+		if car.category in ["boat","plane","heli"]:
 			d = maxf(0.0,d-1.3)
 		if d < best and not car.wreck and car.altitude < 0.5 and car.health > 0:
 			best = d
@@ -283,7 +289,9 @@ func interact() -> void:
 	if knocked_down > 0 or missions.interact(self):
 		return
 	if riding:
-		if riding.altitude < 0.5:
+		if riding.flying and riding.altitude>=0.5:
+			motor_pool.bail(self)
+		elif riding.altitude < 0.5:
 			leave()
 		return
 	riding = nearest()
@@ -300,12 +308,23 @@ func leave() -> void:
 	var landing := riding.pos + offset
 	if not Island.land(landing):
 		landing = riding.pos - offset
+	if riding.category=="boat":
+		for radius in range(1,9):
+			for j in 16:
+				var point := riding.pos+Vector2.from_angle(j*PI/8)*radius
+				if Island.land(point):
+					landing = point
+					break
+			if Island.land(landing): break
 	if riding.kind == "seaplane" and riding.pos.distance_to(Island.PIER) < 10:
 		landing = Island.PIER
 	if not Island.land(landing):
 		landing = Island.START
 	pos = island.resolve(landing,0.32,Island.START)
 	riding.pilot = ""
+	motor_pool.hitch = null
+	motor_pool.cables.hide()
+	weather.search.hide()
 	riding = null
 	player.visible = true
 
@@ -314,6 +333,9 @@ func axis(positive: Key, negative: Key) -> float:
 
 func _physics_process(dt: float) -> void:
 	hud.queue_redraw()
+	if motor_pool.shop and riding:
+		riding.rotation.y += dt*0.9
+		return
 	if settings.active or outcome != "" or missions.message != "" or hud.map.large:
 		return
 	if story and story.choosing: return
@@ -327,6 +349,7 @@ func _physics_process(dt: float) -> void:
 	daylight.update(self,dt)
 	stream.update(self,dt)
 	weather.update(self,dt)
+	motor_pool.update(self,dt)
 	knocked_down = maxf(0,knocked_down-dt)
 	if knocked_down <= 0 and not stream.aboard:
 		combat.update(self,dt)
@@ -337,10 +360,10 @@ func _physics_process(dt: float) -> void:
 		return
 	var input := Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W))
 	if riding:
-		if Input.is_key_pressed(KEY_SPACE) and riding.kind != "seaplane" and riding.velocity.length() > 7 and riding.skid_sound <= 0:
+		if Input.is_key_pressed(KEY_SPACE) and not riding.flying and riding.velocity.length() > 7 and riding.skid_sound <= 0:
 			riding.skid_sound = 0.32
 			audio.play("skid",-21)
-		riding.drive(dt,-input.y,input.x,riding.kind != "seaplane" and Input.is_key_pressed(KEY_SPACE),axis(KEY_SHIFT,KEY_CTRL))
+		riding.drive(dt,-input.y,input.x,not riding.flying and Input.is_key_pressed(KEY_SPACE),axis(KEY_SHIFT,KEY_CTRL))
 	elif not stream.aboard:
 		var walk := input.normalized().rotated(-PI/4)
 		var speed := 6.6 if Input.is_key_pressed(KEY_SHIFT) else 3.6
@@ -351,6 +374,7 @@ func _physics_process(dt: float) -> void:
 		pos = island.resolve(pos+walk*speed*dt,0.32,pos) if walk != Vector2.ZERO else pos
 		_on_foot_contacts()
 		People.pose(player,pos,facing,walk.length()*speed,clock,combat.aiming,knocked_down > 0.0)
+		player.position.y += maxf(0,motor_pool.air_time*4)
 	traffic.update(self,dt)
 	simulating.clear()
 	for car in cars:
@@ -361,7 +385,12 @@ func _physics_process(dt: float) -> void:
 		car.tick(dt)
 		if story and car == riding:
 			story.gate_contact(self,car,before)
-		if car.kind == "seaplane":
+		if car.category=="boat":
+			if Island.land(car.pos) and not regions.channel(car.pos):
+				car.pos = before
+				car.velocity *= -0.22
+			car.pos = car.pos.clamp(Vector2(-940,-1460),Vector2(940,416))
+		elif car.flying or car.altitude>1.5:
 			car.pos = car.pos.clamp(Vector2(-940,-1460),Vector2(940,416))
 		elif car.pos != before and not (story and car == story.junk and story.beat == Story.Beat.DECOY):
 			var corrected := _resolve_chassis(car,before)
@@ -377,6 +406,10 @@ func _physics_process(dt: float) -> void:
 						effects.particle(effects.cube(Color("ffc867") if i%2 else Color("87e0ff")),car.position+Vector3.UP,Vector3(randf_range(-4,4),4,randf_range(-4,4)),0.48,true,Vector3(0.12,0.1,0.28))
 					car.cooldown = 0.45
 					if car == riding:
+						if car.category in ["bike","quad"] and hit>12:
+							leave()
+							knocked_down = 1.3
+							hurt(18)
 						audio.play("impact")
 						shake = 2.5
 	_collisions()

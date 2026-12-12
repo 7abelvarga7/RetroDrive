@@ -4,6 +4,13 @@ const Fleet := preload("res://art/fleet.gd")
 signal fragment(car: MeshInstance3D, index: int)
 signal burst(car: MeshInstance3D)
 signal puff(at: Vector3, color: Color, size: float)
+var category := ""
+var mods := {}
+var trunk := {}
+var flat := false
+var door_open := false
+var flying := false
+var rotor: MeshInstance3D
 var kind: String
 var tint: int
 var fleet: Fleet
@@ -34,6 +41,18 @@ var stuck := 0.0
 func setup(bank: Fleet, model: String, at: Vector2, angle: float, paint: int) -> void:
 	fleet = bank
 	kind = model
+	category = Fleet.registry[kind].type
+	flying = category in ["plane","heli"]
+	flat = false
+	door_open = false
+	if category == "heli" and not rotor:
+		var blades := preload("res://art/geometry.gd").new()
+		for i in 2:
+			blades.box(Vector3.ZERO,Vector3(10,0.1,0.27),Fleet.INK,Basis(Vector3.UP,i*PI/2))
+		rotor = MeshInstance3D.new()
+		rotor.mesh = blades.build(bank.material)
+		rotor.position.y = 3.14
+		add_child(rotor)
 	pos = at
 	heading = angle
 	tint = paint
@@ -53,28 +72,41 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0) -> v
 	skid_sound = maxf(0,skid_sound-dt)
 	var nose := forward()
 	var speed := nose.dot(velocity)
-	var plane := kind == "seaplane"
+	var plane := flying
 	var heavy := kind in ["tow","garbage","swat","ambulance"]
 	var grip := 2.15 if drift else (3.5 if plane else 13.5)
+	if mods.has("DRIFT TIRES"): grip *= 0.72
+	if category=="boat": grip = 3.6
 	var previous_speed := speed
 	var turn := (1.23 if plane else 2.32) * (1.35 if drift else 1.0)
+	turn *= float(Fleet.registry[kind].steer)
 	turn *= clampf(absf(speed)/4.0,0,1) * (1.0-0.28*absf(speed)/speed_limit)
 	heading -= steer*turn*signf(speed)*dt
 	var accel := 17.0 if speed*pedal < 0 else 9.8
 	if speed*pedal >= 0:
 		accel *= 0.84 if heavy else (1.48 if kind == "supercar" else 1.19)
+	accel *= float(Fleet.registry[kind].accel)
+	if mods.has("TURBO"): accel *= 1.45
+	var limit := speed_limit*(1.25 if mods.has("ENGINE") else 1.0)
+	if mods.has("NITRO") and Input.is_key_pressed(KEY_SHIFT):
+		limit *= 1.5
+		accel *= 2.3
+	if flat:
+		limit *= 0.45
+		heading += dt*speed*0.08
+		grip = 1.1
 	var sideways := velocity - nose*speed
 	if drift:
 		speed = move_toward(speed,0,dt*10)
 	elif pedal != 0:
-		speed = move_toward(speed,speed_limit*pedal*(0.4 if pedal < 0 else 1.0),accel*dt)
+		speed = move_toward(speed,limit*pedal*(0.4 if pedal < 0 else 1.0),accel*dt)
 	else:
 		speed = move_toward(speed,0,dt*3.0)
 	velocity = (nose*speed + sideways).lerp(forward()*speed,1-exp(-grip*dt))
 	tilt = lerpf(tilt,steer*turn*(0.095 if plane else 0.055),1-exp(-dt*9))
 	pitch = lerpf(pitch,clampf((previous_speed-speed)*0.25,-0.055,0.073),1-exp(-dt*7))
 	if plane:
-		var goal := altitude + lift*9*dt if speed > 7 else 0.0
+		var goal := altitude + lift*9*dt if speed > 7 or category=="heli" else 0.0
 		altitude = move_toward(altitude,clampf(goal,0,13),dt*8)
 	elif drift and absf(speed) > 5:
 		slide -= dt
@@ -82,12 +114,24 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0) -> v
 			slide = 0.065
 			puff.emit(position-transform.basis.z*half_axis+Vector3.UP*0.25,Color("ded5c6"),0.32)
 
+func puncture() -> void:
+	if flying or category=="boat" or flat: return
+	flat = true
+	bounce = 2
+	heading += 0.14
+	puff.emit(position,Fleet.GOLD,0.42)
+
+func extinguish() -> void:
+	if not wreck and health<=48:
+		fuse = -1
+		health = 49
+
 func damage(amount: float) -> void:
 	if wreck or amount <= 0:
 		return
-	health = maxf(0,health-amount)
+	health = maxf(0,health-amount*(0.56 if mods.has("ARMOR") else 1.0))
 	bounce = minf(3.4,amount*0.11)
-	if kind != "seaplane":
+	if category in ["car","truck","exotic"]:
 		while lost < 4 and health <= 80-lost*20:
 			fragment.emit(self,lost)
 			lost += 1
@@ -104,6 +148,12 @@ func tick(dt: float) -> void:
 		pitch = move_toward(pitch,0,dt)
 	if pilot.is_empty() or fuse >= 0:
 		velocity = velocity.move_toward(Vector2.ZERO,dt*7)
+	if rotor: rotor.rotate_y(dt*27)
+	if flat and velocity.length()>3:
+		slide -= dt
+		if slide<=0:
+			slide = 0.13
+			puff.emit(position+transform.basis.x*radius,Fleet.GOLD,0.26)
 	pos += velocity*dt
 	bounce -= (spring*90+bounce*9)*dt
 	spring += bounce*dt
@@ -114,6 +164,7 @@ func tick(dt: float) -> void:
 			var source := position+Vector3.UP+transform.basis.z*half_axis
 			puff.emit(source,Color("453f59"),0.48)
 			if health <= 16:
+				puff.emit(source+Vector3.UP,Color("ffb41e"),0.16)
 				puff.emit(source,Color("ff6b21"),0.72)
 	if fuse >= 0:
 		fuse -= dt
