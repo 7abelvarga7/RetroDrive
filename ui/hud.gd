@@ -149,6 +149,8 @@ func status() -> void:
 		font.text(self,at,"911  %.1f"%game.sandbox.call_time,GOLD,1,true,true)
 	if game.sandbox.armor>0:
 		draw_rect(Rect2(530,21,game.sandbox.armor,2),Color("73deff"))
+	if game.life.station==3 and game.life.captions!="" and not game.missions.message:
+		font.text(self,Vector2(320,308),game.life.captions,GOLD,1,true,true)
 	if game.missions.notice > 0:
 		var alert := Language.get_text(game.missions.alert)
 		if not game.missions.alert_args.is_empty():

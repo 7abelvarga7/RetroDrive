@@ -97,6 +97,7 @@ func update(g: Node,dt: float) -> void:
 				node.hide()
 				g.audio.play("impact")
 				g.effects.puff(node.position+Vector3.UP,Regions.LEMON,0.74)
+				if i%4==0: g.audio.play("geyser",-11)
 				if i%4==0: sprays.append({"p":node.position,"life":4.0})
 	for i in range(sprays.size()-1,-1,-1):
 		var spray := sprays[i]

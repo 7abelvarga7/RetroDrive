@@ -17,6 +17,7 @@ var script_lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("
 var beat := Beat.LEDGER
 var ledger := ""
 var ending := ""
+var profile_writer: Callable
 var save_path := "user://weight_of_no_chains.json"
 var broken := 0
 var supplied := 0
@@ -86,6 +87,12 @@ func save() -> void:
 		return
 	var data := {"v":1,"beat":Beat.keys()[beat],"ledger":ledger,"ending":ending,
 		"cash":cash,"gates":broken,"drops":supplied,"disabled":disabled,"alarm":alarm}
+	if profile_writer.is_valid():
+		if not profile_writer.call(data):
+			notice = 4
+			alert = "CHECKPOINT WRITE FAILED"
+			alert_args = []
+		return
 	var temp := save_path+".tmp"
 	var file := FileAccess.open(temp,FileAccess.WRITE)
 	if file:
@@ -102,7 +109,7 @@ func restore(game: Node) -> void:
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 		if data is Dictionary and data.get("v") == 1 and Beat.has(data.get("beat","")):
 			beat = Beat[data.beat]
-			cash = clampf(float(data.get("cash",500)),0,9999999)
+			cash = clampf(float(data.get("cash",500)),0,999999999)
 			ledger = str(data.get("ledger",""))
 			ending = str(data.get("ending",""))
 			broken = int(data.get("gates",0)) & ALL_GATES

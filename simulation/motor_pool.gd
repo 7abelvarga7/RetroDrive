@@ -148,6 +148,7 @@ func action(g: Node) -> void:
 						return
 			g.missions.notify(g,"HITCH" if hook(g,car) else "NO LOAD IN RANGE")
 		"firetruck":
+			g.audio.play("spray",-14)
 			var target := car.pos+car.forward()*8
 			g.sandbox.quench(target)
 			for i in 16:
@@ -179,6 +180,7 @@ func action(g: Node) -> void:
 			g.weather.search.visible = not g.weather.search.visible
 		_:
 			if car.mods.has("HYDRAULICS") or car.kind=="lowrider":
+				g.audio.play("hydraulic",-13)
 				car.bounce = 12
 			elif car.category in ["bike","quad"]:
 				car.pitch = -0.65

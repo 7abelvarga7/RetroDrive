@@ -132,7 +132,7 @@ func enter(g: Node,name: String) -> void:
 	if name=="SAFEHOUSE":
 		m.box(Vector3(0,2,-6),Vector3(6,3,0.3),Color("284944"))
 		for i in 6: m.box(Vector3(i-2.5,2+sin(i)*0.6,-5.75),Vector3(0.78,0.74,0.1),Color("ffeccc"))
-	interior.mesh = m.build(g.street_material)
+	if DisplayServer.get_name()!="headless": interior.mesh = m.build(g.street_material)
 	interior.position = g.ground(ROOM)
 	interior.show()
 	clerk.show()

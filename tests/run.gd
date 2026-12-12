@@ -173,6 +173,7 @@ func run() -> void:
 	story_arc()
 	sandbox_checks()
 	regional_checks()
+	save_checks()
 	print("RetroDrive: %d checks, %d failed" % [count,errors])
 	quit(1 if errors else 0)
 
@@ -509,6 +510,11 @@ func check_language(game: Game) -> void:
 
 func sandbox_checks() -> void:
 	var game := fresh_game()
+	for key: String in game.audio.LENGTH.keys()+game.audio.MOTORS.keys():
+		check(game.audio.synth(key).data.size()>500,"PCM "+key)
+	for id in [1,2,3]:
+		var track := game.audio.program(id)
+		check(track.loop_end==track.data.size() and track.loop_end>64000,"radio "+str(id))
 	var sim := game.sandbox
 	check(Game.Combat.catalog.size()>=18 and sim.gear.size()>=10,"catalogs")
 	game.pos = Vector2(0,140)
@@ -611,3 +617,57 @@ func regional_checks() -> void:
 		check(c.side==i and c.point().is_finite(),"contract "+str(i))
 		c.stop_side(g)
 	g.free()
+
+func save_checks() -> void:
+	var path := "res://.godot/roundtrip.json"
+	if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
+	var g := fresh_game()
+	g.progress.path = path
+	g.progress.enabled = true
+	g.progress.setup(g)
+	g.story.beat = Beat.FREE
+	g.story.ending = "anchor"
+	g.story.ledger = "fudge"
+	g.story.cash = 54321.75
+	g.life.switch(g)
+	g.life.heroes[0].hair = 2
+	g.life.heroes[1].skills[4] = 33.25
+	g.life.owned.CLUB = true
+	g.life.discovered = [0,1,2,3]
+	g.life.post("NIGHT SHIFT")
+	g.life.station = 2
+	g.campaign.index = 3
+	g.campaign.step = 2
+	g.campaign.active = true
+	g.campaign.quiet = true
+	g.campaign.crew = 1
+	g.campaign.gear = true
+	g.sandbox.disguise = "VALET JACKET"
+	g.sandbox.inventory.MEDKIT = 1
+	var car := g.spawn("lowrider",Vector2(502,0),0.5,3)
+	car.mods.TURBO = true
+	car.trunk.COFFEE = 2
+	g.story._seat(g,car)
+	g.story.save()
+	check(FileAccess.file_exists(path),"atomic save")
+	g.free()
+	var restored: Game = Scene.instantiate()
+	restored.progress.path = path
+	root.add_child(restored)
+	restored.set_physics_process(false)
+	check(restored.story.beat==Beat.FREE and restored.story.ending=="anchor" and restored.story.ledger=="fudge","arc persistence")
+	check(restored.story.cash==54321.75 and restored.life.owned.has("CLUB"),"ownership")
+	check(restored.life.feed[0]=="NIGHT SHIFT" and restored.life.station==2 and restored.life.discovered.size()==4,"phone")
+	check(restored.life.current==1 and restored.life.heroes[0].hair==2 and restored.life.heroes[1].skills[4]==33.25,"both heroes")
+	check(restored.campaign.active and restored.campaign.step==2 and restored.campaign.index==3 and restored.campaign.gear and restored.campaign.quiet and restored.campaign.crew==1,"heist state")
+	check(restored.riding!=null and restored.riding.mods.has("TURBO") and restored.riding.trunk.COFFEE==2 and restored.motor_pool.garage.size()==1,"garage load")
+	check(restored.sandbox.inventory.MEDKIT==1 and restored.sandbox.disguise=="VALET JACKET","inventory load")
+	restored._physics_process(1.0/60)
+	restored.story.save()
+	check(not restored.progress.read(restored).is_empty(),"save after resume")
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	file.store_string("{}")
+	file.close()
+	check(restored.progress.read(restored).is_empty(),"reject invalid saves")
+	restored.free()
+	DirAccess.remove_absolute(path)

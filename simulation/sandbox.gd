@@ -346,4 +346,5 @@ func move(g: Node,walk: Vector2,speed: float,dt: float) -> void:
 		stroke -= dt
 		if stroke<=0:
 			stroke = 0.31
+			if walk!=Vector2.ZERO: g.audio.play("splash",-23)
 			g.effects.puff(g.ground(g.pos-walk*0.55),Color("cfffff"),0.37)

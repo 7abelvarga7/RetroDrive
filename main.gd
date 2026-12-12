@@ -53,6 +53,7 @@ var stream := preload("res://world/stream.gd").new()
 var sandbox := preload("res://simulation/sandbox.gd").new()
 var motor_pool := preload("res://simulation/motor_pool.gd").new()
 var weather := preload("res://world/weather.gd").new()
+var progress := preload("res://simulation/progress.gd").new()
 var life := preload("res://simulation/life.gd").new()
 var campaign := preload("res://simulation/campaign.gd").new()
 var street_material := ShaderMaterial.new()
@@ -75,6 +76,7 @@ func _ready() -> void:
 	scene.add_child(player)
 	if OS.get_cmdline_user_args().has("--classic"):
 		missions = Missions.new()
+	progress.prepare(self)
 	missions.setup(self)
 	motor_pool.setup(self)
 	sandbox.setup(self)
@@ -82,6 +84,7 @@ func _ready() -> void:
 	layers.setup(self)
 	life.setup(self)
 	campaign.setup(self)
+	progress.setup(self)
 	hud.setup(self)
 	stream.focus(pos,true)
 	People.pose(player,pos,facing,0,0)
@@ -265,6 +268,7 @@ func _input(event: InputEvent) -> void:
 				restart()
 			return
 		if life.phone:
+			if event.pressed: audio.play("ui",-21)
 			if event.pressed: life.phone_key(self,event.keycode)
 			return
 		if campaign.planning:
@@ -299,9 +303,18 @@ func _input(event: InputEvent) -> void:
 			if event.keycode == KEY_SPACE and event.pressed:
 				hud.map.atlas = not hud.map.atlas
 			return
+		if event.pressed and event.keycode==KEY_F5 and progress.enabled:
+			missions.notify(self,"GAME SAVED")
+			story.save()
+			return
+		if event.pressed and event.keycode==KEY_F9 and progress.enabled:
+			if not progress.read(self).is_empty(): get_tree().reload_current_scene()
+			else: missions.notify(self,"NO VALID SAVE")
+			return
 		if event.keycode == KEY_P and event.pressed and not combat.wheel and not sandbox.prison and life.inside=="":
 			audio.motor(false,0)
 			life.option = 0
+			audio.play("phone",-13)
 			life.phone = true
 			return
 		if event.keycode == KEY_R and event.pressed and not sandbox.prison:
@@ -435,6 +448,8 @@ func _physics_process(dt: float) -> void:
 		if Time.get_ticks_msec()-life.tab>=200: combat.select(pixels.get_mouse_position())
 		return
 	clock += dt
+	progress.update(self,dt)
+	audio.tune(self)
 	if life.inside!="":
 		var walk := Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W)).normalized().rotated(-PI/4)
 		if walk!=Vector2.ZERO: facing = walk
@@ -538,7 +553,7 @@ func _physics_process(dt: float) -> void:
 			car.position.y += regions.elevation(car.pos,absf(car.forward().y)>0.66)
 	if riding:
 		pos = riding.pos
-	audio.motor(outcome == "" and riding != null,riding.velocity.length() if riding else 0)
+	audio.motor(outcome == "" and riding != null,riding.velocity.length() if riding else 0,("jet" if riding.kind=="jet" else riding.category) if riding else "motor")
 	effects.update(dt)
 	follow(dt)
 
@@ -625,6 +640,10 @@ func _collisions() -> void:
 
 func _by_x(a: Car,b: Car) -> bool:
 	return a.pos.x < b.pos.x
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and progress.enabled and outcome.is_empty():
+		story.save()
 
 func _exit_tree() -> void:
 	# Release instance references while the 4.3 dummy renderer still owns mesh storage.

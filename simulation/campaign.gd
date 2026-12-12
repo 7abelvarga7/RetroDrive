@@ -26,7 +26,7 @@ func setup(g: Node) -> void:
 	for x in [-2,2]:
 		m.box(Vector3(x,1.6,0),Vector3(0.14,3.2,0.14),Color("ffce53"))
 	m.box(Vector3(0,3.2,0),Vector3(4,0.2,0.2),Color(0.14,1,0.84,0.07))
-	gate.mesh = m.build(g.fleet.material)
+	if DisplayServer.get_name()!="headless": gate.mesh = m.build(g.fleet.material)
 	gate.hide()
 	g.scene.add_child(gate)
 

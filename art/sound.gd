@@ -3,9 +3,23 @@ var sounds := {}
 var players: Array[AudioStreamPlayer] = []
 var channel := 0
 var engine := AudioStreamPlayer.new()
+var radio := AudioStreamPlayer.new()
+var station := 0
+var ticker := -1
+var profile := "motor"
+const MOTORS := {"motor":65,"bike":125,"truck":45,"boat":80,"heli":25,"plane":95,"jet":285}
+const LENGTH := {"impact":0.2,"pop":0.09,"boom":0.85,"ring":0.36,"skid":0.28,"siren":0.7,"jingle":1.25,
+	"spray":0.74,"geyser":2.2,"splash":0.21,"hydraulic":0.33,"phone":0.19,"ui":0.065}
+const NEWS := ["TALK 88  /  NOW CHARGING FOR THE FREEWAY","WEATHER  /  SUNNY WITH A CHANCE OF TOLLS","DOT'S  /  THE HOLE IN YOUR BAGEL IS FREE","TRAFFIC  /  THE TRAIN IS WINNING"]
+
 
 func _ready() -> void:
-	for key: String in ["impact","pop","boom","ring","siren","motor","skid","jingle"]:
+	add_child(radio)
+	radio.volume_db = -17
+	if DisplayServer.get_name()=="headless":
+		add_child(engine)
+		return
+	for key: String in LENGTH.keys()+MOTORS.keys():
 		sounds[key] = synth(key)
 	for i in 8:
 		var player := AudioStreamPlayer.new()
@@ -19,7 +33,8 @@ func synth(key: String) -> AudioStreamWAV:
 	var sample := AudioStreamWAV.new()
 	sample.format = AudioStreamWAV.FORMAT_8_BITS
 	sample.mix_rate = 16000
-	var length: float = {"impact":0.2,"pop":0.09,"boom":0.85,"ring":0.36,"motor":0.4,"skid":0.28,"siren":0.7,"jingle":1.25}[key]
+	var length: float = LENGTH.get(key,0.4)
+	var is_engine := MOTORS.has(key)
 	var data := PackedByteArray()
 	var noise := RandomNumberGenerator.new()
 	noise.seed = 34
@@ -35,8 +50,10 @@ func synth(key: String) -> AudioStreamWAV:
 			hz = [523,659,784][mini(2,int(f*3))]
 		if key == "siren":
 			hz = 550+sin(f*TAU)*151
-		if key == "motor":
-			hz = 65
+		if is_engine: hz = MOTORS[key]
+		if key=="hydraulic": hz = 140+350*f
+		if key=="phone": hz = 830 if f<0.45 else 1245
+		if key=="ui": hz = 960-160*f
 		if key == "skid":
 			hz = 830+sin(f*23)*70
 		phase += hz/16000.0
@@ -45,13 +62,18 @@ func synth(key: String) -> AudioStreamWAV:
 		var wave := signf(sin(TAU*phase))*0.32
 		if key in ["impact","pop","boom","skid"]:
 			wave += 0.64*hiss
-		if key != "motor":
+		if key in ["spray","geyser","splash"]:
+			wave = hiss*(0.51+0.16*sin(f*18))+sin(t*TAU*(410-125*f))*0.08
+		if not is_engine:
 			wave *= pow(1-f,1.5)
 		else:
 			wave += 0.14*sin(phase*TAU*1.5)
+			if key=="heli": wave *= 0.38+0.62*absf(sin(t*TAU*5))
+			if key in ["boat","jet"]: wave = wave*0.64+hiss*0.18
+			if key=="truck": wave += 0.15*sin(phase*PI)
 		data.append(int(wave*112)&255)
 	sample.data = data
-	if key == "motor":
+	if is_engine:
 		sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		sample.loop_end = data.size()
 	return sample
@@ -66,11 +88,61 @@ func play(key: String, db := -8.0, pitch_scale := 1.0) -> void:
 	player.play()
 	channel = (channel+1)%players.size()
 
-func motor(active: bool, speed: float) -> void:
+func motor(active: bool, speed: float,kind := "motor") -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	if active and profile!=kind:
+		profile = kind
+		engine.stream = sounds.get(kind,sounds.motor)
 	if active and not engine.playing:
 		engine.play()
 	elif not active and engine.playing:
 		engine.stop()
-	engine.pitch_scale = 0.74+absf(speed)*0.077
+	engine.pitch_scale = minf(2.6,0.74+absf(speed)*(0.024 if kind in ["plane","jet","heli"] else 0.063))
+
+func program(channel_id: int) -> AudioStreamWAV:
+	var sample := AudioStreamWAV.new()
+	sample.mix_rate = 12000
+	sample.format = AudioStreamWAV.FORMAT_8_BITS
+	var data := PackedByteArray()
+	var beat := 1500 if channel_id!=2 else 1350
+	data.resize(64*beat)
+	var notes := [0,7,12,15,10,7,14,12]
+	var bass := [110.0,82.41,98.0,73.42]
+	var noise := RandomNumberGenerator.new()
+	noise.seed = channel_id
+	for i in data.size():
+		var tick := i/beat
+		var t := float(i%beat)/12000
+		var env := 1.0-float(i%beat)/beat
+		var root: float = bass[tick/16]
+		var hz := root*pow(2.0,notes[tick%8]/12.0)
+		var voice := sin(t*TAU*hz)
+		var wave := 0.19*sin(t*TAU*root)*env
+		if channel_id==1:
+			wave += (0.23*voice+0.14*sin(t*TAU*hz*2.01))*env
+		elif channel_id==2:
+			wave += clampf((sin(t*TAU*root*2)+sin(t*TAU*root*3))*0.3,-0.32,0.32)*env
+		elif tick%7<5:
+			wave = (0.3*voice+0.13*sin(t*TAU*(500+tick%5*97)))*sin(PI*env)
+		if channel_id!=3:
+			if tick%4==0: wave += 0.45*sin(t*TAU*(115-550*t))*env*env
+			if tick%2==0: wave += noise.randf_range(-1,1)*pow(env,6)*(0.35 if tick%8==4 else 0.12)
+		data[i] = clampi(int(wave*116),-127,127)&255
+	sample.data = data
+	sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	sample.loop_end = data.size()
+	return sample
+
+func tune(g: Node) -> void:
+	if station!=g.life.station:
+		station = g.life.station
+		ticker = -1
+		radio.stop()
+		if station!=0 and DisplayServer.get_name()!="headless":
+			if not sounds.has(station): sounds[station] = program(station)
+			radio.stream = sounds[station]
+			radio.play()
+	if station==3 and int(g.clock/6)!=ticker:
+		ticker = int(g.clock/6)
+		g.life.captions = NEWS[ticker%NEWS.size()]
