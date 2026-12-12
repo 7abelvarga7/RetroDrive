@@ -43,7 +43,8 @@ func update(game: Node,dt: float) -> void:
 
 func strike(game: Node,dir: Vector2) -> void:
 	var action: Dictionary = catalog[slot]
-	cooldown = action.delay
+	game.life.train(1,0.35)
+	cooldown = float(action.delay)*(1.0-float(game.life.heroes[game.life.current].skills[1])*0.001-(0.05 if game.life.current==0 else 0.0))
 	if slot == BAGEL:
 		toss(game,dir)
 		return

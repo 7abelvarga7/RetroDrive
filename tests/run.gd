@@ -172,6 +172,7 @@ func run() -> void:
 	game.free()
 	story_arc()
 	sandbox_checks()
+	regional_checks()
 	print("RetroDrive: %d checks, %d failed" % [count,errors])
 	quit(1 if errors else 0)
 
@@ -542,3 +543,71 @@ func sandbox_checks() -> void:
 	game.interact()
 	check(not sim.prison and game.wanted.stars==2,"breakout")
 	game.free()
+
+func regional_checks() -> void:
+	var g := fresh_game()
+	var c := g.campaign
+	c.start(g)
+	check(not c.active,"Act 1 before expansion")
+	for venue: String in g.life.VENUES:
+		var entrance: Vector2 = g.life.VENUES[venue]
+		check(Game.Island.land(entrance) and g.island.resolve(entrance,0.32,Vector2.INF).distance_to(entrance)<2.8,"entry "+venue)
+	var start := g.pos
+	press(g,KEY_TAB)
+	press_release(g,KEY_TAB)
+	check(g.life.current==1 and g.pos!=start,"Tab switches to Mari")
+	g.life.train(4,5)
+	press(g,KEY_TAB)
+	press_release(g,KEY_TAB)
+	check(g.life.current==0 and g.pos==start and g.life.heroes[1].skills[4]==5,"return to Jason")
+	g.story.beat = Beat.FREE
+	g.pos = g.life.VENUES.SAFEHOUSE
+	press(g,KEY_H)
+	g.pos = g.life.ROOM
+	press(g,KEY_F)
+	check(g.life.owned.has("SAFEHOUSE"),"safehouse deed")
+	press(g,KEY_E)
+	press(g,KEY_P)
+	g.life.app = 1
+	press(g,KEY_ENTER)
+	var map := g.hud.map
+	map.navigate(map.WORLD_CENTER+Vector2(10,0),MOUSE_BUTTON_WHEEL_UP)
+	map.navigate(map.WORLD_CENTER+Vector2(10,0),MOUSE_BUTTON_LEFT)
+	check(is_equal_approx(g.life.gps.x,10.0/map.SCALE),"atlas pointer inverse")
+	press(g,KEY_M)
+	check(c.chapters.size()>=10 and c.encounters.size()>=15,"regional routes")
+	check(c.payout(10000,0)==8000 and c.payout(10000,1)==6500,"crew percentages")
+	c.start(g)
+	for chapter: Dictionary in c.chapters:
+		finish_lines(g)
+		for row: Array in chapter.steps:
+			var p := Vector2(row[1],row[2])
+			check(c.point()==p,"target "+row[0])
+			g.pos = p
+			var kind: String = row[3]
+			if kind=="roof": g.layers.roof = p
+			if kind=="stealth" or kind=="vault": g.sandbox.crouch = true
+			if kind=="boat": check(g.regions.channel(p),"channel "+row[0])
+			elif kind not in ["roof","air"]:
+				check(Game.Island.land(p) and g.island.resolve(p,0.32,Vector2.INF).distance_to(p)<3,"reachable "+row[0])
+			if kind in ["road","boat","air","plane","escape","fast","jump"] or (kind in ["prep","vault"] and not c.quiet):
+				var vehicle: String = {"boat":"airboat","plane":"prop","air":"prop","prep":"armored","vault":"armored"}.get(kind,"pickup")
+				var car := g.spawn(vehicle,p,0)
+				car.velocity = Vector2(16,0)
+				if kind in ["air","jump"]: car.altitude = 5
+				g.story._seat(g,car)
+			check(c.interact(g),"stage "+kind)
+			if kind=="board":
+				check(c.planning,"board opened")
+				if chapter.heist==2:
+					press(g,KEY_LEFT)
+					press(g,KEY_DOWN)
+				press(g,KEY_ENTER)
+			if g.riding: g.leave()
+			g.layers.roof = Vector2.INF
+	check(not c.active and c.index==12,"regional finale")
+	for i in c.encounters.size():
+		c.contract(g,i)
+		check(c.side==i and c.point().is_finite(),"contract "+str(i))
+		c.stop_side(g)
+	g.free()

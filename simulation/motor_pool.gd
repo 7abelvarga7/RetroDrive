@@ -28,6 +28,7 @@ func setup(g: Node) -> void:
 		if entry.has("spawn"):
 			var p := Vector2(entry.spawn[0],entry.spawn[1])
 			g.spawn(kind,p,0,int(entry.style)%8)
+	g.spawn("prop",Vector2(-590,-174),PI/2)
 	var m := Geometry.new()
 	m.box(Vector3.ZERO,Vector3(0.07,0.07,1),Color("493a40"))
 	if DisplayServer.get_name()!="headless": cables.mesh = m.build(g.fleet.material)
@@ -89,7 +90,7 @@ func shop_key(g: Node,key: Key) -> void:
 		selection = posmod(selection+(1 if key==KEY_DOWN else -1),MODS.size())
 	elif key == KEY_ENTER:
 		var mod: String = MODS[selection]
-		var price := 100
+		var price := 75 if g.life.current==1 else 100
 		if g.missions.cash<price or (car.mods.has(mod) and mod!="PAINT"): return
 		g.missions.cash -= price
 		car.mods[mod] = true
@@ -116,7 +117,7 @@ func draw(hud: Control) -> void:
 		var y := 84+i*20
 		hud.font.text(hud,Vector2(29,y),label,hud.GOLD if i==selection else hud.CREAM)
 		if g.riding.mods.has(label): hud.font.text(hud,Vector2(169,y),"+",hud.GOLD)
-	hud.font.text(hud,Vector2(29,268),"$%d  /  ENTER $100"%g.missions.cash,hud.CREAM)
+	hud.font.text(hud,Vector2(29,268),"$%d  /  ENTER $%d"%[g.missions.cash,75 if g.life.current==1 else 100],hud.CREAM)
 	hud.font.text(hud,Vector2(29,294),"UP/DOWN    ESC",hud.GOLD)
 
 func hook(g: Node,car: Car) -> bool:

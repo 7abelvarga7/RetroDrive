@@ -265,7 +265,9 @@ func _blocks() -> void:
 						for k in 8:
 							box(p+Vector2(k*0.3,0),0.5,0.13,random.randf_range(0.7,1.7),0.11,color,Basis(Vector3.BACK,0.25*sin(k)))
 					"city":
-						if j!=3: _tower(p,color,i,j)
+						if j==3: continue
+						if absf(p.y)==128: p.y += signf(p.y)*26
+						_tower(p,color,i,j)
 	var stadium := Vector2(382,66)
 	for i in 24:
 		var angle := TAU*i/24

@@ -53,6 +53,8 @@ var stream := preload("res://world/stream.gd").new()
 var sandbox := preload("res://simulation/sandbox.gd").new()
 var motor_pool := preload("res://simulation/motor_pool.gd").new()
 var weather := preload("res://world/weather.gd").new()
+var life := preload("res://simulation/life.gd").new()
+var campaign := preload("res://simulation/campaign.gd").new()
 var street_material := ShaderMaterial.new()
 
 func _ready() -> void:
@@ -78,6 +80,8 @@ func _ready() -> void:
 	sandbox.setup(self)
 	scene.add_child(layers)
 	layers.setup(self)
+	life.setup(self)
+	campaign.setup(self)
 	hud.setup(self)
 	stream.focus(pos,true)
 	People.pose(player,pos,facing,0,0)
@@ -194,6 +198,10 @@ func end_run(result: String) -> void:
 	hud.queue_redraw()
 
 func restart() -> void:
+	if life.inside!="": life.exit_room(self)
+	sandbox.prison = false
+	motor_pool.air_time = 0
+	motor_pool.canopy.hide()
 	stream.aboard = false
 	layers.roof = Vector2.INF
 	if riding:
@@ -234,11 +242,33 @@ func follow(dt: float) -> void:
 	view.y = roundf(view.y/step+randf_range(-shake,shake))*step
 	camera.position = basis*(view+Vector3(0,0,340 if layers.tall else 88))
 
+func goal() -> Vector2:
+	if sandbox.prison: return sandbox.EXIT if sandbox.release else sandbox.PANEL
+	if life.inside!="": return life.ROOM+Vector2(0,-2)
+	if campaign.active or campaign.side>=0: return campaign.point()
+	return missions.waypoint()
+
+func objective() -> String:
+	if sandbox.prison: return "WEST EXIT" if sandbox.release else "YARD PANEL"
+	if life.inside!="": return life.inside
+	if campaign.active or campaign.side>=0: return campaign.title()
+	if campaign.available(self): return "P   CAMPAIGN   /   RESUME STORY"
+	return missions.objective()
+
 func _input(event: InputEvent) -> void:
+	if hud.map.large and not settings.active and event is InputEventMouseButton and event.pressed:
+		hud.map.navigate(pixels.get_mouse_position()-hud.map.clip.position,event.button_index)
+		return
 	if event is InputEventKey and not event.echo:
 		if outcome != "":
 			if event.pressed and event.keycode == KEY_ENTER:
 				restart()
+			return
+		if life.phone:
+			if event.pressed: life.phone_key(self,event.keycode)
+			return
+		if campaign.planning:
+			if event.pressed: campaign.plan_key(self,event.keycode)
 			return
 		if sandbox.menu:
 			if event.pressed: sandbox.menu_key(self,event.keycode)
@@ -265,10 +295,16 @@ func _input(event: InputEvent) -> void:
 			hud.map.resize_map(not hud.map.large)
 			audio.motor(false,0)
 		if hud.map.large:
+			if event.keycode == KEY_V and event.pressed: life.filter = (life.filter+1)%3
 			if event.keycode == KEY_SPACE and event.pressed:
 				hud.map.atlas = not hud.map.atlas
 			return
-		if event.keycode == KEY_R and event.pressed:
+		if event.keycode == KEY_P and event.pressed and not combat.wheel and not sandbox.prison and life.inside=="":
+			audio.motor(false,0)
+			life.option = 0
+			life.phone = true
+			return
+		if event.keycode == KEY_R and event.pressed and not sandbox.prison:
 			restart()
 		if event.keycode == KEY_SPACE and event.pressed and not combat.wheel:
 			missions.drop(self)
@@ -277,9 +313,15 @@ func _input(event: InputEvent) -> void:
 			audio.motor(false,0)
 			return
 		if event.keycode == KEY_Q and event.pressed and combat.wheel:
+			life.tab = -1000
 			combat.page = (combat.page+1)%3
 			combat.slot = combat.page*9
 		if event.keycode == KEY_TAB:
+			if event.pressed:
+				life.tab = Time.get_ticks_msec()
+				life.prior = combat.slot
+			elif combat.wheel and Time.get_ticks_msec()-life.tab<200 and life.prior==combat.slot:
+				life.switch(self)
 			combat.wheel = event.pressed
 			hud.queue_redraw()
 		if not event.pressed or combat.wheel:
@@ -290,6 +332,14 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_F11:
 			var window := get_window()
 			window.mode = Window.MODE_WINDOWED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		if life.inside!="":
+			if event.keycode==KEY_F: life.counter(self)
+			if event.keycode==KEY_E: life.exit_room(self)
+			if event.keycode==KEY_V: life.register(self)
+			return
+		if event.keycode == KEY_H and not stream.aboard and not sandbox.prison:
+			var door := life.entrance(self)
+			if door!="": life.enter(self,door)
 		if event.keycode == KEY_C: sandbox.crouch = not sandbox.crouch
 		if event.keycode == KEY_X and wanted.stars>=3: end_run("BOOKED")
 		if event.keycode == KEY_B and sandbox.prison and missions.cash>=500:
@@ -321,6 +371,7 @@ func interact() -> void:
 	if sandbox.prison:
 		sandbox.prison_action(self)
 		return
+	if campaign.interact(self): return
 	if layers.access(self) or stream.transit(self): return
 	if knocked_down > 0 or missions.interact(self):
 		return
@@ -376,14 +427,24 @@ func _physics_process(dt: float) -> void:
 	if motor_pool.shop and riding:
 		riding.rotation.y += dt*0.9
 		return
-	if sandbox.menu or settings.active or outcome != "" or missions.message != "" or hud.map.large:
+	if life.phone or campaign.planning or sandbox.menu or settings.active or outcome != "" or missions.message != "" or hud.map.large:
 		return
 	if story and story.choosing: return
 	if combat.wheel:
 		audio.motor(false,0)
-		combat.select(pixels.get_mouse_position())
+		if Time.get_ticks_msec()-life.tab>=200: combat.select(pixels.get_mouse_position())
 		return
 	clock += dt
+	if life.inside!="":
+		var walk := Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W)).normalized().rotated(-PI/4)
+		if walk!=Vector2.ZERO: facing = walk
+		pos = life.ROOM+(pos-life.ROOM+walk*dt*4).clamp(Vector2(-8,-1.65),Vector2(8,6))
+		People.pose(player,pos,facing,walk.length()*4,clock)
+		follow(dt)
+		return
+	if not story or not story.peaceful:
+		life.update(self,dt)
+		campaign.update(self,dt)
 	missions.update(self,dt)
 	if missions.message != "" or (story and story.choosing): return
 	daylight.update(self,dt)
@@ -405,7 +466,10 @@ func _physics_process(dt: float) -> void:
 		if Input.is_key_pressed(KEY_SPACE) and not riding.flying and riding.velocity.length() > 7 and riding.skid_sound <= 0:
 			riding.skid_sound = 0.32
 			audio.play("skid",-21)
-		riding.drive(dt,-input.y,input.x,not riding.flying and Input.is_key_pressed(KEY_SPACE),axis(KEY_SHIFT,KEY_CTRL))
+		var skill := 3 if riding.flying else 0
+		var bonus := float(life.heroes[life.current].skills[skill])*0.001
+		if skill==0 and life.current==0: bonus += 0.05
+		riding.drive(dt,-input.y*(1+bonus),input.x,not riding.flying and Input.is_key_pressed(KEY_SPACE),axis(KEY_SHIFT,KEY_CTRL))
 	elif not stream.aboard:
 		var walk := input.normalized().rotated(-PI/4)
 		var speed := 6.6 if Input.is_key_pressed(KEY_SHIFT) else 3.6
@@ -413,6 +477,7 @@ func _physics_process(dt: float) -> void:
 			walk = Vector2.ZERO
 		if walk != Vector2.ZERO and not combat.aiming:
 			facing = walk
+		speed *= 1+float(life.heroes[life.current].skills[2])*0.0015
 		if sandbox.crouch: speed *= 0.52
 		if sandbox.coffee>0: speed *= 1.34
 		if layers.roof.is_finite():

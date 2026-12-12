@@ -7,6 +7,8 @@ var terrain: ImageTexture
 var game: Node
 var large := false
 var atlas := false
+var zoom := 1.0
+var pan := Vector2.ZERO
 const WORLD_CENTER := Vector2(276,255)
 const SCALE := 0.166
 const CENTER := Vector2(276,168)
@@ -44,6 +46,8 @@ func setup(parent: Node) -> void:
 
 func resize_map(big: bool) -> void:
 	large = big
+	pan = Vector2.ZERO
+	zoom = 1
 	atlas = big and (absf(game.pos.x)>255 or game.pos.y < -152)
 	size = Vector2(552,306) if big else Vector2(82,82)
 	clip.size = size
@@ -51,15 +55,25 @@ func resize_map(big: bool) -> void:
 	queue_redraw()
 
 func local(p: Vector2) -> Vector2:
-	if large and atlas: return WORLD_CENTER+p*SCALE
+	if large and atlas: return WORLD_CENTER+(p-pan)*SCALE*zoom
 	return CENTER+p if large else (size/2+(p-game.pos).rotated(PI/4)*0.85).round()
+
+func navigate(cursor: Vector2,button: int) -> void:
+	if not Rect2(Vector2.ZERO,size).has_point(cursor): return
+	var p := (cursor-WORLD_CENTER)/(SCALE*zoom)+pan if atlas else cursor-CENTER
+	if button==MOUSE_BUTTON_LEFT: game.life.gps = p
+	elif button==MOUSE_BUTTON_RIGHT: game.life.gps = Vector2.INF
+	elif atlas and button in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		zoom = clampf(zoom*(1.5 if button==MOUSE_BUTTON_WHEEL_UP else 1.0/1.5),1,8)
+		pan = p-(cursor-WORLD_CENTER)/(SCALE*zoom) if zoom>1 else Vector2.ZERO
+	queue_redraw()
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("307c89"))
 	if not large:
 		draw_set_transform(size/2,PI/4,Vector2.ONE*0.85)
 	if not large or atlas:
-		if atlas: draw_set_transform(WORLD_CENTER,0,Vector2.ONE*SCALE)
+		if atlas: draw_set_transform(WORLD_CENTER-pan*SCALE*zoom,0,Vector2.ONE*SCALE*zoom)
 		else: draw_set_transform(size/2-game.pos.rotated(PI/4)*0.85,PI/4,Vector2.ONE*0.85)
 		for row: Dictionary in game.regions.districts.slice(1):
 			draw_rect(row.bounds,Color(row.color))
@@ -78,7 +92,19 @@ func _draw() -> void:
 	if game.story: story_markers(game.story)
 	for unit: Dictionary in game.wanted.units:
 		draw_rect(Rect2(local(unit.pos)-Vector2(2,2),Vector2(4,4)),Color("f64757"))
-	var goal: Vector2 = game.missions.waypoint()
+	if large and game.life.filter!=2:
+		for name: String in game.life.VENUES:
+			var pt := local(game.life.VENUES[name])
+			draw_circle(pt,2,Color("60f2d6"))
+			if game.life.filter==1:
+				game.hud.font.text(self,pt-Vector2(0,9),name,Color.WHITE,1,true,true)
+	if game.life.gps.is_finite():
+		var dest := local(game.life.gps)
+		var here := local(game.pos)
+		if not large: dest = here+(dest-here).limit_length(34)
+		draw_dashed_line(here,dest,Color("7bfbe1"),2,4)
+		draw_circle(dest,4,Color("7bfbe1"))
+	var goal: Vector2 = game.goal()
 	if goal.is_finite():
 		var pt := local(goal)
 		if not large:

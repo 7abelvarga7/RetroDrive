@@ -73,6 +73,7 @@ func report(g: Node,amount: float) -> void:
 		return
 	if witness.is_empty():
 		var best := 26.0
+		if crouch: best -= 6+float(g.life.heroes[g.life.current].skills[4])*0.07+(4 if g.life.current==1 else 0)
 		for npc: Dictionary in g.traffic.walkers:
 			var d: float = npc.pos.distance_to(g.pos)
 			if d<best and npc.down<=0 and g.clear_path(npc.pos,g.pos):
@@ -156,11 +157,11 @@ func use_item(g: Node) -> void:
 			for atm: Vector2 in ATMS:
 				if atm.distance_to(g.pos)<6:
 					g.missions.cash += 180
-					hack_delay = 30
+					hack_delay = 15 if g.life.current==1 else 30
 					g.missions.notify(g,"ATM +180")
 					return
 			chaos = 16
-			hack_delay = 26
+			hack_delay = 13 if g.life.current==1 else 26
 			g.missions.notify(g,"SIGNALS OVERRIDDEN")
 			return
 		"FUEL CAN": ignite(g.pos+g.facing*4)

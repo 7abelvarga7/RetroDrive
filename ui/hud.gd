@@ -30,6 +30,11 @@ func _draw() -> void:
 	self_modulate.a = fade if not game.settings.active else 1.0
 	map.modulate.a = fade
 	map.visible = game.outcome == "" and not game.combat.wheel and not game.settings.active
+	if game.life.phone or game.campaign.planning:
+		map.visible = false
+		if game.life.phone: game.life.draw(self)
+		else: game.campaign.board(self)
+		return
 	if game.sandbox.menu:
 		map.visible = false
 		game.sandbox.draw(self)
@@ -52,8 +57,8 @@ func _draw() -> void:
 	map.queue_redraw()
 	if map.large and map.visible:
 		draw_rect(Rect2(0,0,640,360),Color(0.05,0.035,0.13,0.7))
-		font.text(self,Vector2(320,10),"SPACE   REGION MAP     M   CLOSE",GOLD,1,true)
-		font.text(self,Vector2(320,342),game.missions.objective(),CREAM,1,true)
+		font.text(self,Vector2(320,10),"SPACE  REGION    WHEEL  ZOOM    CLICK  GPS    V  FILTER    M  CLOSE",GOLD,1,true)
+		font.text(self,Vector2(320,342),game.objective(),CREAM,1,true)
 		return
 	if game.outcome != "":
 		draw_rect(Rect2(0,154,640,52),Color(0.06,0.04,0.12,0.8))
@@ -102,7 +107,7 @@ func panel(rect: Rect2,color: Color) -> void:
 	draw_rect(rect,color)
 
 func status() -> void:
-	var title := Language.get_text(game.missions.objective())
+	var title := Language.get_text(game.objective())
 	panel(Rect2(10,10,title.length()*6+14,19),INK)
 	font.text(self,Vector2(17,16),title,CREAM)
 	draw_rect(Rect2(506,6,129,83),Color("1d173da9"))
@@ -151,7 +156,7 @@ func status() -> void:
 		font.text(self,Vector2(320,38),alert,GOLD,1,true,true)
 
 func guide() -> void:
-	var goal: Vector2 = game.missions.waypoint()
+	var goal: Vector2 = game.goal()
 	if game.sandbox.prison: goal = game.sandbox.EXIT if game.sandbox.release else game.sandbox.PANEL
 	if goal.is_finite():
 		var pt: Vector2 = game.camera.unproject_position(game.ground(goal)+Vector3.UP*2.75)
@@ -207,6 +212,13 @@ func guide() -> void:
 	if game.sandbox.prison: prompt = "E  PANEL / WEST EXIT    B  BAIL $500"
 	if game.sandbox.swim and not game.nearest(): prompt = "WASD   SWIM     E   BOARD"
 	if game.stream.aboard: prompt = "E   LEAVE MONORAIL"
+	if game.life.entrance(game) != "": prompt = "H   "+game.life.entrance(game)
+	if game.life.inside!="": prompt = "F   COUNTER    V   REGISTER    E   EXIT"
+	if game.layers.roof.is_finite(): prompt = "E   LIFT"
+	for roof: Vector2 in game.layers.ROOFS:
+		if not game.riding and game.pos.distance_to(roof+Vector2(0,14))<4: prompt = "E   LIFT"
+	if game.campaign.active and game.pos.distance_to(game.campaign.point())<7:
+		prompt = "E   INTERACT"
 	if prompt != "":
 		panel(Rect2(313-prompt.length()*3,327,prompt.length()*6+14,19),INK)
 		font.text(self,Vector2(320,333),prompt,CREAM,1,true)
