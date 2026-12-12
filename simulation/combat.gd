@@ -9,6 +9,7 @@ var wheel := false
 var cooldown := 0.0
 var marker := 0.0
 var aiming := false
+var held := false
 
 func select(mouse: Vector2) -> void:
 	var dir := mouse-Vector2(320,180)
@@ -20,6 +21,8 @@ func update(game: Node,dt: float) -> void:
 	marker = maxf(0,marker-dt)
 	var pressed := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	aiming = not game.riding and (pressed or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
+	var trigger := pressed and (not held or slot in [6,7])
+	held = pressed
 	if not aiming:
 		return
 	var mouse: Vector2 = game.pixels.get_mouse_position()
@@ -28,7 +31,7 @@ func update(game: Node,dt: float) -> void:
 	var point := origin+ray*((1.02-origin.y)/ray.y)
 	var dir: Vector2 = game.pos.direction_to(Vector2(point.x,point.z))
 	game.facing = dir
-	if cooldown <= 0 and pressed:
+	if cooldown <= 0 and trigger:
 		strike(game,dir)
 
 func strike(game: Node,dir: Vector2) -> void:
@@ -59,7 +62,7 @@ func strike(game: Node,dir: Vector2) -> void:
 	if slot >= 3:
 		trail(game,game.pos,end)
 		game.wanted.report(3)
-		game.shake = 1.5
+		game.shake = 2.25 if slot in [4,5] else 1.0
 	else:
 		game.audio.play("impact",-16)
 		game.effects.puff(game.ground(end)+Vector3.UP,Color("fff0ba"),0.18)
@@ -74,6 +77,10 @@ func strike(game: Node,dir: Vector2) -> void:
 		game.wanted.report(32)
 	else:
 		target.down = 5.0
+		for bystander: Dictionary in game.traffic.walkers:
+			if bystander != target and bystander.pos.distance_squared_to(end)<100:
+				bystander.fear = 1.85
+				bystander.escape = end.direction_to(bystander.pos)
 		game.wanted.report(20)
 
 func trail(game: Node,a: Vector2,b: Vector2) -> void:

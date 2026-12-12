@@ -36,6 +36,20 @@ func run() -> void:
 		check(sheet.get_size() == Vector2(512,352),"sheet has all animations")
 	check(game.camera.projection == Camera3D.PROJECTION_ORTHOGONAL,"orthographic")
 	check(ProjectSettings.get_setting("display/window/vsync/vsync_mode") == 1,"VSync")
+	check(Game.Island.land(Vector2(50,-130)) and not Game.Island.land(Vector2(40,-130)),"north bridge footprint")
+	game.settings.handle(game,KEY_ESCAPE)
+	check(game.settings.active and game.settings.vsync == 0,"pause defaults")
+	game.settings.handle(game,KEY_DOWN)
+	for i in 3:
+		game.settings.handle(game,KEY_RIGHT)
+		check(game.settings.vsync == (i+1)%3,"VSync cycles")
+	game.settings.selection = 3
+	game.settings.handle(game,KEY_LEFT)
+	var old_clock := game.daylight.seconds
+	game.daylight.update(game,5)
+	check(game.daylight.seconds == old_clock,"clock held")
+	game.settings.handle(game,KEY_RIGHT)
+	game.settings.handle(game,KEY_ESCAPE)
 	var outfits := {}
 	for i in 36:
 		outfits[str(Game.People.palette(i))] = true

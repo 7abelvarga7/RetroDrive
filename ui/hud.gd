@@ -22,12 +22,15 @@ func setup(parent: Node) -> void:
 	map.setup(parent)
 
 func _draw() -> void:
-	map.visible = game.outcome == "" and not game.combat.wheel
+	map.visible = game.outcome == "" and not game.combat.wheel and not game.settings.active
+	if game.settings.active:
+		game.settings.draw(self)
+		return
 	map.queue_redraw()
 	if map.large and map.visible:
 		draw_rect(Rect2(0,0,640,360),Color(0.05,0.035,0.13,0.7))
-		font.text(self,Vector2(320,18),"KEY LENTO  /  M TO CLOSE",GOLD,1,true)
-		font.text(self,Vector2(320,334),game.missions.objective(),CREAM,1,true)
+		font.text(self,Vector2(320,10),"KEY LENTO  /  M TO CLOSE",GOLD,1,true)
+		font.text(self,Vector2(320,342),game.missions.objective(),CREAM,1,true)
 		return
 	if game.outcome != "":
 		draw_rect(Rect2(0,154,640,52),Color(0.06,0.04,0.12,0.8))
@@ -36,16 +39,16 @@ func _draw() -> void:
 		return
 	if game.combat.wheel:
 		draw_rect(Rect2(0,0,640,360),Color(0.05,0.04,0.15,0.5))
-		draw_circle(Vector2(320,180),111,INK)
-		draw_circle(Vector2(320,180),109,Color("4c3e68"))
-		draw_circle(Vector2(320,180),104,INK)
+		draw_circle(Vector2(320,100),111,INK)
+		draw_circle(Vector2(320,100),109,Color("4c3e68"))
+		draw_circle(Vector2(320,100),104,INK)
 		for i in 8:
-			var c := Vector2(320,180)+Vector2.from_angle(i*PI/4-PI/2)*74
+			var c := Vector2(320,100)+Vector2.from_angle(i*PI/4-PI/2)*74
 			var selected: bool = i == game.combat.slot
 			draw_rect(Rect2(c.round()-Vector2(27,10),Vector2(54,20)),GOLD if selected else Color("473457"))
 			font.text(self,c-Vector2(0,3),Combat.NAMES[i],INK if selected else CREAM,1,true)
 		font.text(self,Vector2(320,169),"RELEASE",GOLD,1,true)
-		font.text(self,Vector2(320,182),"TAB",CREAM,2,true)
+		font.text(self,Vector2(320,102),"TAB",CREAM,2,true)
 		return
 	status()
 	if game.missions.message != "":
@@ -67,6 +70,8 @@ func status() -> void:
 	var title: String = game.missions.objective()
 	panel(Rect2(10,10,title.length()*6+14,19),INK)
 	font.text(self,Vector2(17,16),title,CREAM)
+	draw_rect(Rect2(506,6,129,83),Color("1d173da9"))
+	draw_rect(Rect2(506,6,2,83),Color("52dec2"))
 	var hp: int = game.health
 	panel(Rect2(531,11,98,8),Color("592d44"))
 	draw_rect(Rect2(531,11,roundi(0.98*hp),8),Color("f44e55"))
@@ -77,6 +82,7 @@ func status() -> void:
 	var name_label: String = Combat.NAMES[game.combat.slot]
 	if game.riding:
 		name_label = "%s %d%%" % [game.riding.kind,ceili(game.riding.health)]
+		font.text(self,Vector2(514,78),"%3d KM/H"%roundi(game.riding.velocity.length()*3.6),Color("64e5cb"))
 	font.text(self,Vector2(629-name_label.length()*6,44),name_label,CREAM,1,false,true)
 	for i in 6:
 		var center := Vector2(547+i*15,62)
@@ -100,9 +106,9 @@ func guide() -> void:
 	var goal: Vector2 = game.missions.waypoint()
 	if goal.is_finite():
 		var pt: Vector2 = game.camera.unproject_position(game.ground(goal)+Vector3.UP*2.75)
-		var dir := (pt-Vector2(320,180)).normalized()
+		var dir := (pt-Vector2(320,100)).normalized()
 		if not Rect2(20,45,600,270).has_point(pt):
-			pt = Vector2(320,180)+dir/maxf(absf(dir.x)/292.0,absf(dir.y)/121.0)
+			pt = Vector2(320,100)+dir/maxf(absf(dir.x)/292.0,absf(dir.y)/121.0)
 		else:
 			pt.y += roundi(sin(game.clock*4)*2.5)
 			dir = Vector2.DOWN
@@ -131,7 +137,7 @@ func guide() -> void:
 	elif game.nearest():
 		prompt = "E   ENTER "+game.nearest().kind.to_upper()
 	elif game.clock < 16:
-		prompt = "WASD   MOVE    SHIFT   RUN    TAB   WHEEL    M   MAP"
+		prompt = "WASD MOVE    SHIFT RUN    TAB WHEEL    M MAP    ESC PAUSE"
 	if prompt != "":
 		panel(Rect2(313-prompt.length()*3,327,prompt.length()*6+14,19),INK)
 		font.text(self,Vector2(320,333),prompt,CREAM,1,true)

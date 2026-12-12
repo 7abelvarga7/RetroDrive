@@ -31,6 +31,10 @@ func report(amount: float) -> void:
 	points = minf(256,points+amount)
 	quiet = 12.0
 
+func raise_stars(count: int) -> void:
+	var target := clampi(stars+count,1,6)
+	report(maxf(0,LEVELS[target-1]-points))
+
 func clear(game: Node) -> void:
 	for unit: Dictionary in units:
 		_retire(game,unit)
@@ -50,13 +54,13 @@ func _spawn(game: Node) -> void:
 	var road := Vector2(clampf(game.pos.x,-149,149),clampf(roundf(game.pos.y/60)*60,-60,60))
 	var offset := (1.0 if units.size()%2 else -1.0)*32.0
 	road.x += offset if absf(road.x+offset) < 152 else -offset
-	var kind := "swat" if stars >= 5 else "cruiser"
+	var kind := "swat" if stars >= 4 else "cruiser"
 	var car: Car = game.spawn(kind,road,0,0)
 	car.pilot = "patrol"
 	var actor: Sprite3D = game.people.spawn(99)
 	game.scene.add_child(actor)
 	actor.visible = false
-	units.append({"car":car,"actor":actor,"pos":road,"out":false,"delay":1.05,"hp":4 if stars>=5 else 2,"route":0.0,"goal":road})
+	units.append({"car":car,"actor":actor,"pos":road,"out":false,"delay":1.05,"hp":4 if stars>=4 else 2,"route":0.0,"goal":road})
 	game.audio.play("siren",-13)
 
 func update(game: Node,dt: float) -> void:

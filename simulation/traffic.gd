@@ -8,12 +8,16 @@ var walkers: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 
 # Cut each intersection corner with a quadratic Bezier arc tangent to both lanes.
-static func rounded(corners: PackedVector2Array, radius := 6.0) -> PackedVector2Array:
+static func rounded(corners: PackedVector2Array, radius := 6.0, loop := true) -> PackedVector2Array:
 	var path := PackedVector2Array()
 	for i in corners.size():
 		var pivot := corners[i]
-		var start := pivot+pivot.direction_to(corners[i-1])*radius
-		var end := pivot+pivot.direction_to(corners[(i+1)%corners.size()])*radius
+		if not loop and (i == 0 or i == corners.size()-1):
+			path.append(pivot)
+			continue
+		var cut := minf(radius,0.49*minf(pivot.distance_to(corners[i-1]),pivot.distance_to(corners[(i+1)%corners.size()])))
+		var start := pivot+pivot.direction_to(corners[i-1])*cut
+		var end := pivot+pivot.direction_to(corners[(i+1)%corners.size()])*cut
 		for j in 9:
 			var t := float(j)/8
 			path.append(start.lerp(pivot,t).lerp(pivot.lerp(end,t),t))
@@ -72,12 +76,15 @@ func populate(game: Node) -> void:
 		walkers.append({"sprite":sprite,"pos":p,"last":a,"next":b,"fear":0.0,"down":0.0,"speed":rng.randf_range(1.1,2.1)})
 		People.pose(sprite,p,b-a,1.0,0.0)
 
-static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float) -> void:
+static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, loop := true) -> void:
 	var path := car.path
 	if path.is_empty() or car.wreck or car.health <= 0:
 		return
 	var look := clampf(1.25+car.velocity.length()*0.16,1.25,3.8)
 	for j in path.size():
+		if not loop and car.cursor == path.size()-1:
+			target_speed = minf(target_speed,car.pos.distance_to(path[-1])*1.9)
+			break
 		if car.pos.distance_to(path[car.cursor]) > look:
 			break
 		car.cursor = (car.cursor+1)%path.size()
@@ -90,13 +97,18 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float) ->
 		if d.length_squared() > 100:
 			continue
 		var range_ahead := d.dot(f)
+		if other.pilot == "traffic" and range_ahead > 0 and absf(f.dot(other.forward())) < 0.5:
+			var closing := other.velocity-car.velocity
+			var time := clampf(-d.dot(closing)/maxf(0.01,closing.length_squared()),0,0.95)
+			if (d+closing*time).length_squared() < 13 and car.get_instance_id() > other.get_instance_id():
+				target_speed = 0
 		if range_ahead > 0 and absf(d.cross(f)) < 1.95:
 			target_speed = minf(target_speed,maxf(0,(range_ahead-5.4)*2.1))
 	var delta := wrapf(atan2(dir.x,dir.y)-car.heading,-PI,PI)
 	if absf(delta) > 0.19:
 		target_speed = minf(target_speed,5.2)
 	car.stuck = car.stuck+dt if car.velocity.length() < 0.42 else 0.0
-	if car.stuck > 3.0:
+	if car.stuck > 3.0 and loop:
 		car.cursor = (car.cursor+1)%path.size()
 		car.stuck = 0
 		car.velocity = -f*2.5

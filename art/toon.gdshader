@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 
+uniform float night = 0.0;
 uniform vec3 focus = vec3(0.0, -1000.0, 0.0);
 varying vec3 screen_delta;
 varying float world_height;
@@ -19,13 +20,13 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = COLOR.rgb;
-	EMISSION = ALBEDO * glow;
+	EMISSION = ALBEDO * glow * (0.37 + night * 1.64);
 }
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float d = dot(NORMAL, LIGHT);
-		vec3 band = (d < -0.14 || ATTENUATION < 0.45) ? vec3(0.45,0.39,0.67)
+		vec3 band = (d < -0.14 || ATTENUATION < 0.45) ? vec3(0.48,0.41,0.76)
 			: (d < 0.57 ? vec3(0.84,0.78,0.89) : vec3(1.04,1.0,0.96));
 		DIFFUSE_LIGHT += band * LIGHT_COLOR / PI;
 	} else {

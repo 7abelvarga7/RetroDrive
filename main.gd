@@ -9,6 +9,7 @@ var combat := Combat.new()
 var daylight := Daylight.new()
 var wanted := Wanted.new()
 var hud := Hud.new()
+var settings := preload("res://ui/pause.gd").new()
 var health := 100
 var outcome := ""
 const Island := preload("res://world/island.gd")
@@ -205,6 +206,10 @@ func _input(event: InputEvent) -> void:
 			if event.pressed and event.keycode == KEY_ENTER:
 				restart()
 			return
+		if settings.active or event.keycode == KEY_ESCAPE:
+			if event.pressed:
+				settings.handle(self,event.keycode)
+			return
 		if missions.message != "":
 			if event.pressed and event.keycode in [KEY_E,KEY_ENTER]:
 				missions.advance(self)
@@ -218,7 +223,7 @@ func _input(event: InputEvent) -> void:
 			return
 		if event.keycode == KEY_R and event.pressed:
 			restart()
-		if event.keycode == KEY_SPACE and event.pressed:
+		if event.keycode == KEY_SPACE and event.pressed and not combat.wheel:
 			missions.drop(self)
 		if event.keycode == KEY_TAB:
 			combat.wheel = event.pressed
@@ -282,7 +287,7 @@ func axis(positive: Key, negative: Key) -> float:
 
 func _physics_process(dt: float) -> void:
 	hud.queue_redraw()
-	if outcome != "" or missions.message != "" or hud.map.large:
+	if settings.active or outcome != "" or missions.message != "" or hud.map.large:
 		return
 	if combat.wheel:
 		audio.motor(false,0)
@@ -301,6 +306,9 @@ func _physics_process(dt: float) -> void:
 		return
 	var input := Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W))
 	if riding:
+		if Input.is_key_pressed(KEY_SPACE) and riding.kind != "seaplane" and riding.velocity.length() > 7 and riding.skid_sound <= 0:
+			riding.skid_sound = 0.32
+			audio.play("skid",-21)
 		riding.drive(dt,-input.y,input.x,riding.kind != "seaplane" and Input.is_key_pressed(KEY_SPACE),axis(KEY_SHIFT,KEY_CTRL))
 	else:
 		var walk := input.normalized().rotated(-PI/4)

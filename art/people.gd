@@ -8,29 +8,20 @@ const ARMS := Color.BLUE
 const PANTS := Color.YELLOW
 const SHOES := Color.CYAN
 const HAIR := Color.MAGENTA
-const SKINS := ["ffe1af","c87951","854a3a","e99d69","673b37","ffc292"]
-const TOPS := ["ff563f","17c7b1","f5ca4a","e06b99","78a6fe","fbefcf","9057b2","9bd95f"]
-const BOTTOMS := ["403670","2a7787","c0764c","343153","5477cc"]
-const CUTS := ["492739","e9a554","693e36","352039","af4e39"]
+static var colors: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/palettes.json"))
 const FRAME := Vector2i(32,32)
 const ROWS := 11
 var sheets := {}
 var outfits := {}
 
 static func palette(id: int) -> Dictionary:
-	var skin := Color(SKINS[id % 6])
-	var top := Color(TOPS[id % 8])
-	var outfit := {"skin":skin, "arms":skin.darkened(0.12), "shirt":top,
-		"pants":Color(BOTTOMS[(id*3)%5]), "shoes":Color("f8dfb3") if id%2 else Color("542b41"),
-		"hair":Color(CUTS[(id+1)%5])}
-	if id == 0:
-		outfit.shirt = Color("fff7d6")
-		outfit.pants = Color("307cb9")
-	if id == 99:
-		outfit.shirt = Color("31528e")
-		outfit.pants = Color("2f365a")
-		outfit.hair = Color("222947")
-	return outfit
+	var outfit: Array = colors.cast.get(str(id),[
+		colors.skin[id % colors.skin.size()], colors.tops[id % colors.tops.size()],
+		colors.bottoms[(id*3)%colors.bottoms.size()],colors.hair[(id+1)%colors.hair.size()]])
+	var skin := Color(outfit[0])
+	return {"skin":skin,"arms":skin.darkened(0.12),"shirt":Color(outfit[1]),
+		"pants":Color(outfit[2]),"hair":Color(outfit[3]),
+		"shoes":Color("f8dfb3") if id%2 else Color("542b41")}
 
 func spawn(id: int) -> Sprite3D:
 	var body := id%3
