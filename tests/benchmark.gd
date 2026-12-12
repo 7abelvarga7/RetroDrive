@@ -8,6 +8,7 @@ func _initialize() -> void:
 func measure() -> void:
 	var started := Time.get_ticks_usec()
 	var game: Game = Scene.instantiate()
+	game.missions = Game.Missions.new()
 	root.add_child(game)
 	game.set_physics_process(false)
 	print("Startup ms ", (Time.get_ticks_usec()-started)/1000.0, " cars ",game.cars.size()," actors ",game.traffic.walkers.size())

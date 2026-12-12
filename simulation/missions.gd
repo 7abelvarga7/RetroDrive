@@ -37,10 +37,20 @@ func setup(game: Node) -> void:
 	People.pose(brian,Island.BRIAN,Vector2.DOWN,0,0)
 	People.pose(dale,Island.DALE-Vector2(2,0),Vector2.LEFT,0,0)
 	People.pose(jason,Island.PARK+Vector2(2,0),Vector2.DOWN,0,0)
+	prepare_cargo(game)
+	van = game.spawn("icecream",Island.DALE,PI,0)
+	target = MeshInstance3D.new()
+	var mark := Geometry.new()
+	for angle in [0,PI/2]:
+		mark.box(Vector3(0,0.065,0),Vector3(1.5,0.08,12),Color("f43b49"),Basis(Vector3.UP,angle))
+	target.position = game.ground(Island.BEACH)
+	target.mesh = mark.build(game.fleet.material)
+	game.scene.add_child(target)
+
+func prepare_cargo(game: Node) -> void:
 	for car: Car in game.cars:
 		if car.kind == "seaplane":
 			plane = car
-	van = game.spawn("icecream",Island.DALE,PI,0)
 	cargo = MeshInstance3D.new()
 	var parcel := Geometry.new()
 	parcel.box(Vector3(0,0.5,0),Vector3(1.2,1,1),Color("c58047"))
@@ -49,13 +59,6 @@ func setup(game: Node) -> void:
 	cargo.mesh = parcel.build(game.fleet.material)
 	cargo.position = game.ground(Island.PARK)
 	game.scene.add_child(cargo)
-	target = MeshInstance3D.new()
-	var mark := Geometry.new()
-	for angle in [0,PI/2]:
-		mark.box(Vector3(0,0.065,0),Vector3(1.5,0.08,12),Color("f43b49"),Basis(Vector3.UP,angle))
-	target.position = game.ground(Island.BEACH)
-	target.mesh = mark.build(game.fleet.material)
-	game.scene.add_child(target)
 
 func waypoint() -> Vector2:
 	match stage:
@@ -80,7 +83,7 @@ func near(game: Node) -> bool:
 	return stage in [Stage.BRIAN,Stage.DALE,Stage.CARGO] and game.pos.distance_to(waypoint()) < 5.4
 
 func say(game: Node,dialogue: Array) -> void:
-	lines = dialogue
+	lines = dialogue.duplicate()
 	advance(game)
 
 func advance(game: Node) -> void:
@@ -189,6 +192,9 @@ func update(game: Node,dt: float) -> void:
 		notify(game,"W TO ACCELERATE  /  SHIFT TO CLIMB")
 	if stage == Stage.DROP and game.riding != plane:
 		stage = Stage.PIER
+	update_parcels(game,dt)
+
+func update_parcels(game: Node,dt: float) -> void:
 	for i in range(parcels.size()-1,-1,-1):
 		var p := parcels[i]
 		p.t += dt
@@ -200,17 +206,20 @@ func update(game: Node,dt: float) -> void:
 		if elapsed >= duration:
 			parcels.remove_at(i)
 			p.node.queue_free()
-			if stage == Stage.DONE:
-				continue
-			if at.distance_to(Island.BEACH) <= TARGET_RADIUS:
-				deliveries += 1
-				notify(game,"RIGHT ON TARGET!")
-				if deliveries >= 2:
-					cash += 1000
-					stage = Stage.DONE
-					say(game,[["JASON","Both crates landed. The party's on!"],["BRIAN","That was worth $1000. Keep the keys and enjoy the island."]])
-			else:
-				notify(game,"MISSED! CIRCLE BACK AND TRY AGAIN")
+			on_landing(game,at)
+
+func on_landing(game: Node,at: Vector2) -> void:
+	if stage == Stage.DONE:
+		return
+	if at.distance_to(Island.BEACH) <= TARGET_RADIUS:
+		deliveries += 1
+		notify(game,"RIGHT ON TARGET!")
+		if deliveries >= 2:
+			cash += 1000
+			stage = Stage.DONE
+			say(game,[["JASON","Both crates landed. The party's on!"],["BRIAN","That was worth $1000. Keep the keys and enjoy the island."]])
+	else:
+		notify(game,"MISSED! CIRCLE BACK AND TRY AGAIN")
 
 func retry(game: Node) -> void:
 	if stage in [Stage.DALE,Stage.CHASE]:

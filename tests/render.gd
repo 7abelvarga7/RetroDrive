@@ -13,6 +13,7 @@ func run() -> void:
 		quit(2)
 		return
 	var game: Game = Scene.instantiate()
+	game.missions = Game.Missions.new()
 	root.add_child(game)
 	game.set_physics_process(false)
 	print("Graphics adapter ",RenderingServer.get_video_adapter_name()," / ",ProjectSettings.get_setting("rendering/renderer/rendering_method"))
@@ -65,32 +66,106 @@ func run() -> void:
 				game.pos = Game.Island.START
 				game.hud.profiler = true
 		game.People.pose(game.player,game.pos,game.facing,0,0)
-		game.daylight.update(game,0.45)
-		game.focus = game.ground(game.pos)
-		game.follow(0)
-		game.hud.queue_redraw()
-		for i in 5:
-			await RenderingServer.frame_post_draw
-		var img := game.pixels.get_texture().get_image()
-		if img == null or img.get_size() != Vector2i(640,360):
-			failed = true
-			break
-		var colors := {}
-		for x in range(80,560,4):
-			for y in range(60,310,4):
-				colors[img.get_pixel(x,y).to_rgba32()] = true
-		if view == "freeze":
-			for x in range(90,550,6):
-				var sample := img.get_pixel(x,120)
-				if absf(sample.r-sample.b)>0.01:
-					push_error("Freeze frame must be monochrome")
-					failed = true
-					break
-		if colors.size() < 10:
-			push_error("Missing scene "+view)
-			failed = true
-		print(view," palette=",colors.size()," calls=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
-		DirAccess.make_dir_recursive_absolute("res://.godot/captures")
-		img.save_png("res://.godot/captures/"+view+".png")
+		await capture(game,view)
 	game.free()
+	await story_views()
 	quit(1 if failed else 0)
+
+func capture(game: Game,view: String) -> void:
+	game.daylight.update(game,0.45)
+	game.focus = game.ground(game.pos)
+	game.follow(0)
+	game.hud.queue_redraw()
+	for i in 5:
+		await RenderingServer.frame_post_draw
+	var img := game.pixels.get_texture().get_image()
+	if img == null or img.get_size() != Vector2i(640,360):
+		failed = true
+		return
+	var colors := {}
+	for x in range(80,560,4):
+		for y in range(60,310,4):
+			colors[img.get_pixel(x,y).to_rgba32()] = true
+	if view == "freeze":
+		for x in range(90,550,6):
+			var sample := img.get_pixel(x,120)
+			if absf(sample.r-sample.b)>0.01:
+				push_error("Freeze frame must be monochrome")
+				failed = true
+				break
+	if colors.size() < 10:
+		push_error("Missing scene "+view)
+		failed = true
+	var draws := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	if draws >= 500 or draws < 1:
+		push_error("Unexpected draw count in "+view)
+		failed = true
+	print(view," palette=",colors.size()," calls=",draws)
+	DirAccess.make_dir_recursive_absolute("res://.godot/captures")
+	img.save_png("res://.godot/captures/"+view+".png")
+
+func story_views() -> void:
+	var game: Game = Scene.instantiate()
+	var arc := game.story
+	arc.save_path = ""
+	root.add_child(game)
+	game.set_physics_process(false)
+	for view in ["trailers","pause","booth","ledger","impound","alley","airlift","barricade","race","choice","crown","dawn","receipt","change"]:
+		arc.message = ""
+		game.settings.active = false
+		match view:
+			"pause": game.settings.active = true
+			"booth":
+				game.pos = arc.Props.BOOTH
+				arc._talk(game,"ledger")
+			"ledger":
+				arc.beat = arc.Beat.LEDGER_CHOICE
+				arc.retry(game)
+			"impound":
+				arc.ledger = "fudge"
+				arc.beat = arc.Beat.IMPOUND
+				game.pos = arc.Props.SENSOR - Vector2(0,4)
+				arc._refresh(game)
+			"alley":
+				game.pos = arc.Props.GARAGE
+				game.wanted.raise_stars(2)
+				game.wanted.update(game,0.2)
+				game.clock = 9.5
+			"airlift":
+				game.wanted.clear(game)
+				arc.beat = arc.Beat.FLIGHT
+				arc.retry(game)
+				arc.plane.pos = arc.Props.DROPS[0]-Vector2(0,13)
+				arc.plane.altitude = 6
+				arc.plane.velocity = Vector2(0,13)
+				arc.plane.sync()
+				arc._seat(game,arc.plane)
+			"barricade":
+				game.leave()
+				game.pos = arc.Props.GATES[0]-Vector2(0,6)
+				arc.beat = arc.Beat.SMASH_GATES
+				arc._refresh(game)
+			"race":
+				arc.broken = 15
+				arc.beat = arc.Beat.PICKUP
+				arc.retry(game)
+				arc._seat(game,arc.pickup)
+				arc.update(game,0.01)
+			"choice":
+				game.leave()
+				arc.beat = arc.Beat.FINAL_CHOICE
+				arc.retry(game)
+			"crown": arc.choose(game,KEY_A)
+			"dawn":
+				arc.beat = arc.Beat.DAWN
+				arc.ending = "anchor"
+				arc.retry(game)
+			"receipt":
+				arc.beat = arc.Beat.RECEIPT
+				arc.progress = 3
+			"change":
+				arc.beat = arc.Beat.CHANGE
+				arc._stinger(game)
+		game.People.pose(game.player,game.pos,game.facing,0,0)
+		await capture(game,view)
+	game.free()

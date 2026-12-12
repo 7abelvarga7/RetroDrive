@@ -15,10 +15,16 @@ void fragment() {
 	vec2 tile = floor(p*vec2(1.2,5.)+vec2(time_of_day,0.0));
 	float r = rand_cell(tile);
 	float shimmer = step(0.975,r + 0.07*sin(time_of_day*2.0+tile.y));
-	vec3 day = mix(vec3(0.105,0.54,0.63),vec3(0.22,0.75,0.70),smoothstep(110.0,94.0,abs(world.z)));
-	vec3 dusk = mix(vec3(0.34,0.23,0.52),vec3(0.96,0.41,0.38),0.54+0.27*sin(p.y*0.12));
+	vec3 day = mix(vec3(0.105,0.54,0.63),vec3(0.22,0.75,0.70),1.0-smoothstep(94.0,110.0,abs(world.z)));
+	vec3 dusk = mix(vec3(0.30,0.15,0.53),vec3(0.96,0.41,0.38),0.42+0.31*sin(p.y*0.12));
 	float path = pow(0.5+0.5*cos(p.x*0.095+0.8*r),7.0);
-	dusk += path * vec3(0.59,0.41,0.15) * (0.65+r);
+	dusk += path * vec3(0.93,0.59,0.18) * (0.65+r);
 	vec3 sea = mix(mix(day,dusk,sunset),vec3(0.035,0.16,0.28),night);
+	// Strips of light below each pier head, broken into ripples on the pixel grid.
+	vec2 pier = vec2(mod(world.x+18.,36.)-18.+1.75,world.z+125.);
+	float halo = max(0.0,1.0-length(pier*vec2(0.16,0.085)));
+	sea += night*halo*halo*vec3(0.24,0.86,0.65)*(0.62+r)*(1.-step(161.,abs(world.x)));
+	float chop = step(0.91,rand_cell(floor(p*vec2(0.38,2.6)+time_of_day*0.25)));
+	sea += vec3(0.09,0.12,0.09)*chop*(1.0-night*0.7);
 	ALBEDO = sea + shimmer * mix(vec3(0.26+sunset*0.36,0.26+sunset*0.31,0.2),vec3(0.04,0.12,0.16),night);
 }

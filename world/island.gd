@@ -59,6 +59,8 @@ static func coast(x: float) -> float:
 	return 110.0 + sin(x*0.055)*4+cos(x*0.11)*2-maxf(0,absf(x)-157)*1.86
 
 static func land(p: Vector2) -> bool:
+	if Rect2(44,-144,12,84).has_point(p) or Rect2(33,-164,34,22).has_point(p):
+		return true
 	return (absf(p.x) < 203 and absf(p.y) < coast(p.x)) or (absf(p.x) < 268 and absf(p.y) < 8.0) or (absf(p.x) > 233 and absf(p.x) < 268 and absf(p.y) < 22) or (absf(p.y) < 126 and absf(p.x-roundf(p.x/36)*36) <= 2 and absf(p.x) <= 146 and p.y < -91)
 
 func resolve(p: Vector2, radius: float, previous: Vector2) -> Vector2:
@@ -81,6 +83,8 @@ func build(mat: Material) -> void:
 	_shops()
 	_homes()
 	_shore()
+	_north_bridge()
+	_local_detail(mat)
 	for key: Vector2i in chunks:
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = chunks[key].build(mat)
@@ -259,7 +263,13 @@ func _store(x: float,z: float,w: float,title: String,paint: Color) -> void:
 	block(x,0.19,z+5.9*s,w,0.3,0.88,CREAM)
 	for i in int(w):
 		block(x-w/2+i+0.5,2.85,z+6*s,1,0.28,1.73,paint if i%2 else CREAM)
-	_sign(x,height+0.85,z+5.45*s,title,paint)
+	var sign_z := z+5.45*s
+	_sign(x,height+0.85,sign_z,title,paint)
+	for side in [-1,1]:
+		var tx: float = x+side*(w*0.5-0.45)
+		block(tx,2.16,sign_z+0.22*s,0.16,3.61,0.15,Color(0.31,1,0.94,0.25))
+	for i in int(w/2):
+		block(x-w/2+1+i*2,height+0.34,z+5.22*s,1.45,0.12,0.24,Color(1,0.45,0.33,0.12))
 	lamps.append(Vector3(x,3.7,z+7.5*s))
 
 func _sign(x: float,y: float,z: float,title: String,c: Color) -> void:
@@ -339,7 +349,7 @@ func _shore() -> void:
 		vegetation.plant("palm",Vector2(x+4,-98))
 	for x in range(-150,151,10):
 		var z := coast(x)-11.0
-		if absf(x-BEACH.x) < 12:
+		if absf(absf(x)-BEACH.x) < 12 or absf(x) < 10:
 			continue
 		if x%40 == 0:
 			for side in [-1,1]:
@@ -355,3 +365,75 @@ func _shore() -> void:
 			block(x-1.34,0.31,z,0.84,0.56,0.6,RED)
 			block(x-1.34,0.62,z,0.89,0.11,0.64,CREAM)
 		vegetation.plant("palm",Vector2(x-2,z-6))
+
+func _north_bridge() -> void:
+	# Continue the eastern cross street past the marina to a turnaround on the next key.
+	block(50,-0.25,-153,34,0.5,22,SAND)
+	block(50,-0.16,-102,12,0.32,84,CREAM)
+	paving(50,-105,10,90,0.044,ROAD)
+	paving(50,-154,24,14,0.042,ROAD)
+	for i in 14:
+		paving(50,-64-i*6,0.14,3,0.056,YELLOW)
+	for side in [-1,1]:
+		var x: float = 50+side*5.6
+		block(x,0.44,-124,0.22,0.16,39,CREAM)
+		for i in 9:
+			block(x,0.23,-106-i*4.5,0.29,0.6,0.29,STEEL)
+		for z in [-107,-124,-141]:
+			_lamp(x,z)
+		for i in 4:
+			vegetation.plant("palm",Vector2(50+side*14,-159+i*4))
+		block(x,3.75,-109,0.3,7.5,0.3,AQUA)
+	_sign(50,7,-109,"NORTH BRIDGE",Color("177575"))
+
+func _local_detail(mat: Material) -> void:
+	var furniture := Geometry.new()
+	furniture.box(Vector3(0,0.45,0),Vector3(0.83,0.14,0.85),WOOD)
+	for s in [-1,1]:
+		furniture.box(Vector3(s*0.33,0.21,0),Vector3(0.09,0.48,0.72),STEEL)
+		furniture.box(Vector3(0,0.53,s*0.23),Vector3(0.85,0.024,0.06),YELLOW)
+	var bench := furniture.build(mat)
+	for district in [-100,0,100]:
+		var points: Array[Vector2] = []
+		for i in 5:
+			var x: float = district-31+15*i
+			var z := coast(x)-14.0
+			# Keep the public footpath clear around the delivery pads.
+			if absf(x) < 8 or absf(absf(x)-92) < 9:
+				continue
+			for j in 3:
+				points.append(Vector2(x+j*0.88,z))
+			for j in 7:
+				vegetation.plant("grass",Vector2(x+rng.randf_range(-3,3),z-5+rng.randf_range(-2,0)))
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = bench
+		multi.instance_count = points.size()
+		for i in points.size():
+			multi.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(points[i].x,0.04,points[i].y)))
+		var instance := MultiMeshInstance3D.new()
+		instance.multimesh = multi
+		add_child(instance)
+		for i in 10:
+			var x: float = district-39+i*8.3
+			for sign_z in [-1,1]:
+				paving(x,9.5*sign_z,0.07,2.2,0.037,Color("baac95"))
+			for k in 5:
+				var z := rng.randf_range(83,89)
+				paving(x+rng.randf_range(-3,3),z,0.38,0.16,0.019,Color("a3bd60"))
+	# Small trailer stoops, surf racks and cafe tiles.
+	for x in [-134,-117,-83,-66]:
+		block(x,2.71,72.44,4.4,0.14,2.34,AQUA)
+		for side in [-1,1]:
+			block(x+side*2,1.34,71.4,0.11,2.68,0.11,CREAM)
+			vegetation.plant("bush",Vector2(x+side*2.5,71))
+		for i in 4:
+			block(x-1.5+i,2.79,72.44,0.23,0.04,2.36,CREAM)
+	for x in [-112,-68,29,112]:
+		for j in 3:
+			var col: Color = [RED,CREAM,AQUA][j]
+			batch(x,91).box(Vector3(x+j*0.6,1.16,91),Vector3(0.53,2.32,0.18),col,Basis(Vector3.RIGHT,-0.22),Vector2(0.5,0.85))
+		block(x+0.6,0.82,91.24,2.2,0.18,0.17,WOOD)
+	for i in 20:
+		for j in 3:
+			paving(-7.6+i*0.8,-25.2+j*0.8,0.79,0.79,0.043,CREAM if (i+j)%2 else Color("db7d68"))

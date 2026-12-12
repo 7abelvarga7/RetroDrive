@@ -25,17 +25,16 @@ jobs:
           godot --headless --path . --check-only -s tests/display_benchmark.gd
           timeout 45 godot --headless --path . -s tests/run.gd 2>&1 | tee .godot/suite.log
           if grep -E 'ERROR|WARNING' .godot/start.log .godot/suite.log; then exit 1; fi
-      - name: Render twelve scenes in software OpenGL
-        if: always()
+      - name: Render gameplay and story scenes in software OpenGL
         shell: bash
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
-          timeout 120 xvfb-run -a godot --audio-driver Dummy --path . -s tests/render.gd 2>&1 | tee .godot/graphics.log
+          timeout 180 xvfb-run -a godot --verbose --audio-driver Dummy --path . -s tests/render.gd 2>&1 | tee .godot/graphics.log
           if grep -E 'ERROR|SHADER ERROR' .godot/graphics.log; then exit 1; fi
-      - name: Inspect test frames
+      - name: Inspect frames
         if: always()
         run: |
-          for image in .godot/captures/*.png; do
-            echo "preview $(basename "$image") $(base64 -w0 "$image")"
+          for frame in trailers booth pause ledger impound alley race dawn receipt airlift barricade change crown; do
+            echo "frame $frame $(base64 -w0 .godot/captures/$frame.png)"
           done

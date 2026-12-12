@@ -1,6 +1,9 @@
 extends SubViewportContainer
 const Missions := preload("res://simulation/missions.gd")
-var missions := Missions.new()
+const Story := preload("res://src/missions/weight_of_no_chains/arc.gd")
+var missions: Missions = Story.new()
+var story: Story:
+	get: return missions as Story
 const Combat := preload("res://simulation/combat.gd")
 const Daylight := preload("res://world/daylight.gd")
 const Wanted := preload("res://simulation/wanted.gd")
@@ -9,6 +12,7 @@ var combat := Combat.new()
 var daylight := Daylight.new()
 var wanted := Wanted.new()
 var hud := Hud.new()
+var settings := preload("res://ui/pause.gd").new()
 var health := 100
 var outcome := ""
 const Island := preload("res://world/island.gd")
@@ -55,11 +59,13 @@ func _ready() -> void:
 	add_child(audio)
 	_setup_camera()
 	_build()
-	missions.setup(self)
 	daylight.setup(self)
-	hud.setup(self)
 	player = people.spawn(0)
 	scene.add_child(player)
+	if OS.get_cmdline_user_args().has("--classic"):
+		missions = Missions.new()
+	missions.setup(self)
+	hud.setup(self)
 	People.pose(player,pos,facing,0,0)
 	focus = ground(pos)
 	follow(0)
@@ -105,6 +111,7 @@ func _build() -> void:
 	pos = Island.START
 
 func hit_pedestrian() -> void:
+	if story and story.peaceful: return
 	wanted.report(24)
 	audio.play("impact")
 
@@ -156,6 +163,7 @@ func clear_path(a: Vector2,b: Vector2) -> bool:
 	return path_length(a,b)+0.01 >= a.distance_to(b)
 
 func hurt(amount: int) -> void:
+	if story and story.peaceful: return
 	health = maxi(0,health-amount)
 	shake = 2.0
 	if health == 0:
@@ -171,12 +179,12 @@ func restart() -> void:
 	if riding:
 		leave()
 	wanted.clear(self)
-	missions.retry(self)
 	outcome = ""
 	knocked_down = 0.0
 	health = 100
 	ink.set_shader_parameter("monochrome",false)
 	pos = Island.START
+	missions.retry(self)
 	focus = ground(pos)
 
 static func ground(at: Vector2) -> Vector3:
@@ -205,9 +213,16 @@ func _input(event: InputEvent) -> void:
 			if event.pressed and event.keycode == KEY_ENTER:
 				restart()
 			return
+		if settings.active or event.keycode == KEY_ESCAPE:
+			if event.pressed:
+				settings.handle(self,event.keycode)
+			return
 		if missions.message != "":
 			if event.pressed and event.keycode in [KEY_E,KEY_ENTER]:
 				missions.advance(self)
+			return
+		if story and story.choosing:
+			if event.pressed: story.choose(self,event.keycode)
 			return
 		if event.keycode == KEY_F3 and event.pressed:
 			hud.profiler = not hud.profiler
@@ -216,16 +231,18 @@ func _input(event: InputEvent) -> void:
 			audio.motor(false,0)
 		if hud.map.large:
 			return
+		if story and story.peaceful and event.keycode != KEY_F11:
+			return
 		if event.keycode == KEY_R and event.pressed:
 			restart()
-		if event.keycode == KEY_SPACE and event.pressed:
+		if event.keycode == KEY_SPACE and event.pressed and not combat.wheel:
 			missions.drop(self)
 		if event.keycode == KEY_TAB:
 			combat.wheel = event.pressed
 			hud.queue_redraw()
 		if not event.pressed or combat.wheel:
 			return
-		if event.keycode >= KEY_1 and event.keycode <= KEY_8:
+		if event.keycode >= KEY_1 and event.keycode <= KEY_9:
 			combat.slot = event.keycode - KEY_1
 		if event.keycode == KEY_F11:
 			var window := get_window()
@@ -237,9 +254,13 @@ func nearest() -> Car:
 	var best := 3.85
 	var found: Car
 	for car in cars:
+		if story and not story.can_board(car):
+			continue
 		if car == missions.van and missions.stage <= Missions.Stage.CHASE:
 			continue
 		var d := pos.distance_to(car.pos)
+		if car.kind == "seaplane":
+			d = maxf(0.0,d-1.3)
 		if d < best and not car.wreck and car.altitude < 0.5 and car.health > 0:
 			best = d
 			found = car
@@ -280,14 +301,16 @@ func axis(positive: Key, negative: Key) -> float:
 
 func _physics_process(dt: float) -> void:
 	hud.queue_redraw()
-	if outcome != "" or missions.message != "" or hud.map.large:
+	if settings.active or outcome != "" or missions.message != "" or hud.map.large:
 		return
+	if story and story.choosing: return
 	if combat.wheel:
 		audio.motor(false,0)
 		combat.select(pixels.get_mouse_position())
 		return
 	clock += dt
 	missions.update(self,dt)
+	if missions.message != "" or (story and story.choosing): return
 	daylight.update(self,dt)
 	knocked_down = maxf(0,knocked_down-dt)
 	if knocked_down <= 0:
@@ -299,6 +322,9 @@ func _physics_process(dt: float) -> void:
 		return
 	var input := Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W))
 	if riding:
+		if Input.is_key_pressed(KEY_SPACE) and riding.kind != "seaplane" and riding.velocity.length() > 7 and riding.skid_sound <= 0:
+			riding.skid_sound = 0.32
+			audio.play("skid",-21)
 		riding.drive(dt,-input.y,input.x,riding.kind != "seaplane" and Input.is_key_pressed(KEY_SPACE),axis(KEY_SHIFT,KEY_CTRL))
 	else:
 		var walk := input.normalized().rotated(-PI/4)
@@ -318,9 +344,11 @@ func _physics_process(dt: float) -> void:
 		simulating.append(car)
 		var before := car.pos
 		car.tick(dt)
+		if story and car == riding:
+			story.gate_contact(self,car,before)
 		if car.kind == "seaplane":
 			car.pos = car.pos.clamp(Vector2(-325,-210),Vector2(325,210))
-		elif car.pos != before:
+		elif car.pos != before and not (story and car == story.junk and story.beat == Story.Beat.DECOY):
 			var corrected := _resolve_chassis(car,before)
 			if not corrected.is_equal_approx(car.pos):
 				var n := car.pos.direction_to(corrected)
@@ -328,7 +356,7 @@ func _physics_process(dt: float) -> void:
 				car.pos = corrected
 				if hit > 0:
 					car.velocity += n*hit*1.34
-				if hit > 5 and car.cooldown <= 0:
+				if hit > 5 and car.cooldown <= 0 and not (story and story.peaceful):
 					car.damage(hit*1.9)
 					car.cooldown = 0.45
 					if car == riding:
@@ -408,11 +436,14 @@ func _collisions() -> void:
 			if impact > 0:
 				a.velocity += normal*impact*0.68
 				b.velocity -= normal*impact*0.68
+			if story and story.peaceful: continue
 			if impact > 4 and a.cooldown <= 0 and b.cooldown <= 0:
 				a.cooldown = 0.36
 				b.cooldown = 0.36
 				missions.impact(self,a,b,impact)
 				for car: Car in [a,b]:
+					if story and car == story.junk and story.beat == Story.Beat.DECOY:
+						continue
 					if car != missions.van or missions.stage > Missions.Stage.CHASE:
 						car.damage(impact*1.8)
 				if pos.distance_to(a.pos) < 26:

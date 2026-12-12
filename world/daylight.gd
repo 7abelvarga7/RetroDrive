@@ -1,6 +1,7 @@
 extends RefCounted
 const Car := preload("res://simulation/car.gd")
 const DAY := 1200.0
+var rate := 1.0
 var seconds := 505.0
 var night := 0.0
 var sunset := 0.0
@@ -35,16 +36,18 @@ func setup(game: Node) -> void:
 	update(game,0)
 
 func update(game: Node,dt: float) -> void:
-	seconds = fposmod(seconds+dt,DAY)
+	seconds = fposmod(seconds+dt*rate,DAY)
 	var height := -cos(TAU*seconds/DAY)
 	night = 1-smoothstep(-0.31,0.08,height)
 	sunset = 1-smoothstep(0.0,0.45,absf(height-0.075))
-	var sunlight := Color.WHITE.lerp(Color("ff996e"),sunset).lerp(Color("7475ce"),night)
+	var sunlight := Color.WHITE.lerp(Color("ffb77c"),sunset).lerp(Color("8b85de"),night)
 	game.sun.light_color = sunlight
 	game.sun.light_energy = lerpf(1.0,0.52,night)
 	game.sun.rotation_degrees = Vector3(-22-31*maxf(height,0.0)-20*night,seconds*0.13-102,0)
 	water.set_shader_parameter("sunset",sunset)
 	water.set_shader_parameter("night",night)
+	game.street_material.set_shader_parameter("night",night)
+	game.fleet.material.set_shader_parameter("night",night)
 	water.set_shader_parameter("time_of_day",seconds)
 	refresh -= dt
 	if refresh <= 0:
@@ -60,7 +63,7 @@ func update(game: Node,dt: float) -> void:
 			lamps[i].visible = i < near.size()
 			if i < near.size():
 				lamps[i].position = near[i]
-				lamps[i].light_color = Color("63ffcc") if near[i].z < -94 else Color("ffe295")
+				lamps[i].light_color = Color("63ffcc") if near[i].z < -94 else (Color("ff82af") if near[i].y < 3.9 else Color("ffe295"))
 				lamps[i].light_energy = 2.25*night
 	var drivers: Array[Car] = []
 	if night > 0.08:

@@ -2,18 +2,25 @@ extends RefCounted
 const Car := preload("res://simulation/car.gd")
 const People := preload("res://art/people.gd")
 const Island := preload("res://world/island.gd")
+var allow_diner_stops := false
+var fearful := false
+var dining: Array[Car] = []
 var routes: Array[PackedVector2Array] = []
 var sidewalks := {}
 var walkers: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 
 # Cut each intersection corner with a quadratic Bezier arc tangent to both lanes.
-static func rounded(corners: PackedVector2Array, radius := 6.0) -> PackedVector2Array:
+static func rounded(corners: PackedVector2Array, radius := 6.0, loop := true) -> PackedVector2Array:
 	var path := PackedVector2Array()
 	for i in corners.size():
 		var pivot := corners[i]
-		var start := pivot+pivot.direction_to(corners[i-1])*radius
-		var end := pivot+pivot.direction_to(corners[(i+1)%corners.size()])*radius
+		if not loop and (i == 0 or i == corners.size()-1):
+			path.append(pivot)
+			continue
+		var cut := minf(radius,0.49*minf(pivot.distance_to(corners[i-1]),pivot.distance_to(corners[(i+1)%corners.size()])))
+		var start := pivot+pivot.direction_to(corners[i-1])*cut
+		var end := pivot+pivot.direction_to(corners[(i+1)%corners.size()])*cut
 		for j in 9:
 			var t := float(j)/8
 			path.append(start.lerp(pivot,t).lerp(pivot.lerp(end,t),t))
@@ -72,16 +79,24 @@ func populate(game: Node) -> void:
 		walkers.append({"sprite":sprite,"pos":p,"last":a,"next":b,"fear":0.0,"down":0.0,"speed":rng.randf_range(1.1,2.1)})
 		People.pose(sprite,p,b-a,1.0,0.0)
 
-static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float) -> void:
+static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, loop := true) -> void:
 	var path := car.path
 	if path.is_empty() or car.wreck or car.health <= 0:
 		return
 	var look := clampf(1.25+car.velocity.length()*0.16,1.25,3.8)
 	for j in path.size():
+		if not loop and car.cursor == path.size()-1:
+			target_speed = minf(target_speed,car.pos.distance_to(path[-1])*1.9)
+			break
 		if car.pos.distance_to(path[car.cursor]) > look:
 			break
 		car.cursor = (car.cursor+1)%path.size()
 	var dir := car.pos.direction_to(path[car.cursor])
+	# Brake before tight bends so fast chase cars can track the same sampled arcs.
+	var next := (car.cursor+1)%path.size()
+	if (loop or next>0) and path[car.cursor].distance_squared_to(path[next]) < 10:
+		var to_curve := maxf(0,car.pos.distance_to(path[car.cursor])-look)
+		target_speed = minf(target_speed,sqrt(6.2*6.2+16*to_curve))
 	var f := car.forward()
 	for other in cars:
 		if other == car or other.altitude > 1.5:
@@ -90,22 +105,33 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float) ->
 		if d.length_squared() > 100:
 			continue
 		var range_ahead := d.dot(f)
+		if other.pilot == "traffic" and range_ahead > 0 and absf(f.dot(other.forward())) < 0.5:
+			var closing := other.velocity-car.velocity
+			var time := clampf(-d.dot(closing)/maxf(0.01,closing.length_squared()),0,0.95)
+			if (d+closing*time).length_squared() < 13 and car.get_instance_id() > other.get_instance_id():
+				target_speed = 0
 		if range_ahead > 0 and absf(d.cross(f)) < 1.95:
 			target_speed = minf(target_speed,maxf(0,(range_ahead-5.4)*2.1))
 	var delta := wrapf(atan2(dir.x,dir.y)-car.heading,-PI,PI)
 	if absf(delta) > 0.19:
 		target_speed = minf(target_speed,5.2)
 	car.stuck = car.stuck+dt if car.velocity.length() < 0.42 else 0.0
-	if car.stuck > 3.0:
+	if car.stuck > 3.0 and loop:
 		car.cursor = (car.cursor+1)%path.size()
 		car.stuck = 0
 		car.velocity = -f*2.5
 	car.heading += clampf(delta,-dt*1.88,dt*1.88)
-	car.velocity = car.velocity.move_toward(car.forward()*target_speed,dt*(14 if target_speed < 5 else 8))
+	var accel := 14.0 if target_speed < car.velocity.length() else 8.0
+	var speed := move_toward(car.velocity.length(),target_speed,accel*dt)
+	car.velocity = car.forward()*speed
 
 func update(game: Node,dt: float) -> void:
 	for car: Car in game.cars:
-		if car.pilot == "traffic":
+		if car.pilot == "diner":
+			steer(car,dt,game.cars,6.0,false)
+			if car.pos.distance_to(car.path[-1]) < 0.6:
+				car.pilot = ""
+		elif car.pilot == "traffic":
 			steer(car,dt,game.cars,10.2)
 	for npc: Dictionary in walkers:
 		var sprite: Sprite3D = npc.sprite
@@ -129,6 +155,9 @@ func update(game: Node,dt: float) -> void:
 						npc.down = 4.5
 						if car == game.riding:
 							game.hit_pedestrian()
+		if fearful and npc.pos.distance_squared_to(game.pos) < 36:
+			npc.fear = 1.25
+			npc.escape = game.pos.direction_to(npc.pos)
 		if npc.fear > 0:
 			dir = npc.escape
 			speed = 5.4
@@ -136,6 +165,9 @@ func update(game: Node,dt: float) -> void:
 			speed = 0
 		npc.pos = game.island.resolve(npc.pos+dir*speed*dt,0.24,npc.pos)
 		if npc.pos.distance_to(npc.next) < 0.25:
+			if npc.has("destination"):
+				npc.next = npc.destination
+				continue
 			var choices: Array = sidewalks[npc.next].duplicate()
 			if choices.size() > 1:
 				choices.erase(npc.last)
@@ -143,3 +175,31 @@ func update(game: Node,dt: float) -> void:
 			npc.next = choices[rng.randi()%choices.size()]
 		if sprite.visible:
 			People.pose(sprite,npc.pos,dir,speed,game.clock,false,npc.down > 0)
+
+
+func open_beaches(game: Node) -> void:
+	if allow_diner_stops:
+		return
+	allow_diner_stops = true
+	# Pull the next two drivers out of the loop into the reserved diner bays.
+	for car: Car in game.cars:
+		if car.pilot != "traffic" or dining.size() >= 2:
+			continue
+		var x := -14.0 if dining.is_empty() else -10.0
+		car.pos = Vector2(x-22,-6)
+		car.heading = PI/2
+		car.path = rounded(PackedVector2Array([car.pos,Vector2(x,-6),Vector2(x,-20)]),5,false)
+		car.cursor = 1
+		car.pilot = "diner"
+		dining.append(car)
+	for i in 12:
+		var npc := walkers[i]
+		var start := Vector2(-7+i*2,-10)
+		var end := Vector2(-7+i*2,-23)
+		if i>=5:
+			start = Vector2(-60+(i-5)*20,88)
+			end = start+Vector2(2,10)
+		npc.pos = start
+		npc.next = end
+		npc.destination = end
+		npc.speed = 2.8

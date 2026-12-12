@@ -15,6 +15,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	var game: Game = Scene.instantiate()
+	game.missions = Game.Missions.new()
 	root.add_child(game)
 	game.set_physics_process(false)
 	check(game.pixels.size == Vector2i(640,360),"native resolution")
@@ -36,6 +37,20 @@ func run() -> void:
 		check(sheet.get_size() == Vector2(512,352),"sheet has all animations")
 	check(game.camera.projection == Camera3D.PROJECTION_ORTHOGONAL,"orthographic")
 	check(ProjectSettings.get_setting("display/window/vsync/vsync_mode") == 1,"VSync")
+	check(Game.Island.land(Vector2(50,-130)) and not Game.Island.land(Vector2(40,-130)),"north bridge footprint")
+	game.settings.handle(game,KEY_ESCAPE)
+	check(game.settings.active and game.settings.vsync == 0,"pause defaults")
+	game.settings.handle(game,KEY_DOWN)
+	for i in 3:
+		game.settings.handle(game,KEY_RIGHT)
+		check(game.settings.vsync == (i+1)%3,"VSync cycles")
+	game.settings.selection = 3
+	game.settings.handle(game,KEY_LEFT)
+	var old_clock := game.daylight.seconds
+	game.daylight.update(game,5)
+	check(game.daylight.seconds == old_clock,"clock held")
+	game.settings.handle(game,KEY_RIGHT)
+	game.settings.handle(game,KEY_ESCAPE)
 	var outfits := {}
 	for i in 36:
 		outfits[str(Game.People.palette(i))] = true
@@ -104,9 +119,10 @@ func run() -> void:
 	check(game.outcome == "WASTED" and game.ink.get_shader_parameter("monochrome"),"freeze and monochrome")
 	game.restart()
 	check(game.health == 100 and game.outcome == "" and game.wanted.stars == 0,"reset")
-	for i in 8:
-		game.combat.select(Vector2(320,180)+80*Vector2.from_angle(i*PI/4-PI/2))
+	for i in 9:
+		game.combat.select(Vector2(320,180)+80*Vector2.from_angle(i*TAU/9-PI/2))
 		check(game.combat.slot == i,"radial sector")
+	game.combat.slot = 3
 	game.combat.strike(game,Vector2.RIGHT)
 	check(game.wanted.stars > 0,"noise response")
 	check(not game.clear_path(Vector2(0,-19),Vector2(0,-42)),"buildings block sight")
@@ -134,6 +150,7 @@ func run() -> void:
 	game.pos = Game.Island.START
 	missions(game)
 	game.free()
+	story_arc()
 	print("RetroDrive: %d checks, %d failed" % [count,errors])
 	quit(1 if errors else 0)
 
@@ -181,7 +198,7 @@ func missions(game: Game) -> void:
 	game.interact()
 	game.interact()
 	check(m.stage == Game.Missions.Stage.PIER and not m.cargo.visible,"collected cargo")
-	game.pos = Game.Island.PIER + Vector2.RIGHT
+	game.pos = Game.Island.PIER
 	check(Game.Island.land(game.pos),"boarding point on pier")
 	game.interact()
 	m.update(game,0.01)
@@ -203,3 +220,195 @@ func missions(game: Game) -> void:
 		check(m.parcels[0].node.position.z == Game.Island.BEACH.y-7,"inherited velocity")
 		m.update(game,0.6)
 	check(m.stage == Game.Missions.Stage.DONE and m.cash == 2000,"two deliveries paid")
+
+const Arc := Game.Story
+const Props := Arc.Props
+const Beat := Arc.Beat
+const CHECKPOINT := "res://.godot/arc-test.json"
+
+func fresh_game() -> Game:
+	var world: Game = Scene.instantiate()
+	world.story.save_path = CHECKPOINT
+	root.add_child(world)
+	world.set_physics_process(false)
+	return world
+
+func press(world: Game,key: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.pressed = true
+	world._input(event)
+
+func finish_lines(world: Game) -> void:
+	for i in 12:
+		if world.story.message.is_empty(): return
+		press(world,KEY_ENTER)
+	check(false,"stuck dialogue")
+
+func story_arc() -> void:
+	if FileAccess.file_exists(CHECKPOINT):
+		DirAccess.remove_absolute(CHECKPOINT)
+	var world := fresh_game()
+	var arc := world.story
+	check(world.pos == Arc.START and world.nearest() == arc.pickup,"start by yellow pickup")
+	check(not world.traffic.allow_diner_stops and arc.props.gates.size()==4,"tolls closed")
+	press(world,KEY_E)
+	check(world.riding == arc.pickup,"first entry")
+	world.pos = Props.BOOTH
+	arc.pickup.pos = world.pos
+	press(world,KEY_E)
+	check(arc.beat == Beat.FOLLOW and arc.message != "","ledger briefing")
+	finish_lines(world)
+	var initial := arc.van.pos
+	for i in 100:
+		world._physics_process(1.0/60)
+	check(arc.van.pos.distance_to(initial)>6,"Dale departs")
+	world.pos = Vector2(0,-99)
+	arc.pickup.pos = world.pos
+	for i in 1800:
+		world._physics_process(1.0/60)
+		if arc.beat == Beat.LEDGER_CHOICE: break
+	check(arc.beat == Beat.LEDGER_CHOICE,"harbor rendezvous")
+	finish_lines(world)
+	press(world,KEY_2)
+	check(arc.beat == Beat.DECOY,"ledger choice input")
+	world.free()
+	world = fresh_game()
+	arc = world.story
+	check(arc.beat == Beat.DECOY and arc.ledger=="fudge","1A restored from disk")
+	press(world,KEY_E)
+	arc.pickup.pos = Vector2(0,-115.55)
+	arc.pickup.velocity = Vector2.UP*11
+	for i in 65:
+		world._physics_process(1.0/60)
+	check(arc.beat == Beat.IMPOUND and arc.garage_open and arc.cash == 500,"pier shove without payment")
+	finish_lines(world)
+	if world.riding: world.leave()
+	world.wanted.raise_stars(2)
+	world.pos = Vector2(-50,46)
+	world.wanted.update(world,0.1)
+	check(world.wanted.lost_lock and world.wanted.units.is_empty(),"police lose alley lock")
+	world.pos = Vector2(-50,0)
+	world.wanted.update(world,0.1)
+	check(not world.wanted.lost_lock and world.wanted.units.size()==1,"patrol reacquires on road")
+	world.wanted.clear(world)
+	world.pos = Props.DINER
+	arc.last_pos = world.pos
+	arc.update(world,3.1)
+	check(world.wanted.stars == 1 and arc.warned,"loitering")
+	world.wanted.clear(world)
+	world.pos = Props.SENSOR + Vector2(0,-6)
+	press(world,KEY_TAB)
+	world.combat.select(Vector2(320,180)+Vector2.from_angle(8*TAU/9-PI/2)*84)
+	press_release(world,KEY_TAB)
+	check(world.combat.slot == Game.Combat.BAGEL,"bagel wheel sector")
+	world.combat.strike(world,Vector2.DOWN)
+	check(arc.disabled and not arc.alarm and world.wanted.stars == 0,"nonlethal sensor override")
+	world.pos = Props.KEY
+	press(world,KEY_E)
+	check(arc.beat == Beat.DEACON,"impound key")
+	finish_lines(world)
+	world.pos = Props.BARGE
+	press(world,KEY_E)
+	finish_lines(world)
+	check(arc.beat == Beat.FLIGHT and world.daylight.sunset > 0.8,"sunset conversation")
+	world.pos = Game.Island.PIER
+	press(world,KEY_E)
+	check(world.riding == arc.plane,"board at pier")
+	for index in [0,0,2,1]:
+		arc.plane.altitude = 6
+		arc.plane.velocity = Vector2(0,14)
+		arc.plane.pos = Props.DROPS[index]-arc.plane.velocity
+		press(world,KEY_SPACE)
+		arc.update(world,0.5)
+		check(is_equal_approx(arc.parcels[0].node.position.z,Props.DROPS[index].y-7.0),"crate momentum")
+		arc.update(world,0.55)
+		if index==0: check(arc.supplied == 1,"unique pad credit")
+	check(arc.beat == Beat.HAULER and arc.supplied==7,"three deliveries")
+	finish_lines(world)
+	world.leave()
+	world.pos = Arc.HAUL + Vector2(0,-2)
+	press(world,KEY_E)
+	arc.update(world,0.1)
+	check(world.riding == arc.hauler and world.wanted.stars >= 4,"truck triggers SWAT")
+	for i in 4:
+		var dir := Vector2.DOWN if i<2 else Vector2.RIGHT
+		arc.hauler.heading = 0 if i<2 else PI/2
+		arc.hauler.pos = Props.GATES[i]-dir*3
+		arc.hauler.velocity = dir*4
+		arc.gate_contact(world,arc.hauler,arc.hauler.pos-dir*0.1)
+		check(arc.props.gates[i].visible,"low-speed contact keeps barrier")
+		arc.hauler.velocity = dir*15
+		arc.gate_contact(world,arc.hauler,arc.hauler.pos-dir*0.1)
+		check(not arc.props.gates[i].visible,"high-speed breach")
+		check(world.traffic.allow_diner_stops == (i==3),"only final breach frees lanes")
+	check(world.traffic.dining.size()==2,"drivers leave the loop")
+	finish_lines(world)
+	world.leave()
+	world.pos = Arc.GRID + Vector2(0,-2)
+	press(world,KEY_E)
+	arc.update(world,0.1)
+	finish_lines(world)
+	check(arc.beat == Beat.RACE and world.daylight.night>0.9,"night race")
+	for i in 1800:
+		arc.pickup.pos = arc.vic.pos - arc.vic.forward()*9
+		world.pos = arc.pickup.pos
+		world._physics_process(1.0/60)
+		if arc.beat != Beat.RACE: break
+	check(arc.beat == Beat.RECKONING and arc.vic.fuse>0 and arc.vic.lost == 4,"expired toll crash")
+	world.pos = Props.BRIDGE+Vector2(0,6)
+	press(world,KEY_E)
+	finish_lines(world)
+	check(arc.choosing,"final choice available")
+	press(world,KEY_B)
+	world.free()
+	world = fresh_game()
+	arc = world.story
+	check(arc.ending == "anchor" and arc.beat == Beat.HANDOFF,"1D anchor restored")
+	press(world,KEY_E)
+	finish_lines(world)
+	world.pos = Props.BARREL
+	press(world,KEY_E)
+	finish_lines(world)
+	check(arc.peaceful and world.riding == arc.pickup and arc.pickup.tint == 10,"patched door and quiet coast")
+	for i in 90:
+		world.pos += Vector2.RIGHT
+		arc.update(world,0.05)
+	check(arc.hud_opacity == 0 and arc.beat == Beat.RECEIPT,"distance driven fades HUD")
+	arc.update(world,7)
+	check(arc.beat == Beat.CHANGE and arc.props.counter.visible,"exact change tableau")
+	finish_lines(world)
+	world.free()
+	world = fresh_game()
+	arc = world.story
+	check(arc.beat==Beat.FREE and world.traffic.allow_diner_stops,"permanent island unlock")
+	arc.beat = Beat.FINAL_CHOICE
+	press(world,KEY_A)
+	finish_lines(world)
+	press(world,KEY_E)
+	world.free()
+	world = fresh_game()
+	arc = world.story
+	check(arc.ending=="crown" and arc.cash==9999999 and world.traffic.fearful,"crown and mood persist")
+	arc.beat = Beat.LEDGER_CHOICE
+	arc.cash = 500
+	press(world,KEY_1)
+	arc.van.damage(125)
+	arc.van.tick(2.1)
+	arc.update(world,0.1)
+	check(arc.cash == 900 and world.wanted.stars==2 and arc.beat==Beat.IMPOUND,"smash pays 400 and adds two stars")
+	finish_lines(world)
+	world.wanted.clear(world)
+	arc.disabled = false
+	world.pos = Props.SENSOR+Vector2.UP*4
+	press(world,KEY_4)
+	arc.update(world,0.1)
+	check(arc.alarm and world.wanted.stars == 5,"impound alarm")
+	world.free()
+	DirAccess.remove_absolute(CHECKPOINT)
+
+func press_release(world: Game,key: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.pressed = false
+	world._input(event)
