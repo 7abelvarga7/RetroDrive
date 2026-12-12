@@ -13,6 +13,7 @@ func measure() -> void:
 		return
 	root.mode = Window.MODE_FULLSCREEN
 	var game: Game = Scene.instantiate()
+	game.missions = Game.Missions.new()
 	root.add_child(game)
 	game.hud.profiler = true
 	for i in 90:

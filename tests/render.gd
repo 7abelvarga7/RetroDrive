@@ -13,6 +13,7 @@ func run() -> void:
 		quit(2)
 		return
 	var game: Game = Scene.instantiate()
+	game.missions = Game.Missions.new()
 	root.add_child(game)
 	game.set_physics_process(false)
 	print("Graphics adapter ",RenderingServer.get_video_adapter_name()," / ",ProjectSettings.get_setting("rendering/renderer/rendering_method"))

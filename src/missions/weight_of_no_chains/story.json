@@ -1,0 +1,70 @@
+{
+  "ledger": [
+    ["BRIAN", "You see that camera? Same taxi, lap thirty. Vic calls it the Zero-Friction Highway."],
+    ["JASON", "Nobody turns in for coffee. How's Dot supposed to pay you?"],
+    ["BRIAN", "Start with Dale. Follow the yellow bell to the north pier. My drone needs proof of a write-off."],
+    ["MARI", "Or give the drone something else to look at. I left an old sedan on the pier."]
+  ],
+  "pier": [
+    ["DALE", "Here's my last scoop. You can have the van or you can let me work."],
+    ["MARI", "Brian's lens only counts the splash. Your call, Jason."]
+  ],
+  "collected": [
+    ["BRIAN", "Four hundred. Your name's off one page of the ledger."],
+    ["DALE", "I still own a spoon. Guess I'm in the shaved ice business."]
+  ],
+  "fudged": [
+    ["MARI", "Nice splash. My garage is yours. Follow the turquoise alley marks when Briggs gets close."],
+    ["DALE", "First cone is on me. Second one too."]
+  ],
+  "lockdown": [
+    ["BRIGGS", "Lockdown in effect. Unscheduled stillness will be billed as anomalous loitering."],
+    ["DEACON", "Take the back lanes on my map. The bridge key's behind the eye at impound."],
+    ["MARI", "Try a diner bagel. That sensor has never seen a round thing it couldn't charge for."]
+  ],
+  "key": [
+    ["BRIGGS", "Someone just checked out the bridge override. We do not have a checkout desk."],
+    ["DEACON", "Meet me on my houseboat at the north pier. Bring the key."]
+  ],
+  "sunset": [
+    ["DEACON", "I put three crates of free supplies on the floats. One for each beach."],
+    ["JASON", "And the patrol boats?"],
+    ["DEACON", "Climb above their lights. Drop when the ring turns green. The cargo keeps your speed."]
+  ],
+  "truck": [
+    ["MARI", "All three beaches have supplies. Land, then grab a tow or garbage truck."],
+    ["VIC", "Those gates are the foundation of a premium coastal experience."],
+    ["JASON", "Let's give the coast back to the public."]
+  ],
+  "twilight": [
+    ["DALE", "First car just turned into Dot's. Second one parked on a table."],
+    ["MARI", "Vic's heading for North Bridge in his Bugatti. Your pickup is waiting by the west junction."]
+  ],
+  "race": [
+    ["VIC", "I own every lane on this island."],
+    ["JASON", "Hope you remembered to renew your toll pass."]
+  ],
+  "reckoning": [
+    ["VIC", "Expired? I wrote that rule!"],
+    ["BRIAN", "Take the ledger. Every mile they drive, you get paid. Or give Vic to the beat cops and walk away."]
+  ],
+  "crown": [
+    ["JASON", "Nine million, nine hundred ninety-nine thousand, nine hundred ninety-nine."],
+    ["JASON", "Forty cameras. Forty empty chairs. Guess I'm buying my own round."]
+  ],
+  "handoff": [
+    ["JASON", "Take him in, officer. The ledger's coming with me."],
+    ["MARI", "Beach barrel's ready. I found a door for your truck. You like blue, right?"]
+  ],
+  "dawn": [
+    ["JASON", "That's the last page."],
+    ["MARI", "Take the long way home. Nobody's counting."]
+  ],
+  "change": [
+    ["DALE", "Fresh paint. Shaved ice. If I spell artisanal right, I can charge a quarter more."],
+    ["MARI", "Deacon, this paper map has a coffee ring over the bridge."],
+    ["DEACON", "That's the scenic route."],
+    ["BRIAN", "Phone's face down. Pancakes are still hot. I'll call them back tomorrow."],
+    ["JASON", "One coffee. A dollar and six cents. Here, Dot. Exact change."]
+  ]
+}

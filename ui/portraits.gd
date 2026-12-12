@@ -1,13 +1,17 @@
 extends RefCounted
-static func make(brian: bool) -> ImageTexture:
+const People := preload("res://art/people.gd")
+const CAST := {"BRIAN":24,"JASON":0,"DALE":7,"MARI":16,"DEACON":12,"VIC":30,"BRIGGS":99}
+static func make(who: String) -> ImageTexture:
+	var brian := who == "BRIAN"
+	var colors := People.palette(CAST[who])
 	var img := Image.create(36,36,false,Image.FORMAT_RGBA8)
-	img.fill(Color("48a99e") if brian else Color("f29961"))
+	img.fill(colors.shirt.darkened(0.33) if not brian else Color("48a99e"))
 	var dark := Color("2a203c")
-	var skin := Color("af6249") if brian else Color("f2aa70")
-	var hi := Color("db865e") if brian else Color("ffd195")
-	var hair := Color("665064") if brian else Color("372542")
+	var skin: Color = colors.skin
+	var hi := skin.lightened(0.22)
+	var hair: Color = colors.hair
 	var white := Color("fff0ce")
-	var shirt := white if brian else Color("4886aa")
+	var shirt: Color = colors.shirt
 	for y in 36:
 		for x in 36:
 			var d := Vector2(x-18,y-17)
@@ -37,4 +41,32 @@ static func make(brian: bool) -> ImageTexture:
 	else:
 		img.fill_rect(Rect2i(10,6,14,5),dark)
 		img.fill_rect(Rect2i(20,5,6,4),hair)
+	match who:
+		"DALE":
+			img.fill_rect(Rect2i(7,3,23,7),white)
+			img.fill_rect(Rect2i(7,7,23,2),Color("de5147"))
+			img.fill_rect(Rect2i(12,22,11,2),hair)
+		"MARI":
+			for x in [5,28]:
+				img.fill_rect(Rect2i(x,10,4,17),hair)
+				img.fill_rect(Rect2i(x+1,20,2,3),Color("ffcf45"))
+			img.fill_rect(Rect2i(7,6,24,4),Color("ff7544"))
+			img.fill_rect(Rect2i(4,5,4,3),white)
+			img.fill_rect(Rect2i(14,23,9,2),Color("d54552"))
+		"DEACON":
+			img.fill_rect(Rect2i(7,3,23,8),Color("ffd464"))
+			img.fill_rect(Rect2i(5,8,27,3),Color("e6944d"))
+			img.fill_rect(Rect2i(12,22,13,2),hair)
+			img.fill_rect(Rect2i(14,26,9,3),hair)
+		"VIC":
+			img.fill_rect(Rect2i(7,14,23,2),dark)
+			for x in [9,20]:
+				img.fill_rect(Rect2i(x,14,9,6),dark)
+				img.fill_rect(Rect2i(x+1,15,5,1),Color("a584f7"))
+			img.fill_rect(Rect2i(11,4,10,2),Color("bbaab9"))
+		"BRIGGS":
+			img.fill_rect(Rect2i(5,2,26,6),shirt)
+			img.fill_rect(Rect2i(6,8,25,3),dark)
+			img.fill_rect(Rect2i(16,4,5,4),Color("ffcc58"))
+			img.fill_rect(Rect2i(11,21,15,3),dark)
 	return ImageTexture.create_from_image(img)

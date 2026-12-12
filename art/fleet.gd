@@ -40,7 +40,7 @@ func paint(kind: String, index: int) -> Color:
 	return Color(FINISH[index%8])
 
 func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
-	var key := "%s/%d/%d/%d" % [kind,index%8,lost,single]
+	var key := "%s/%d/%d/%d" % [kind,index,lost,single]
 	if cache.has(key):
 		return cache[key]
 	var m := Geometry.new()
@@ -49,6 +49,7 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 	var l: float = s[1]
 	var h: float = s[2]
 	var c := paint(kind,index)
+	var patch := kind == "pickup" and index == 10
 	var truck := kind in ["pickup","garbage","tow","van","icecream","ambulance","swat"]
 	var cab := l*0.18 if truck else (0.1 if kind == "supercar" else -0.1)
 	var roof := 1.58 if truck else l*(0.73 if kind in ["suv","compact","limo","offroad"] else 0.54)
@@ -121,7 +122,10 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 				1: m.box(Vector3(0,belt+0.05,l*0.5-hood*0.5),Vector3(w*0.92,0.1,hood),c.lightened(0.1))
 				_:
 					var x := w*(0.49 if part == 2 else -0.49)
-					m.box(Vector3(x,0.68,cab),Vector3(0.09,0.53,1.26),TRIM if kind == "cruiser" else c)
+					var paint_door := TRIM if kind == "cruiser" else c
+					if patch and part == 2:
+						paint_door = Color("2383ec")
+					m.box(Vector3(x,0.68,cab),Vector3(0.09,0.53,1.26),paint_door)
 					m.box(Vector3(x*1.05,0.82,cab-0.4),Vector3(0.09,0.07,0.24),CHROME)
 	cache[key] = m.build(material)
 	return cache[key]

@@ -7,7 +7,7 @@ const CREAM := Lettering.CREAM
 const Portrait := preload("res://ui/portraits.gd")
 const Minimap := preload("res://ui/map.gd")
 const Car := preload("res://simulation/car.gd")
-var portraits := {"BRIAN":Portrait.make(true),"JASON":Portrait.make(false)}
+var portraits := {}
 var profiler := false
 var map := Minimap.new()
 var font := Lettering.new()
@@ -15,6 +15,8 @@ var game: Node
 
 func setup(parent: Node) -> void:
 	game = parent
+	for who: String in Portrait.CAST:
+		portraits[who] = Portrait.make(who)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(640,360)
@@ -22,9 +24,21 @@ func setup(parent: Node) -> void:
 	map.setup(parent)
 
 func _draw() -> void:
+	var story = game.story
+	var fade: float = story.hud_opacity if story and story.beat == story.Beat.DAWN else 1.0
+	self_modulate.a = fade if not game.settings.active else 1.0
+	map.modulate.a = fade
 	map.visible = game.outcome == "" and not game.combat.wheel and not game.settings.active
 	if game.settings.active:
 		game.settings.draw(self)
+		return
+	if story and story.beat == story.Beat.RECEIPT:
+		map.visible = false
+		receipt(clampf(story.progress/1.6,0,1))
+		return
+	if story and story.choosing:
+		map.visible = false
+		choice(story.beat == story.Beat.LEDGER_CHOICE)
 		return
 	map.queue_redraw()
 	if map.large and map.visible:
@@ -40,17 +54,25 @@ func _draw() -> void:
 	if game.combat.wheel:
 		draw_rect(Rect2(0,0,640,360),Color(0.05,0.04,0.15,0.5))
 		draw_circle(Vector2(320,100),111,INK)
-		draw_circle(Vector2(320,100),109,Color("4c3e68"))
-		draw_circle(Vector2(320,100),104,INK)
+		draw_circle(Vector2(320,100),126,Color("55d1bb"))
+		draw_circle(Vector2(320,100),122,INK)
 		for i in 8:
 			var c := Vector2(320,100)+Vector2.from_angle(i*PI/4-PI/2)*74
 			var selected: bool = i == game.combat.slot
-			draw_rect(Rect2(c.round()-Vector2(27,10),Vector2(54,20)),GOLD if selected else Color("473457"))
-			font.text(self,c-Vector2(0,3),Combat.NAMES[i],INK if selected else CREAM,1,true)
+			draw_rect(Rect2(c.round()-Vector2(29,10),Vector2(58,20)),GOLD if selected else Color("473457"))
+			font.text(self,c-Vector2(0,3),"BAGEL" if i == Combat.BAGEL else Combat.NAMES[i],INK if selected else CREAM,1,true)
 		font.text(self,Vector2(320,169),"RELEASE",GOLD,1,true)
 		font.text(self,Vector2(320,102),"TAB",CREAM,2,true)
 		return
 	status()
+	if story:
+		if story.beat == story.Beat.LEDGER and game.clock<9:
+			font.text(self,Vector2(320,58),story.TITLE,CREAM,2,true,true)
+			font.text(self,Vector2(320,79),"BRIAN'S LEDGER AND THE ZERO-FRICTION HIGHWAY",GOLD,1,true,true)
+		if game.wanted.lost_lock and int(game.clock*4)%3 != 0:
+			font.text(self,Vector2(320,97),"NAV-MESH MISSING",Color("63ffcf"),1,true,true)
+		if story.beat == story.Beat.CROWN:
+			font.text(self,Vector2(320,85),"LOW TIDE    /    OCCUPANCY 1",GOLD,1,true,true)
 	if game.missions.message != "":
 		dialogue()
 		return
@@ -77,7 +99,7 @@ func status() -> void:
 	draw_rect(Rect2(531,11,roundi(0.98*hp),8),Color("f44e55"))
 	draw_rect(Rect2(531,11,roundi(0.98*hp),2),Color("ff9583"))
 	font.text(self,Vector2(516,11),"+",Color("ff676b"),1,false,true)
-	var money := "$%d" % game.missions.cash
+	var money := "$9,999,999" if game.missions.cash==9999999 else "$%d" % game.missions.cash
 	font.text(self,Vector2(630-money.length()*12,25),money,Color("b6f688"),2,false,true)
 	var name_label: String = Combat.NAMES[game.combat.slot]
 	if game.riding:
@@ -131,9 +153,12 @@ func guide() -> void:
 			if car.altitude > 1:
 				var landing: Vector2 = game.missions.landing(car.pos,car.velocity,car.altitude)
 				var pt: Vector2 = game.camera.unproject_position(game.ground(landing))
-				var good := landing.distance_to(game.Island.BEACH)<7.0
+				var target: Vector2 = game.story.closest_drop(landing) if game.story else game.Island.BEACH
+				var good := landing.distance_to(target)<=7.0
 				draw_arc(pt,6,0,TAU,16,Color("79ff8e") if good else CREAM,1)
 				draw_line(pt-Vector2(3,0),pt+Vector2(3,0),INK,1)
+	elif game.story and game.story.beat == game.story.Beat.LEDGER and game.pos.distance_to(game.story.pickup.pos)<4:
+		prompt = "E   ENTER YELLOW PICKUP     M   MAP     ESC   PAUSE"
 	elif game.nearest():
 		prompt = "E   ENTER "+game.nearest().kind.to_upper()
 	elif game.clock < 16:
@@ -158,4 +183,32 @@ func dialogue() -> void:
 			y += 13
 		line += word+" "
 	font.text(self,Vector2(177,y),line,INK)
-	font.text(self,Vector2(480,327),"E / ENTER  >",Color("95504a"))
+	var next := "E / ENTER  >"
+	if game.story and game.story.beat == game.story.Beat.CHANGE and game.missions.lines.is_empty():
+		next = "E  PAY $1.06"
+	font.text(self,Vector2(480,327),next,Color("95504a"))
+
+func choice(ledger: bool) -> void:
+	draw_rect(Rect2(0,0,640,360),Color("18132793"))
+	panel(Rect2(116,102,408,156),INK)
+	draw_rect(Rect2(116,102,408,4),Color("48ceb1"))
+	var title := "BRIAN'S LEDGER" if ledger else "THE TWILIGHT RECKONING"
+	font.text(self,Vector2(320,121),title,CREAM,2,true)
+	var labels := ["1   SMASH AND COLLECT","2   FUDGE THE LEDGER"] if ledger else ["A   TAKE THE CROWN","B   DROP THE ANCHOR"]
+	var notes := ["Total the van.  $400 and two stars.","Push the junk sedan off the pier.  Unlock Mari's garage."] if ledger else ["Own every lane and every debt.","Turn Vic in. Burn the ledger. Drive home."]
+	for i in 2:
+		var y := 150+48*i
+		draw_rect(Rect2(130,y,380,41),Color("483650") if i==0 else Color("22464c"))
+		font.text(self,Vector2(140,y+8),labels[i],GOLD if i==0 else Color("67f5d3"))
+		font.text(self,Vector2(140,y+24),notes[i],CREAM)
+
+func receipt(alpha: float) -> void:
+	draw_rect(Rect2(204,86,232,122),Color(0.11,0.07,0.2,alpha))
+	draw_rect(Rect2(206,88,228,118),Color(CREAM,alpha))
+	var tint := Color(INK,alpha)
+	font.text(self,Vector2(320,100),"LOW TIDE",tint,2,true)
+	font.text(self,Vector2(320,124),"THE UN-TRACKED DAWN",tint,1,true)
+	draw_line(Vector2(222,140),Vector2(418,140),tint,1)
+	for i in 3:
+		var entries := ["LANE STATUS: UN-OPTIMIZED","DEBT LEDGER: BURNED","STATUS: ACTUALLY HOME"]
+		font.text(self,Vector2(225,151+i*16),entries[i],tint)

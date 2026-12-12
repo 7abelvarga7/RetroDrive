@@ -3,6 +3,7 @@ const Car := preload("res://simulation/car.gd")
 const People := preload("res://art/people.gd")
 const Island := preload("res://world/island.gd")
 const LEVELS := [1,20,48,87,141,206]
+var lost_lock := false
 var points := 0.0
 var stars: int:
 	get:
@@ -40,6 +41,7 @@ func clear(game: Node) -> void:
 		_retire(game,unit)
 	units.clear()
 	points = 0
+	lost_lock = false
 	quiet = 0
 	arrest = 0
 	dispatch = 0
@@ -64,6 +66,17 @@ func _spawn(game: Node) -> void:
 	game.audio.play("siren",-13)
 
 func update(game: Node,dt: float) -> void:
+	lost_lock = stars > 0 and game.story != null and game.story.off_spline_zone(game.pos)
+	if lost_lock:
+		arrest = 0
+		for u in units:
+			u.car.velocity = u.car.velocity.move_toward(Vector2.ZERO,dt*16)
+			u.route = 0
+		if stars < 6:
+			points = maxf(0,points-dt*6)
+			if stars == 0:
+				clear(game)
+		return
 	if stars == 0 and units.is_empty():
 		return
 	var close := false

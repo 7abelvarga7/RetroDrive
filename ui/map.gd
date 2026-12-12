@@ -55,6 +55,7 @@ func _draw() -> void:
 		draw_set_transform(size/2,PI/4,Vector2.ONE*0.85)
 	draw_texture(terrain,Vector2.ZERO if large else -CENTER-game.pos)
 	draw_set_transform(Vector2.ZERO)
+	if game.story: story_markers(game.story)
 	for unit: Dictionary in game.wanted.units:
 		draw_rect(Rect2(local(unit.pos)-Vector2(2,2),Vector2(4,4)),Color("f64757"))
 	var goal: Vector2 = game.missions.waypoint()
@@ -77,3 +78,26 @@ func _draw() -> void:
 		game.hud.font.text(self,Vector2(12,12),"NORTH  /  KEY LENTO",Color.WHITE,1,false,true)
 		for landmark in [["DOT'S",Vector2(0,-34)],["LOW TIDE",Vector2(-100,33)],["HQ",Vector2(0,33)],["TRAILERS",Vector2(-100,80)],["MARINA",Vector2(0,-102)],["N BRIDGE",Vector2(50,-151)]]:
 			game.hud.font.text(self,local(landmark[1]),landmark[0],Color.WHITE,1,true,true)
+
+func story_markers(story: RefCounted) -> void:
+	var turquoise := Color("51ffdb")
+	if story.garage_open or story.beat in [story.Beat.IMPOUND,story.Beat.DEACON]:
+		for zone: Rect2 in story.Props.ALLEYS:
+			var axis := Vector2.RIGHT if zone.size.x > zone.size.y else Vector2.DOWN
+			var d := axis*zone.size*0.47
+			draw_dashed_line(local(zone.get_center()-d),local(zone.get_center()+d),turquoise,2,4)
+	if story.garage_open:
+		var at := local(story.Props.GARAGE)
+		draw_circle(at,6,INK)
+		game.hud.font.text(self,at-Vector2(0,3),"M",turquoise,1,true)
+	if story.beat == story.Beat.FLIGHT:
+		for i in 3:
+			if story.props.pads[i].visible:
+				game.hud.font.text(self,local(story.Props.DROPS[i])-Vector2(0,4),"X",Color("ff6877"),1,true,true)
+		for boat in story.props.boats:
+			draw_circle(local(Vector2(boat.position.x,boat.position.z)),2,Color("fb4a6f"))
+	for gate in story.props.gates:
+		if gate.visible:
+			draw_rect(Rect2(local(Vector2(gate.position.x,gate.position.z))-Vector2(3,1),Vector2(6,3)),Color("ec5254"))
+	if story.roadblock:
+		draw_circle(local(story.roadblock.pos),4,Color("fc294c"))
