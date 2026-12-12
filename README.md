@@ -1,6 +1,6 @@
-# RetroDrive · Key Lento
+# LEONIDA · The Weight of No Chains
 
-A single-player isometric driving sandbox on a coastal island. **The Weight of No Chains** begins at the trailer park. Jason has $500, a yellow pickup and a meeting at Low Tide. Press **E** to get in. Use **M** to find Low Tide, approach the gold marker on the highway side of the bar and press **E** from the driver's seat to talk to Brian.
+A single-player isometric sandbox with five connected districts. Run the Windows x64 executable directly. For Hungarian, open **Esc → Language → Magyar** using the arrow keys. **The Weight of No Chains** begins at the trailer park. Jason has $500, a yellow pickup and a meeting at Low Tide. Press **E** to get in. Use **M** to find Low Tide, approach the gold marker on the highway side of the bar and press **E** from the driver's seat to talk to Brian.
 
 Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --path .` from the project root. The Windows export is a standalone x64 executable with the game data embedded. The Compatibility renderer draws a 640 × 360 scene and HUD. Fullscreen at 1920 × 1080 gives exact 3× scaling. Other display sizes may show black borders.
 
@@ -15,9 +15,15 @@ Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --pat
 | E or Enter | Advance dialogue. Enter returns after BOOKED or WASTED. |
 | 1 / 2 and A / B | Choose at the pier and at the bridge respectively. |
 | Space | Handbrake on the road or release a crate in flight. |
-| Tab + mouse | Hold to open the wheel, point at a sector and release. Keys 1–9 select directly. |
+| Tab | Tap to switch between Jason and Mari. Hold for the wheel, use Q to change pages and point before releasing. Keys 1–9 select page one directly. |
+| P | Open the phone. Up/down selects an app, left/right changes the option and Enter confirms. |
+| I / T | Browse gear with the arrows, Enter to use. In a vehicle, T moves a stack between your inventory and trunk. |
+| C / H | Toggle crouch / enter a nearby property on foot. Inside, walk to the counter and use F, V for a register raid where available, or E to exit. |
+| F / G | Use a vehicle utility / open the mod shop with a vehicle at Mari’s Auto or Metro Customs. |
+| F5 / F9 | Save / reload the latest profile. |
+| X / B | Surrender at three or more stars / pay $500 bail in prison. To escape, use E at the yard panel and again at the west gate. |
 | Right / left mouse | Aim / use the selected item on foot. |
-| M | Toggle the north-up island map. Gold marks the objective, red marks threats and turquoise marks shortcuts. |
+| M | Toggle the map. Space switches to the archipelago. Scroll to zoom there, click for GPS, right-click to clear and press V to filter. Gold marks the objective, red marks threats and turquoise marks shortcuts. |
 | Esc | Pause. Use arrows to adjust VSync, preview lighting, hold or accelerate the day, toggle the profiler or switch between English and Magyar. The language choice is saved separately from the story checkpoint. |
 | F3 / F11 | Toggle the frame-rate and draw-call display / fullscreen. |
 | R | Recover at the current checkpoint. Chases restart at their staging areas. |
@@ -29,15 +35,36 @@ Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --pat
 3. **Sunset Seaplane & Gate Smash** — Board the seaplane from the pier, accelerate and climb above the patrol boats. Drop when the predicted landing ring turns green. Supply all three different beach X marks. Land, take the tow truck or a garbage truck and hit both beach fences and both median gates at over 33 km/h.
 4. **The Twilight Reckoning** — Board Jason's pickup at the west junction. Stay close to Vic through the north turn. Reach him at the bridge, then choose **A** or **B**. The Anchor route continues through the handoff, the beach barrel, a quiet coastal drive and breakfast at Dot's. Both endings unlock permanent free roam.
 
-The campaign automatically checkpoints choices, cash, the impound alarm, deliveries, barriers and the ending in `user://weight_of_no_chains.json`. Reloading restores the mission stage. Traffic and vehicle positions are rebuilt. The original **Past Due** and **Special Delivery** jobs remain available in a separate session with `godot --path . -- --classic`.
+## District guide
 
-## Island
+| District | Getting there and what to try |
+| --- | --- |
+| Key Lento | Visit the north marina for watercraft. Walk into open water to swim with WASD. Press E next to a boat, steer with WASD and press E to disembark. Use F in the mini-sub to dive or surface. Follow the dollar symbols to three wrecks. |
+| Bayside Vice | Take the eastern causeway. Use E on foot at a monorail station or the lifts by Central Bank and Sky Lounge. Drive the east-west tunnel or take the raised north-south road. Look for exotics along the southern avenue. |
+| Gator Glades | Follow the highway west. Find the airboat in the southern channel, the dirt strip to the north and bikes near the main road. |
+| Port Leonida | Drive north on North Bridge. The airport has planes and helicopters. Find the service vehicles and trailers south of the central road, west of the main junction. |
+| Pinecrest Ridge | Continue north through the port. Drive east across the rally ramps and take the bridge to Prison Island. |
 
-The island includes 15 road vehicle types, a floatplane, two causeways, residential blocks, shops, gas stations, a marina and a beach. Traffic follows sampled curves. Pedestrians use a connected sidewalk and crossing graph. A full day lasts 20 minutes. Crime escalates from patrols and arrest to armed pursuit, SWAT vehicles and a persistent six-star manhunt.
+## After Act 1
+
+Use **P → Campaign → Resume Story** after either ending. Follow the gold marker and press E. Speed and jump objectives register as you pass through. The 12 regional chapters follow three routes.
+
+- **Act 2** follows Brian’s receipts into Bayside Vice. Take the lift on foot, cross Ocean Drive at speed, then plan **Bank Holiday** at the trailer park safehouse.
+- **Act 3** follows river caches through Gator Glades. Board the airboat, use E at each checkpoint, then fly from the dirt strip to the airport and land. Recover the manifest and plan **The Bonded Vault**.
+- **Act 4** starts on Pinecrest’s rally route. Approach the ramp from the west at speed. Visit Prison Island, return over North Bridge and take the Sky Lounge lift to the rooftop broadcast before returning to Dot’s.
+
+The safehouse costs $400. On the board, left/right changes the approach, up/down selects a partner and Enter confirms. The loud route requires the armored van at the depot and vault. The quiet route supplies a valet jacket at the depot. Get out and crouch at the vault. Bring a vehicle for the escape. Deacon takes 20% and Mari takes 35% with lower heat. Gross payouts are $10,000 and $20,000.
+
+## Free roam and saving
+
+- Jason has driving and combat bonuses. Mari gets faster gadget recovery and $75 upgrades instead of $100. Use the phone to locate a property, see skills, browse 18 contracts, or choose a radio station. Talk 88 uses synthesized sounds and captions.
+- The fleet has 62 entries including trailers. F toggles towing or trailer attachment, hydraulics, emergency vehicle utilities, or the mini-sub dive. Hold Shift with nitro installed. E in flight deploys the parachute. Modified vehicles are stored by model. Buy the safehouse for phone delivery on foot.
+- Buy the auto shop, taxi depot, airboat dock or club at the counter. An operating business pays $150 every 90 seconds. If Chirp reports trouble, lose your wanted level and return to that counter.
+- The profile at **user://saves/leonida.json** saves every 15 seconds of play and at checkpoints. An existing Act 1 checkpoint migrates on the next save. Act 1 resumes at the story checkpoint. Later chapters preserve your position and current ride. Ambient traffic resets. The original two jobs remain available with **godot --path . -- --classic** from source.
 
 ## Checks and performance
 
-Run these commands from the repository root.
+In the Windows build, pause with **Esc** and press **F7** for a performance test in a separate session. Allow about 65 seconds. Results appear in the game and in **user://display-benchmark.json**. For source checks, run these commands from the repository root.
 
 ```sh
 godot --headless --path . --quit
@@ -49,8 +76,8 @@ godot --path . -s tests/display_benchmark.gd
 
 - The gameplay suite covers the viewport, camera, damage, palettes, road curves, AI, escalating heat, the wheel, the two legacy jobs and both branches of the campaign. The mission checks stage positions and velocities for repeatable contacts and drops.
 - The headless benchmark samples CPU simulation time over 600 ticks per scenario after warmup. It excludes rendering. Dummy display runs still build the image sheets but skip attaching GPU sprite textures and playing audio.
-- The rendering pass needs a display. It checks 28 views, including the selected bagel, a grayscale freeze and both endings, rejects frames with 500 or more draw calls, and writes disposable PNGs under `.godot/captures/`. CI uses software OpenGL for shader and scene checks.
-- The fullscreen benchmark measures three 15-second intervals on the actual display. Leave the window focused. It prints adapter, resolution, VSync mode, FPS, p95/p99 frame times, frames over 20 ms and peak draw calls to `.godot/display-benchmark.json`.
+- The rendering pass needs a display. It checks 40 views, including the selected bagel, a grayscale freeze and both endings, rejects frames with 500 or more draw calls, and writes disposable PNGs under `.godot/captures/`. CI uses software OpenGL for shader and scene checks.
+- The fullscreen benchmark measures four 15-second intervals on the actual display. Leave the window focused. It prints adapter, resolution, VSync mode, FPS, p95/p99 frame times, frames over 20 ms and peak draw calls to `.godot/display-benchmark.json`.
 - The hardware target is a 12th-generation i5, Iris Xe and 16 GB RAM at 60 FPS with VSync. Check the adapter name and frame intervals on that machine. Software rendering and CPU timings cannot establish frame pacing or absence of tearing.
 
 ## Implementation

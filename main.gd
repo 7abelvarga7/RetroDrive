@@ -215,6 +215,7 @@ func restart() -> void:
 	if outcome == "BOOKED" and wanted.stars >= 3:
 		outcome = ""
 		ink.set_shader_parameter("monochrome",false)
+		campaign.restart_job(self)
 		sandbox.incarcerate(self)
 		return
 	wanted.clear(self)
@@ -224,6 +225,7 @@ func restart() -> void:
 	ink.set_shader_parameter("monochrome",false)
 	pos = Island.START
 	missions.retry(self)
+	campaign.restart_job(self)
 	focus = ground(pos)
 
 static func ground(at: Vector2) -> Vector3:

@@ -36,7 +36,6 @@ var pay_timer := 0.0
 var appearance := ""
 var service_car: Node
 var captions := ""
-var bulletin := 0.0
 
 func setup(g: Node) -> void:
 	other = g.people.spawn(16)
@@ -131,6 +130,22 @@ func enter(g: Node,name: String) -> void:
 	if name=="SAFEHOUSE":
 		m.box(Vector3(0,2,-6),Vector3(6,3,0.3),Color("284944"))
 		for i in 6: m.box(Vector3(i-2.5,2+sin(i)*0.6,-5.75),Vector3(0.78,0.74,0.1),Color("ffeccc"))
+	if name in ["DOT'S DINER","LOW TIDE","RUSTY'S","CLUB"]:
+		for i in [-4,-2,0,2,4]:
+			m.box(Vector3(i,0.55,-1.65),Vector3(0.22,1.1,0.22),Color("282444"))
+			m.box(Vector3(i,1,-1.65),Vector3(0.8,0.23,0.8),Color("ff9658"))
+			m.box(Vector3(i,1.42,-2.45),Vector3(0.5,0.07,0.48),Color("fff4c8"))
+		if name=="CLUB":
+			for x in range(-4,5):
+				for z in range(0,6): m.box(Vector3(x,0.04,z),Vector3(0.94,0.05,0.94),Color.from_hsv(fposmod((x+z)*0.17,1),0.8,1,0.22))
+	if name in ["BANK","CENTRAL BANK"]:
+		m.box(Vector3(4,2.2,-5.74),Vector3(4.8,4.4,0.92),Color("566473"))
+		for i in 6:
+			m.box(Vector3(4,2.2,-5.22),Vector3(2,0.14,0.15),Color("f2d585"),Basis(Vector3.BACK,i*PI/6))
+	if name in ["CLOTHING","BARBER"]:
+		for i in [-6,-3,3,6]:
+			m.box(Vector3(i,2.2,-5.2),Vector3(2.2,3.2,0.4),Color("f4db9e"))
+			m.box(Vector3(i,2.2,-4.97),Vector3(2,3,0.1),Color("86dbdb"))
 	if DisplayServer.get_name()!="headless": interior.mesh = m.build(g.street_material)
 	interior.position = g.ground(ROOM)
 	interior.show()
@@ -213,6 +228,8 @@ func update(g: Node,dt: float) -> void:
 	inactive.pos = g.island.resolve(old.move_toward(next,dt*1.35),0.34,old)
 	other.visible = inactive.pos.distance_to(g.pos)<39
 	if other.visible: g.People.pose(other,inactive.pos,next-old,1.35,g.clock)
+	if defense!="" and VENUES[defense].distance_to(g.pos)<25 and not gps.is_finite():
+		gps = VENUES[defense]
 	if appearance!=g.sandbox.disguise: outfit(g)
 	if g.story and g.story.beat!=last_beat:
 		g.story.cast[16].hide()

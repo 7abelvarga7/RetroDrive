@@ -151,6 +151,8 @@ func status() -> void:
 		draw_rect(Rect2(530,21,game.sandbox.armor,2),Color("73deff"))
 	if game.life.station==3 and game.life.captions!="" and not game.missions.message:
 		font.text(self,Vector2(320,308),game.life.captions,GOLD,1,true,true)
+	if game.campaign.active and game.missions.notice<=0 and game.life.inside=="":
+		font.text(self,Vector2(19,61 if profiler else 38),game.campaign.hint(),GOLD,1,false,true)
 	if game.missions.notice > 0:
 		var alert := Language.get_text(game.missions.alert)
 		if not game.missions.alert_args.is_empty():
@@ -183,13 +185,14 @@ func guide() -> void:
 		var label := "%dM" % roundi(game.pos.distance_to(goal))
 		font.text(self,pt-Vector2(0,14),label,CREAM,1,true,true)
 	var prompt := ""
+	var nearby: Car = game.nearest() if not game.riding else null
 	if game.missions.near(game):
 		prompt = "E   INTERACT"
 	elif game.riding:
 		prompt = "E   EXIT     SPACE   HANDBRAKE"
 		if game.story and game.story.peaceful:
 			prompt = ""
-		if game.riding == game.missions.plane:
+		if game.riding == game.missions.plane and game.missions.stage==game.Missions.Stage.DROP:
 			prompt = "SHIFT   CLIMB    CTRL   DESCEND    SPACE   DROP"
 			var car: Car = game.riding
 			if car.altitude > 1:
@@ -203,24 +206,33 @@ func guide() -> void:
 		prompt = "E   ENTER YELLOW PICKUP     M   MAP     ESC   PAUSE"
 	elif game.story and game.story.beat == game.story.Beat.IMPOUND and not game.story.disabled and not game.story.alarm:
 		prompt = "9  DINER BAGEL    AIM AT THE RED LENS    LEFT CLICK  TOSS"
-	elif game.nearest():
-		prompt = Language.get_text("E   ENTER %s") % Language.get_text(game.nearest().kind).to_upper()
+	elif nearby:
+		prompt = Language.get_text("E   ENTER %s") % Language.get_text(nearby.kind).to_upper()
 	elif game.clock < 16:
 		prompt = "WASD MOVE    SHIFT RUN    TAB WHEEL    M MAP    ESC PAUSE"
-	prompt = Language.get_text(prompt)
 	for station: Vector2 in game.regions.RAIL:
-		if game.pos.distance_to(station)<6: prompt = "E   BOARD MONORAIL"
+		if not game.riding and game.pos.distance_to(station)<6: prompt = "E   BOARD MONORAIL"
 	if game.riding and game.motor_pool.at_shop(game.pos): prompt = "G   CUSTOMS"
-	if game.sandbox.prison: prompt = "E  PANEL / WEST EXIT    B  BAIL $500"
-	if game.sandbox.swim and not game.nearest(): prompt = "WASD   SWIM     E   BOARD"
-	if game.stream.aboard: prompt = "E   LEAVE MONORAIL"
-	if game.life.entrance(game) != "": prompt = "H   "+Language.get_text(game.life.entrance(game))
-	if game.life.inside!="": prompt = "F   COUNTER    V   REGISTER    E   EXIT"
+	if game.sandbox.swim and not nearby: prompt = "WASD   SWIM     E   BOARD"
+	var venue: String = game.life.entrance(game)
+	if venue!="" and not game.missions.near(game) and not nearby: prompt = "H   "+Language.get_text(venue)
 	if game.layers.roof.is_finite(): prompt = "E   LIFT"
 	for roof: Vector2 in game.layers.ROOFS:
 		if not game.riding and game.pos.distance_to(roof+Vector2(0,14))<4: prompt = "E   LIFT"
+	if game.riding and game.riding.flying and game.missions.stage!=game.Missions.Stage.DROP:
+		prompt = "SHIFT   CLIMB    CTRL   DESCEND    E   EXIT"
+	if game.riding and game.riding.category=="boat":
+		prompt = "F   DIVE     E   EXIT" if game.riding.kind=="submarine" else "WASD   BOAT    E   EXIT"
+	if game.campaign.side>=0:
+		var service: String = game.campaign.encounters[game.campaign.side][3]
+		var help := {"taxi":"STOP IN A TAXI","repair":"BRING A TOW TRUCK","medic":"BRING AN AMBULANCE","fire":"BRING A FIRETRUCK","vigilante":"STOP THE SUSPECT","boat":"BRING A BOAT","air":"FLY ABOVE 4 M"}
+		if help.has(service): prompt = help[service]
 	if game.campaign.active and game.pos.distance_to(game.campaign.point())<7:
 		prompt = "E   INTERACT"
+	if game.sandbox.prison: prompt = "E  PANEL / WEST EXIT    B  BAIL $500"
+	if game.life.inside!="": prompt = "F   COUNTER    V   REGISTER    E   EXIT"
+	if game.stream.aboard: prompt = "E   LEAVE MONORAIL"
+	prompt = Language.get_text(prompt)
 	if prompt != "":
 		panel(Rect2(313-prompt.length()*3,327,prompt.length()*6+14,19),INK)
 		font.text(self,Vector2(320,333),prompt,CREAM,1,true)

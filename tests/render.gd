@@ -81,6 +81,7 @@ func capture(game: Game,view: String) -> void:
 	game.daylight.update(game,0.45)
 	game.focus = game.ground(game.pos)
 	if game.layers.roof.is_finite(): game.focus.y = 22.4
+	if game.motor_pool.depth>0: game.focus.y = -game.motor_pool.depth
 	game.follow(0)
 	game.hud.queue_redraw()
 	for i in 5:
@@ -202,6 +203,21 @@ func regional_views() -> void:
 		await capture(game,view)
 	game.leave()
 	game.wanted.clear(game)
+	game.pos = Vector2(-72,151)
+	game.People.pose(game.player,game.pos,Vector2.DOWN,2,1)
+	game.player.position.y -= 0.96
+	game.sandbox.swim = true
+	await capture(game,"swimming")
+	var sub := game.spawn("submarine",game.pos,0)
+	game.story._seat(game,sub)
+	game.motor_pool.action(game)
+	game.motor_pool.update(game,1.5)
+	game.layers.update(game,0.1)
+	sub.position.y -= game.motor_pool.depth
+	await capture(game,"diving")
+	game.leave()
+	game.motor_pool.update(game,1.5)
+	game.layers.update(game,0.1)
 	game.life.phone = true
 	game.life.app = 4
 	await capture(game,"contracts")

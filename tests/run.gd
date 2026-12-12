@@ -548,6 +548,27 @@ func sandbox_checks() -> void:
 	game.pos = Vector2(0,112.1)
 	sim.move(game,Vector2.UP,3,0.2)
 	check(not sim.swim,"swim ashore")
+	var sub: Game.Car
+	for craft: Game.Car in game.cars:
+		if craft.kind=="submarine": sub = craft
+	game.pos = sub.pos+Vector2(-1,0)
+	sim.move(game,Vector2.RIGHT,3,0.1)
+	check(sim.swim,"swim to mini-sub")
+	press(game,KEY_E)
+	check(game.riding==sub,"board mini-sub from water")
+	press(game,KEY_F)
+	game.motor_pool.update(game,1.5)
+	game.layers.update(game,0.1)
+	check(game.motor_pool.depth==4 and game.layers.reef.visible,"submerged reef")
+	var money := game.missions.cash
+	game.pos = game.motor_pool.WRECKS[0]
+	game.motor_pool.update(game,0.01)
+	game.motor_pool.update(game,0.01)
+	check(game.missions.cash==money+650,"one salvage claim")
+	press(game,KEY_F)
+	game.motor_pool.update(game,1.5)
+	check(game.motor_pool.depth==0,"submarine surfaces")
+	game.leave()
 	var npc := game.traffic.walkers[0]
 	game.pos = npc.pos
 	sim.report(game,10)
@@ -612,6 +633,7 @@ func regional_checks() -> void:
 		check(Game.Language.Hungarian.TEXT.has(chapter.line),"translated "+chapter.title)
 		for row: Array in chapter.steps:
 			var p := Vector2(row[1],row[2])
+			check(Game.Language.Hungarian.TEXT.has(c.hint()),"translated objective "+row[0])
 			check(c.point()==p,"target "+row[0])
 			g.pos = p
 			var kind: String = row[3]

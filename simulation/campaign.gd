@@ -1,5 +1,5 @@
 extends RefCounted
-const HOME := Vector2(-103,70)
+const TASKS := {"board":"PLAN AT THE SAFEHOUSE","prep":"PREP AT THE DEPOT","vault":"ENTER THE VAULT","escape":"DRIVE THROUGH THE EXIT","finish":"DELIVER THE RECORDS","stealth":"CROUCH OR WEAR A DISGUISE","fast":"CROSS AT 44 KM/H","jump":"JUMP THE RAMP TO THE EAST","plane":"LAND THE PLANE","boat":"BRING A BOAT","air":"FLY ABOVE 4 M","road":"BRING A ROAD VEHICLE","meet":"MEET THE CONTACT","roof":"USE THE LIFT ON FOOT"}
 const Language := preload("res://ui/language.gd")
 var chapters: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign.json"))
 var encounters: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/encounters.json"))
@@ -11,6 +11,8 @@ var quiet := false
 var crew := 0
 var approach := -1
 var gear := false
+var passenger: Sprite3D
+var last_victim := Vector2.ZERO
 var side := -1
 var leg := 0
 var timer := 0.0
@@ -22,6 +24,9 @@ var victim := {}
 var gate := MeshInstance3D.new()
 
 func setup(g: Node) -> void:
+	passenger = g.people.spawn(22)
+	passenger.hide()
+	g.scene.add_child(passenger)
 	var m := preload("res://art/geometry.gd").new()
 	for x in [-2,2]:
 		m.box(Vector3(x,1.6,0),Vector3(0.14,3.2,0.14),Color("ffce53"))
@@ -57,6 +62,26 @@ func title() -> String:
 
 static func payout(gross: int,member: int) -> int:
 	return gross*(80 if member==0 else 65)/100
+
+func hint() -> String:
+	var task: String = chapters[index].steps[step][3]
+	if task=="prep" or task=="vault":
+		if not quiet: return "TAKE THE ARMORED VAN"
+		if task=="vault": return "CROUCH IN DISGUISE"
+		return "COLLECT A DISGUISE AT THE DEPOT"
+	return TASKS[task]
+
+func restart_job(g: Node) -> void:
+	if not active: return
+	step = 0
+	gear = false
+	approach = -1
+	var first: Array = chapters[index].steps[0]
+	if first[3]=="boat":
+		var target := point()
+		for craft: Node in g.cars:
+			if craft.kind=="airboat" and craft.health>0 and craft.pos.distance_to(target)<20: return
+		g.spawn("airboat",target,0,3)
 
 func plan_key(g: Node,key: Key) -> void:
 	match key:
@@ -100,18 +125,21 @@ func interact(g: Node) -> bool:
 			return true
 		"prep":
 			if not quiet and (not car or car.kind!="armored"):
-				if not car and g.nearest(): return false
+				if car or g.nearest(): return false
 				g.missions.notify(g,"TAKE THE ARMORED VAN")
 				return true
-			if quiet: g.sandbox.disguise = "VALET JACKET"
+			if quiet:
+				g.sandbox.disguise = "VALET JACKET"
+				g.sandbox.inventory["VALET JACKET"] = maxi(1,g.sandbox.inventory["VALET JACKET"])
 			gear = true
 		"vault":
 			if not gear: return true
+			if quiet and car: return false
 			if quiet and (g.sandbox.disguise.is_empty() or not g.sandbox.crouch):
 				g.missions.notify(g,"CROUCH IN DISGUISE")
 				return true
 			if not quiet and (not car or car.kind!="armored"):
-				if not car and g.nearest(): return false
+				if car or g.nearest(): return false
 				g.missions.notify(g,"TAKE THE ARMORED VAN")
 				return true
 			g.wanted.raise_stars(maxi(1,(2 if quiet else 5)-crew))
@@ -125,6 +153,7 @@ func interact(g: Node) -> bool:
 		"roof":
 			if not g.layers.roof.is_finite(): return false
 		"stealth":
+			if car: return false
 			if g.sandbox.disguise.is_empty() and not g.sandbox.crouch:
 				g.wanted.raise_stars(2)
 				g.missions.notify(g,"USE A DISGUISE OR CROUCH")
@@ -157,7 +186,7 @@ func interact(g: Node) -> bool:
 		g.wanted.clear(g)
 		if index<chapters.size(): start(g)
 	else:
-		g.missions.notify(g,row.steps[step][3].to_upper())
+		g.missions.notify(g,hint())
 	return true
 
 func stop_side(g: Node) -> void:
@@ -165,6 +194,10 @@ func stop_side(g: Node) -> void:
 		g.cars.erase(suspect)
 		suspect.queue_free()
 	suspect = null
+	passenger.hide()
+	if not victim.is_empty():
+		victim.down = 0
+		victim.pos = last_victim
 	victim = {}
 	route.clear()
 	side = -1
@@ -194,6 +227,7 @@ func contract(g: Node,id: int) -> void:
 		"vigilante": suspect = g.spawn("muscle",p,PI/2,4)
 		"medic":
 			victim = g.traffic.walkers[17]
+			last_victim = victim.pos
 			victim.pos = p
 			victim.down = timer
 	g.missions.notify(g,row[3].to_upper())
@@ -220,11 +254,16 @@ func update(g: Node,dt: float) -> void:
 	var d: float = point().distance_to(g.pos)
 	gate.position = g.ground(point())
 	gate.visible = d<50
+	passenger.visible = d<42 and leg==0 and kind in ["taxi","courier","repair"]
+	if passenger.visible: g.People.pose(passenger,point()+Vector2(1,2),Vector2.DOWN,0,g.clock)
+	if kind=="fire" and d<40 and fmod(timer,1.5)<dt: g.sandbox.ignite(point())
+	if kind=="medic": victim.down = 2
 	var car: Node = g.riding
 	if d>9: return
 	match kind:
 		"taxi":
-			if not car or car.kind!="taxi": return
+			if not car or car.kind!="taxi" or car.velocity.length()>2: return
+			if leg==0: g.missions.notify(g,"PASSENGER ABOARD")
 		"medic":
 			if not car or car.kind!="ambulance": return
 			victim.down = 0
@@ -238,7 +277,7 @@ func update(g: Node,dt: float) -> void:
 			if not car or car.kind!="tow": return
 		"race","boat","air":
 			if not car: return
-			if kind=="air" and (not car.flying or car.altitude<3): return
+			if kind=="air" and (not car.flying or car.altitude<4): return
 			if kind=="boat" and car.category!="boat": return
 			if kind=="race" and (car.flying or car.category=="boat"): return
 			if leg==0: timer = 72 if kind!="air" else 135
