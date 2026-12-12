@@ -635,9 +635,9 @@ func _repaint() -> void:
 	var stripe := Geometry.new()
 	stripe.box(Vector3(0,1.45,-1.1),Vector3(2.24,0.48,2.52),Props.TEAL)
 	stripe.box(Vector3(0,1.8,-1.1),Vector3(2.25,0.12,2.52),Props.CORAL)
-	paintwork = props.place(stripe,van.pos)
-	paintwork.reparent(van,false)
-	paintwork.position = Vector3.ZERO
+	paintwork = MeshInstance3D.new()
+	if DisplayServer.get_name()!="headless": paintwork.mesh = stripe.build(props.mat)
+	van.add_child(paintwork)
 
 func _stinger(game: Node) -> void:
 	_lighting(game,473)

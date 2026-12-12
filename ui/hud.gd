@@ -214,7 +214,7 @@ func guide() -> void:
 	if game.sandbox.prison: prompt = "E  PANEL / WEST EXIT    B  BAIL $500"
 	if game.sandbox.swim and not game.nearest(): prompt = "WASD   SWIM     E   BOARD"
 	if game.stream.aboard: prompt = "E   LEAVE MONORAIL"
-	if game.life.entrance(game) != "": prompt = "H   "+game.life.entrance(game)
+	if game.life.entrance(game) != "": prompt = "H   "+Language.get_text(game.life.entrance(game))
 	if game.life.inside!="": prompt = "F   COUNTER    V   REGISTER    E   EXIT"
 	if game.layers.roof.is_finite(): prompt = "E   LIFT"
 	for roof: Vector2 in game.layers.ROOFS:

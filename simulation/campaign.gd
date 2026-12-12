@@ -53,7 +53,7 @@ func title() -> String:
 		return "%s  %d/%d  %ds"%[Language.get_text(encounters[side][0]),leg+1,route.size(),ceili(timer)]
 	var row: Dictionary = chapters[index]
 	var target: Array = row.steps[step]
-	return "ACT %d / %s / %s"%[row.act,Language.get_text(row.title),Language.get_text(target[0])]
+	return Language.get_text("ACT %d / %s / %s")%[row.act,Language.get_text(row.title),Language.get_text(target[0])]
 
 static func payout(gross: int,member: int) -> int:
 	return gross*(80 if member==0 else 65)/100

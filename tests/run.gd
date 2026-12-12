@@ -609,6 +609,7 @@ func regional_checks() -> void:
 	print("Checking campaign paths")
 	for chapter: Dictionary in c.chapters:
 		finish_lines(g)
+		check(Game.Language.Hungarian.TEXT.has(chapter.line),"translated "+chapter.title)
 		for row: Array in chapter.steps:
 			var p := Vector2(row[1],row[2])
 			check(c.point()==p,"target "+row[0])
@@ -695,6 +696,11 @@ func save_checks() -> void:
 	file.store_string("{}")
 	file.close()
 	check(restored.progress.read(restored).is_empty(),"reject invalid saves")
+	print("Unloading the regional session")
+	restored.stream.focus(Vector2.ZERO,true)
+	check(restored.stream.active.size()<=9,"unload after resume")
+	print("Detaching restored scene")
+	root.remove_child(restored)
 	print("Releasing loaded session")
 	restored.free()
 	DirAccess.remove_absolute(path)

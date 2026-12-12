@@ -144,8 +144,6 @@ func _install(key: Vector2i,geometry: Geometry) -> void:
 		node = pool.pop_back()
 	node.show()
 	active[key] = node
-	# The worker still constructs complete CPU geometry under the dummy renderer.
-	if DisplayServer.get_name()=="headless": return
 	var surface_node: MeshInstance3D = node.get_child(0)
 	surface_node.mesh = geometry.build(surface)
 	var poses: Array = regions.trees.get(key,[])
