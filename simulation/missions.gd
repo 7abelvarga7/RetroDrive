@@ -8,7 +8,7 @@ enum Stage {BRIAN, DALE, CHASE, CARGO, PIER, DROP, DONE}
 const GRAVITY := 12.0
 const TARGET_RADIUS := 7.0
 var stage := Stage.BRIAN
-var cash := 500
+var cash := 500.0
 var lines: Array = []
 var speaker := ""
 var message := ""

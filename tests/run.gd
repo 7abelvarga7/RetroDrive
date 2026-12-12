@@ -36,6 +36,7 @@ func run() -> void:
 	for sheet: ImageTexture in game.people.sheets.values():
 		check(sheet.get_size() == Vector2(512,352),"sheet has all animations")
 	check(game.camera.projection == Camera3D.PROJECTION_ORTHOGONAL,"orthographic")
+	check(is_equal_approx(game.camera.rotation_degrees.y,45.0) and is_equal_approx(game.camera.rotation_degrees.x,Game.PITCH),"isometric yaw and pitch")
 	check(ProjectSettings.get_setting("display/window/vsync/vsync_mode") == 1,"VSync")
 	check(Game.Island.land(Vector2(50,-130)) and not Game.Island.land(Vector2(40,-130)),"north bridge footprint")
 	game.settings.handle(game,KEY_ESCAPE)
@@ -122,6 +123,8 @@ func run() -> void:
 	for i in 9:
 		game.combat.select(Vector2(320,180)+80*Vector2.from_angle(i*TAU/9-PI/2))
 		check(game.combat.slot == i,"radial sector")
+		game.combat.select(Game.Combat.sector_center(i))
+		check(game.combat.slot == i,"wheel label selects its sector")
 	game.combat.slot = 3
 	game.combat.strike(game,Vector2.RIGHT)
 	check(game.wanted.stars > 0,"noise response")
@@ -239,6 +242,13 @@ func press(world: Game,key: Key) -> void:
 	event.pressed = true
 	world._input(event)
 
+func hold_forward(pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_W
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
 func finish_lines(world: Game) -> void:
 	for i in 12:
 		if world.story.message.is_empty(): return
@@ -263,15 +273,19 @@ func story_arc() -> void:
 	for i in 100:
 		world._physics_process(1.0/60)
 	check(arc.van.pos.distance_to(initial)>6,"Dale departs")
-	world.pos = Vector2(0,-99)
+	world.pos = Vector2(3,-99)
 	arc.pickup.pos = world.pos
+	var longest_step := 0.0
 	for i in 1800:
+		var previous := arc.van.pos
 		world._physics_process(1.0/60)
+		longest_step = maxf(longest_step,previous.distance_to(arc.van.pos))
 		if arc.beat == Beat.LEDGER_CHOICE: break
+	check(longest_step < 1.0,"Dale drives the route without recovery")
 	check(arc.beat == Beat.LEDGER_CHOICE,"harbor rendezvous")
 	finish_lines(world)
 	press(world,KEY_2)
-	check(arc.beat == Beat.DECOY,"ledger choice input")
+	check(arc.beat == Beat.DECOY and not arc.garage_open,"garage waits for the splash")
 	world.free()
 	world = fresh_game()
 	arc = world.story
@@ -297,6 +311,15 @@ func story_arc() -> void:
 	arc.update(world,3.1)
 	check(world.wanted.stars == 1 and arc.warned,"loitering")
 	world.wanted.clear(world)
+	arc.pickup.pos = Vector2(-84,-6)
+	arc._seat(world,arc.pickup)
+	arc.pickup.velocity = Vector2.RIGHT*12
+	arc.update(world,0.05)
+	check(arc.roadblock != null and arc.roadblock.pos.x == -50,"roadblock predicts the next junction")
+	world.pos = Vector2(-50,46)
+	arc.update(world,0.05)
+	check(arc.roadblock == null,"block loses alley lock")
+	world.leave()
 	world.pos = Props.SENSOR + Vector2(0,-6)
 	press(world,KEY_TAB)
 	world.combat.select(Vector2(320,180)+Vector2.from_angle(8*TAU/9-PI/2)*84)
@@ -322,11 +345,15 @@ func story_arc() -> void:
 		press(world,KEY_SPACE)
 		arc.update(world,0.5)
 		check(is_equal_approx(arc.parcels[0].node.position.z,Props.DROPS[index].y-7.0),"crate momentum")
+		if index==1:
+			press(world,KEY_SPACE)
+			world.leave()
 		arc.update(world,0.55)
 		if index==0: check(arc.supplied == 1,"unique pad credit")
 	check(arc.beat == Beat.HAULER and arc.supplied==7,"three deliveries")
 	finish_lines(world)
-	world.leave()
+	arc.update(world,0.6)
+	check(arc.parcels.is_empty() and arc.beat == Beat.HAULER,"late crate lands after exit without extra credit")
 	world.pos = Arc.HAUL + Vector2(0,-2)
 	press(world,KEY_E)
 	arc.update(world,0.1)
@@ -369,19 +396,31 @@ func story_arc() -> void:
 	finish_lines(world)
 	world.pos = Props.BARREL
 	press(world,KEY_E)
+	check(world.pos == Props.BARREL and arc.props.fire.visible,"watch the ledger burn before driving")
 	finish_lines(world)
 	check(arc.peaceful and world.riding == arc.pickup and arc.pickup.tint == 10,"patched door and quiet coast")
-	for i in 90:
-		world.pos += Vector2.RIGHT
-		arc.update(world,0.05)
+	hold_forward(true)
+	for i in 600:
+		world._physics_process(1.0/60)
+		if arc.beat != Beat.DAWN: break
+	hold_forward(false)
 	check(arc.hud_opacity == 0 and arc.beat == Beat.RECEIPT,"distance driven fades HUD")
-	arc.update(world,7)
+	press(world,KEY_M)
+	check(not world.hud.map.large,"receipt cannot pause behind an invisible map")
+	for i in 420:
+		world._physics_process(1.0/60)
+		if arc.beat == Beat.CHANGE: break
+	for diner: Game.Car in world.traffic.dining:
+		check(diner.pilot.is_empty() and diner.pos.distance_to(diner.path[-1])<1.0,"AI arrives at the diner")
 	check(arc.beat == Beat.CHANGE and arc.props.counter.visible,"exact change tableau")
 	finish_lines(world)
 	world.free()
 	world = fresh_game()
 	arc = world.story
 	check(arc.beat==Beat.FREE and world.traffic.allow_diner_stops,"permanent island unlock")
+	check(is_equal_approx(arc.cash,498.94),"exact change paid once and saved")
+	world.restart()
+	check(arc.van.get_child_count()==1 and is_equal_approx(arc.cash,498.94),"retries neither stack paint nor charge twice")
 	arc.beat = Beat.FINAL_CHOICE
 	press(world,KEY_A)
 	finish_lines(world)

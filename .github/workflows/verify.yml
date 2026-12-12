@@ -25,10 +25,10 @@ jobs:
           godot --headless --path . --check-only -s tests/display_benchmark.gd
           timeout 45 godot --headless --path . -s tests/run.gd 2>&1 | tee .godot/suite.log
           if grep -E 'ERROR|WARNING' .godot/start.log .godot/suite.log; then exit 1; fi
-      - name: Render twelve scenes in software OpenGL
+      - name: Render gameplay and story scenes in software OpenGL
         shell: bash
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
-          timeout 120 xvfb-run -a godot --audio-driver Dummy --path . -s tests/render.gd 2>&1 | tee .godot/graphics.log
+          timeout 180 xvfb-run -a godot --audio-driver Dummy --path . -s tests/render.gd 2>&1 | tee .godot/graphics.log
           if grep -E 'ERROR|SHADER ERROR' .godot/graphics.log; then exit 1; fi

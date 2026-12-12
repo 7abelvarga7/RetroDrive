@@ -36,9 +36,11 @@ var hauler: Car
 var vic: Car
 var props: Props
 var cast := {}
+var paintwork: MeshInstance3D
+var pending_dawn := false
 var beat_cops: Array[Sprite3D] = []
 var garage_open: bool:
-	get: return ledger == "fudge"
+	get: return ledger == "fudge" and beat >= Beat.IMPOUND
 var choosing: bool:
 	get: return beat in [Beat.LEDGER_CHOICE,Beat.FINAL_CHOICE] and message.is_empty()
 var peaceful: bool:
@@ -99,7 +101,7 @@ func restore(game: Node) -> void:
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 		if data is Dictionary and data.get("v") == 1 and Beat.has(data.get("beat","")):
 			beat = Beat[data.beat]
-			cash = clampi(int(data.get("cash",500)),0,9999999)
+			cash = clampf(float(data.get("cash",500)),0,9999999)
 			ledger = str(data.get("ledger",""))
 			ending = str(data.get("ending",""))
 			broken = int(data.get("gates",0)) & ALL_GATES
@@ -174,6 +176,7 @@ func _refresh(game: Node) -> void:
 	stage = Stage.DROP if beat == Beat.FLIGHT else Stage.DONE
 
 func retry(game: Node) -> void:
+	pending_dawn = false
 	message = ""
 	lines.clear()
 	notice = 0
@@ -364,7 +367,7 @@ func interact(game: Node) -> bool:
 			_talk(game,"handoff")
 		Beat.BURN:
 			_go(Beat.DAWN)
-			_start_dawn(game)
+			pending_dawn = true
 			_talk(game,"dawn")
 	_refresh(game)
 	return true
@@ -393,7 +396,7 @@ func choose(game: Node,key: Key) -> void:
 	_refresh(game)
 
 func can_board(car: Car) -> bool:
-	if car == van and beat < Beat.IMPOUND or car == junk or car == roadblock:
+	if (car == van and beat != Beat.FREE) or car == junk or car == roadblock:
 		return false
 	if car == vic and beat != Beat.FREE:
 		return false
@@ -509,7 +512,6 @@ func _flight(game: Node,dt: float) -> void:
 			game.audio.play("siren",-13)
 			notify(game,"PATROL BOAT  /  CLIMB ABOVE 4M")
 			plane.damage(7)
-	update_parcels(game,dt)
 
 func on_landing(game: Node,at: Vector2) -> void:
 	if beat != Beat.FLIGHT: return
@@ -633,13 +635,15 @@ func _start_dawn(game: Node) -> void:
 
 func _repaint() -> void:
 	_reset_car(van,Vector2(-7,-17),PI/2,0)
+	_actor(7,van.pos+Vector2(0,1.65))
+	if is_instance_valid(paintwork):
+		return
 	var stripe := Geometry.new()
 	stripe.box(Vector3(0,1.45,-1.1),Vector3(2.24,0.48,2.52),Props.TEAL)
 	stripe.box(Vector3(0,1.8,-1.1),Vector3(2.25,0.12,2.52),Props.CORAL)
-	var coat := props.place(stripe,van.pos)
-	coat.reparent(van,false)
-	coat.position = Vector3.ZERO
-	_actor(7,van.pos+Vector2(0,1.65))
+	paintwork = props.place(stripe,van.pos)
+	paintwork.reparent(van,false)
+	paintwork.position = Vector3.ZERO
 
 func _stinger(game: Node) -> void:
 	_lighting(game,473)
@@ -655,13 +659,21 @@ func _stinger(game: Node) -> void:
 
 func advance(game: Node) -> void:
 	super.advance(game)
-	if beat == Beat.CHANGE and message.is_empty():
+	if not message.is_empty(): return
+	if pending_dawn:
+		pending_dawn = false
+		_start_dawn(game)
+	elif beat == Beat.CHANGE:
+		cash = snappedf(cash-1.06,0.01)
 		_go(Beat.FREE)
 		notify(game,"EXACT CHANGE  /  ISLAND UNLOCKED")
 
 func update(game: Node,dt: float) -> void:
 	wait = maxf(0,wait-dt)
 	notice = maxf(0,notice-dt)
+	if not parcels.is_empty():
+		update_parcels(game,dt)
+		if not message.is_empty(): return
 	if props.key.visible: props.key.rotate_y(dt*2)
 	if props.drone.visible:
 		props.drone.position.y = sin(game.clock*3)*0.17

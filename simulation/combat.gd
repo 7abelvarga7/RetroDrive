@@ -2,6 +2,7 @@ extends RefCounted
 const Car := preload("res://simulation/car.gd")
 const NAMES := ["FISTS","BAT","KNIFE","PISTOL","REVOLVER","SHOTGUN","SMG","RIFLE","DINER BAGEL"]
 const BAGEL := 8
+const CENTER := Vector2(320,180)
 const DELAYS := [0.34,0.58,0.29,0.31,0.54,0.79,0.11,0.18,0.45]
 const REACH := [1.8,2.4,1.95,18,20,12,17,26,15]
 const POWER := [6,13,10,10,22,30,6,13,0]
@@ -12,8 +13,11 @@ var marker := 0.0
 var aiming := false
 var held := false
 
+static func sector_center(index: int) -> Vector2:
+	return (CENTER+Vector2.from_angle(index*TAU/NAMES.size()-PI/2)*100).round()
+
 func select(mouse: Vector2) -> void:
-	var dir := mouse-Vector2(320,180)
+	var dir := mouse-CENTER
 	if dir.length() > 16:
 		slot = posmod(roundi((dir.angle()+PI/2)*NAMES.size()/TAU),NAMES.size())
 

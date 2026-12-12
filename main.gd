@@ -224,14 +224,14 @@ func _input(event: InputEvent) -> void:
 		if story and story.choosing:
 			if event.pressed: story.choose(self,event.keycode)
 			return
+		if story and story.peaceful and event.keycode != KEY_F11:
+			return
 		if event.keycode == KEY_F3 and event.pressed:
 			hud.profiler = not hud.profiler
 		if event.keycode == KEY_M and event.pressed and not combat.wheel:
 			hud.map.resize_map(not hud.map.large)
 			audio.motor(false,0)
 		if hud.map.large:
-			return
-		if story and story.peaceful and event.keycode != KEY_F11:
 			return
 		if event.keycode == KEY_R and event.pressed:
 			restart()

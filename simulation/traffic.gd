@@ -166,13 +166,14 @@ func update(game: Node,dt: float) -> void:
 		npc.pos = game.island.resolve(npc.pos+dir*speed*dt,0.24,npc.pos)
 		if npc.pos.distance_to(npc.next) < 0.25:
 			if npc.has("destination"):
-				npc.next = npc.destination
-				continue
-			var choices: Array = sidewalks[npc.next].duplicate()
-			if choices.size() > 1:
-				choices.erase(npc.last)
-			npc.last = npc.next
-			npc.next = choices[rng.randi()%choices.size()]
+				speed = 0.0
+				dir = Vector2.DOWN
+			else:
+				var choices: Array = sidewalks[npc.next].duplicate()
+				if choices.size() > 1:
+					choices.erase(npc.last)
+				npc.last = npc.next
+				npc.next = choices[rng.randi()%choices.size()]
 		if sprite.visible:
 			People.pose(sprite,npc.pos,dir,speed,game.clock,false,npc.down > 0)
 
@@ -183,7 +184,7 @@ func open_beaches(game: Node) -> void:
 	allow_diner_stops = true
 	# Pull the next two drivers out of the loop into the reserved diner bays.
 	for car: Car in game.cars:
-		if car.pilot != "traffic" or dining.size() >= 2:
+		if car.pilot != "traffic" or car.health <= 0 or dining.size() >= 2:
 			continue
 		var x := -14.0 if dining.is_empty() else -10.0
 		car.pos = Vector2(x-22,-6)
