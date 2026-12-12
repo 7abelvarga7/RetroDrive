@@ -68,7 +68,7 @@ func sprite(kind: String) -> Image:
 		for i in 8:
 			line(im,Vector2(12,23),Vector2(rng.randi_range(2,21),rng.randi_range(3,17)),1,greens[i%4])
 	elif kind == "palm":
-		for y in range(95,21,-1):
+		for y in range(95,28,-1):
 			var x := 47+roundi(8*sin((y-22)/23.0))
 			im.fill_rect(Rect2i(x-3,y,7,1),Color("855044") if y%5 else Color("5c3a40"))
 			im.fill_rect(Rect2i(x-2,y,2,1),Color("e4a267"))
@@ -76,7 +76,7 @@ func sprite(kind: String) -> Image:
 			var a := i*TAU/12+0.21
 			for j in 41:
 				var f := j/40.0
-				var p := Vector2(47+cos(a)*f*41,25+sin(a)*f*25+26*f*f-17*sin(f*PI))
+				var p := Vector2(47+cos(a)*f*41,31+sin(a)*f*23+24*f*f-16*sin(f*PI))
 				var r := 1+roundi(2.5*sin(f*PI))
 				oval(im,p,r,r+1,greens[0 if i<6 else 1])
 				if j%5 != 0:

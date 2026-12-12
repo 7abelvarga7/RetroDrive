@@ -18,6 +18,22 @@ func run() -> void:
 	root.add_child(game)
 	game.set_physics_process(false)
 	check(game.pixels.size == Vector2i(640,360),"native resolution")
+	check(game.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and Engine.max_fps == 60,"nearest and cap")
+	check(ProjectSettings.get_setting("display/window/stretch/scale_mode") == "integer","integer scaling")
+	game.focus = Vector3(1.003,0,2.432)
+	game.follow(0)
+	var snapped := game.camera.transform.basis.inverse()*game.camera.position/Game.STEP
+	check(absf(snapped.x-roundf(snapped.x)) < 0.001 and absf(snapped.y-roundf(snapped.y)) < 0.001,"pixel locked camera")
+	var angles := {}
+	for i in 16:
+		var projected := Vector2.from_angle(i*PI/8)
+		var dir := (projected/Vector2(1,0.57735)).rotated(-PI/4)
+		game.People.pose(game.player,game.pos,dir,0,0,true)
+		angles[game.player.frame] = true
+	check(angles.size() == 16,"all aiming frames reachable")
+	check(game.people.sheets.size() == 12,"three body templates and four accessory sets")
+	for sheet: ImageTexture in game.people.sheets.values():
+		check(sheet.get_size() == Vector2(512,352),"sheet has all animations")
 	check(game.camera.projection == Camera3D.PROJECTION_ORTHOGONAL,"orthographic")
 	check(ProjectSettings.get_setting("display/window/vsync/vsync_mode") == 1,"VSync")
 	var outfits := {}
@@ -101,6 +117,21 @@ func run() -> void:
 	check(game.daylight.night > 0.98 and game.daylight.seconds == 0,"20 minute wraparound")
 	check(game.daylight.lamps[0].visible and game.daylight.headlights[0].visible,"night lights")
 	game.wanted.clear(game)
+	var parked := game.nearest()
+	check(parked == null,"avoid remote boarding")
+	var pickup: Game.Car = game.cars[game.island.parking.size()-3]
+	check(pickup.sleeping(),"parked idle skip")
+	game.pos = pickup.pos + Vector2(0,1.9)
+	game._on_foot_contacts()
+	check(game.pos.distance_to(pickup.pos) > 2.5,"foot versus car footprint")
+	var previous := pickup.pos
+	pickup.pos = Vector2(-3,-25.25)
+	pickup.heading = PI
+	var resolved := game._resolve_chassis(pickup,Vector2(-3,-25))
+	check(resolved.y > -25.25,"front bumper versus diner")
+	pickup.pos = previous
+	pickup.heading = 0
+	game.pos = Game.Island.START
 	missions(game)
 	game.free()
 	print("RetroDrive: %d checks, %d failed" % [count,errors])

@@ -1,12 +1,20 @@
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 
+uniform vec3 focus = vec3(0.0, -1000.0, 0.0);
+varying vec3 screen_delta;
 varying float glow;
 void vertex() {
 	glow = 1.0 - COLOR.a;
+	screen_delta = mat3(VIEW_MATRIX)*((MODEL_MATRIX*vec4(VERTEX,1.)).xyz - focus);
 }
 
 void fragment() {
+	// Only street geometry receives focus. Preserve the pavement and vehicle below it.
+	if (screen_delta.z > 0.8 && dot(screen_delta.xy,screen_delta.xy) < 6.25 &&
+			mod(floor(FRAGCOORD.x)+floor(FRAGCOORD.y),2.) < 1.) {
+		discard;
+	}
 	ALBEDO = COLOR.rgb;
 	EMISSION = ALBEDO * glow;
 }

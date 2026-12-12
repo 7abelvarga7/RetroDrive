@@ -16,7 +16,7 @@ func run() -> void:
 	root.add_child(game)
 	game.set_physics_process(false)
 	print("Graphics adapter ",RenderingServer.get_video_adapter_name()," / ",ProjectSettings.get_setting("rendering/renderer/rendering_method"))
-	for view in ["diner","dialogue","wheel","map","sunset","marina","night","park","highway"]:
+	for view in ["diner","dialogue","wheel","map","sunset","marina","night","park","highway","approach","pursuit","freeze"]:
 		game.missions.message = ""
 		game.combat.wheel = false
 		game.hud.map.resize_map(false)
@@ -36,6 +36,31 @@ func run() -> void:
 				game.hud.profiler = false
 			"highway":
 				game.pos = Vector2(46,-3)
+			"approach":
+				var plane := game.missions.plane
+				game.pos = Game.Island.BEACH-Vector2(0,15)
+				plane.pos = game.pos
+				plane.altitude = 6
+				plane.velocity = Vector2(0,15)
+				plane.sync()
+				game.riding = plane
+				game.player.visible = false
+				game.missions.stage = Game.Missions.Stage.DROP
+			"pursuit":
+				game.riding = null
+				game.player.visible = true
+				game.missions.stage = Game.Missions.Stage.DONE
+				game.pos = Vector2(6,0)
+				game.wanted.report(255)
+				for i in 6:
+					game.wanted.update(game,1.0)
+					var car: Game.Car = game.wanted.units[-1].car
+					car.pos = Vector2(i*6-9,4 if i%2 else -4)
+					car.heading = PI/2 if i%2 else -PI/2
+					car.sync()
+					game.wanted.units[-1].pos = car.pos
+			"freeze":
+				game.end_run("WASTED")
 			"night":
 				game.pos = Game.Island.START
 				game.hud.profiler = true
@@ -54,6 +79,13 @@ func run() -> void:
 		for x in range(80,560,4):
 			for y in range(60,310,4):
 				colors[img.get_pixel(x,y).to_rgba32()] = true
+		if view == "freeze":
+			for x in range(90,550,6):
+				var sample := img.get_pixel(x,120)
+				if absf(sample.r-sample.b)>0.01:
+					push_error("Freeze frame must be monochrome")
+					failed = true
+					break
 		if colors.size() < 10:
 			push_error("Missing scene "+view)
 			failed = true

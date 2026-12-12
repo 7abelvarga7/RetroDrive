@@ -22,9 +22,10 @@ jobs:
         shell: bash
         run: |
           godot --headless --path . --quit 2>&1 | tee .godot/start.log
+          godot --headless --path . --check-only -s tests/display_benchmark.gd
           timeout 45 godot --headless --path . -s tests/run.gd 2>&1 | tee .godot/suite.log
           if grep -E 'ERROR|WARNING' .godot/start.log .godot/suite.log; then exit 1; fi
-      - name: Render seven scenes in software OpenGL
+      - name: Render twelve scenes in software OpenGL
         if: always()
         shell: bash
         env:

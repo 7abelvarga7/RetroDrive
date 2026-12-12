@@ -18,11 +18,9 @@ var traffic := Traffic.new()
 const Fleet := preload("res://art/fleet.gd")
 const Car := preload("res://simulation/car.gd")
 const People := preload("res://art/people.gd")
-const Geometry := preload("res://art/geometry.gd")
 const Effects := preload("res://art/effects.gd")
 const Sound := preload("res://art/sound.gd")
 const PITCH := -35.26438968
-const VIEW := Vector2(640,360)
 const STEP := 1.0/15.0
 @onready var pixels: SubViewport = $Pixels
 var scene := Node3D.new()
@@ -43,6 +41,8 @@ var clock := 0.0
 var focus := Vector3.ZERO
 var shake := 0.0
 var foliage_focus := Vector3.INF
+var knocked_down := 0.0
+var street_material := ShaderMaterial.new()
 
 func _ready() -> void:
 	Engine.max_fps = 60
@@ -97,7 +97,8 @@ func _setup_camera() -> void:
 
 func _build() -> void:
 	scene.add_child(island)
-	island.build(fleet.material)
+	street_material.shader = fleet.material.shader
+	island.build(street_material)
 	for spot: Dictionary in island.parking:
 		spawn(spot.kind,spot.p,spot.angle,spot.tint)
 	traffic.populate(self)
@@ -172,6 +173,7 @@ func restart() -> void:
 	wanted.clear(self)
 	missions.retry(self)
 	outcome = ""
+	knocked_down = 0.0
 	health = 100
 	ink.set_shader_parameter("monochrome",false)
 	pos = Island.START
@@ -188,6 +190,7 @@ func follow(dt: float) -> void:
 	var anchor := ground(pos)+Vector3.UP*(1+ (riding.altitude if riding else 0.0))
 	if anchor.distance_squared_to(foliage_focus) > 0.03:
 		island.vegetation.set_focus(anchor)
+		street_material.set_shader_parameter("focus",anchor)
 		foliage_focus = anchor
 	var basis := camera.transform.basis
 	var view := basis.inverse()*focus
@@ -243,7 +246,7 @@ func nearest() -> Car:
 	return found
 
 func interact() -> void:
-	if missions.interact(self):
+	if knocked_down > 0 or missions.interact(self):
 		return
 	if riding:
 		if riding.altitude < 0.5:
@@ -280,12 +283,17 @@ func _physics_process(dt: float) -> void:
 	if outcome != "" or missions.message != "" or hud.map.large:
 		return
 	if combat.wheel:
+		audio.motor(false,0)
 		combat.select(pixels.get_mouse_position())
 		return
 	clock += dt
 	missions.update(self,dt)
 	daylight.update(self,dt)
-	combat.update(self,dt)
+	knocked_down = maxf(0,knocked_down-dt)
+	if knocked_down <= 0:
+		combat.update(self,dt)
+	else:
+		combat.aiming = false
 	wanted.update(self,dt)
 	if outcome != "":
 		return
@@ -295,10 +303,13 @@ func _physics_process(dt: float) -> void:
 	else:
 		var walk := input.normalized().rotated(-PI/4)
 		var speed := 6.6 if Input.is_key_pressed(KEY_SHIFT) else 3.6
+		if knocked_down > 0:
+			walk = Vector2.ZERO
 		if walk != Vector2.ZERO and not combat.aiming:
 			facing = walk
 		pos = island.resolve(pos+walk*speed*dt,0.32,pos) if walk != Vector2.ZERO else pos
-		People.pose(player,pos,facing,walk.length()*speed,clock,combat.aiming)
+		_on_foot_contacts()
+		People.pose(player,pos,facing,walk.length()*speed,clock,combat.aiming,knocked_down > 0.0)
 	traffic.update(self,dt)
 	simulating.clear()
 	for car in cars:
@@ -307,8 +318,10 @@ func _physics_process(dt: float) -> void:
 		simulating.append(car)
 		var before := car.pos
 		car.tick(dt)
-		if car.altitude < 1.5 and car.kind != "seaplane" and car.pos != before:
-			var corrected := island.resolve(car.pos,car.radius,before)
+		if car.kind == "seaplane":
+			car.pos = car.pos.clamp(Vector2(-325,-210),Vector2(325,210))
+		elif car.pos != before:
+			var corrected := _resolve_chassis(car,before)
 			if not corrected.is_equal_approx(car.pos):
 				var n := car.pos.direction_to(corrected)
 				var hit := -car.velocity.dot(n)
@@ -329,6 +342,35 @@ func _physics_process(dt: float) -> void:
 	audio.motor(outcome == "" and riding != null,riding.velocity.length() if riding else 0)
 	effects.update(dt)
 	follow(dt)
+
+func _on_foot_contacts() -> void:
+	for car in cars:
+		if car.altitude > 1.5 or pos.distance_squared_to(car.pos) > 25:
+			continue
+		var direction := car.forward()
+		var nearest_point := car.pos+direction*clampf((pos-car.pos).dot(direction),-car.half_axis,car.half_axis)
+		var gap := pos-nearest_point
+		if gap.length() >= car.radius+0.34:
+			continue
+		var normal := gap.normalized() if gap != Vector2.ZERO else direction.orthogonal()
+		var impact := car.velocity.dot(normal)
+		var extra := 0.0
+		if impact > 5.0 and knocked_down <= 0:
+			knocked_down = 0.75
+			extra = 1.3
+			hurt(roundi(impact*1.5))
+			audio.play("impact")
+		pos = island.resolve(nearest_point+normal*(car.radius+0.34+extra),0.32,pos)
+
+func _resolve_chassis(car: Car,previous: Vector2) -> Vector2:
+	var result := island.resolve(car.pos,car.radius,previous)
+	var nose := car.forward()*car.half_axis
+	for offset: Vector2 in [nose,-nose]:
+		var point := result+offset
+		var resolved := island.resolve(point,car.radius,previous+offset)
+		if not point.is_equal_approx(resolved):
+			result += resolved-point
+	return result
 
 func _collisions() -> void:
 	# Sweep along the highway. Keep stable spawn order for gameplay and the scene tree.
