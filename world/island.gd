@@ -1,0 +1,344 @@
+extends Node3D
+const Geometry := preload("res://art/geometry.gd")
+const Trees := preload("res://art/foliage.gd")
+const FontBits := preload("res://art/letters.gd")
+const SAND := Color("f2d18b")
+const LAWN := Color("83ad55")
+const ROAD := Color("665f6a")
+const LOT := Color("c0af98")
+const CREAM := Color("fff1d3")
+const YELLOW := Color("fbc654")
+const WOOD := Color("98634e")
+const STEEL := Color("343349")
+const AQUA := Color("329d9b")
+const RED := Color("ee5045")
+const INK := Color("28233b")
+const CROSS := [-150,-50,50,150]
+const PIER := Vector2(0,-120)
+const PLANE := Vector2(4,-120)
+const BEACH := Vector2(92,99)
+const PARK := Vector2(-104,74)
+const BRIAN := Vector2(-10,-22)
+const DALE := Vector2(69,15)
+const START := Vector2(-8,-19)
+const STORES := ["FUEL","RUSTY'S","THRIFT","PAWN","DOT'S DINER","VIDEO","LAUNDRY","BANK","LUX AUTO","LOW TIDE","POLICE","GAS"]
+var chunks := {}
+var solids: Array[Rect2] = []
+var cells := {}
+var parking: Array[Dictionary] = []
+var lamps: Array[Vector3] = []
+var vegetation := Trees.new()
+var rng := RandomNumberGenerator.new()
+var signs: Array[MeshInstance3D] = []
+var water := MeshInstance3D.new()
+
+func batch(x: float,z: float) -> Geometry:
+	var id := Vector2i(floori(x/36),floori(z/36))
+	if not chunks.has(id):
+		chunks[id] = Geometry.new()
+	return chunks[id]
+
+func block(x: float,y: float,z: float,w: float,h: float,d: float,c: Color) -> void:
+	batch(x,z).box(Vector3(x,y,z),Vector3(w,h,d),c)
+
+func paving(x: float,z: float,w: float,d: float,y: float,col: Color) -> void:
+	batch(x,z).face(Vector3(x-w/2,y,z+d/2),Vector3(x+w/2,y,z+d/2),Vector3(x+w/2,y,z-d/2),Vector3(x-w/2,y,z-d/2),col)
+
+func solid(x: float,z: float,w: float,d: float) -> void:
+	var rect := Rect2(x-w/2,z-d/2,w,d)
+	solids.append(rect)
+	var start := Vector2i((rect.position/16).floor())
+	var end := Vector2i((rect.end/16).floor())
+	for i in range(start.x-1,end.x+2):
+		for j in range(start.y-1,end.y+2):
+			var cell := Vector2i(i,j)
+			if not cells.has(cell):
+				cells[cell] = []
+			cells[cell].append(rect)
+
+static func coast(x: float) -> float:
+	return 110.0 + sin(x*0.055)*4+cos(x*0.11)*2-maxf(0,absf(x)-157)*1.86
+
+static func land(p: Vector2) -> bool:
+	return (absf(p.x) < 203 and absf(p.y) < coast(p.x)) or (absf(p.x) < 268 and absf(p.y) < 8.0) or (absf(p.x) > 233 and absf(p.x) < 268 and absf(p.y) < 22) or (absf(p.y) < 126 and absf(p.x-roundf(p.x/36)*36) <= 2 and absf(p.x) <= 146 and p.y < -91)
+
+func resolve(p: Vector2, radius: float, previous: Vector2) -> Vector2:
+	if not land(p):
+		return previous
+	var key := Vector2i((p/16).floor())
+	if cells.has(key):
+		for rect: Rect2 in cells[key]:
+			var delta := p - p.clamp(rect.position,rect.end)
+			if delta.length_squared() < radius*radius:
+				if delta == Vector2.ZERO:
+					return previous
+				p += delta.normalized()*(radius-delta.length())
+	return p
+
+func build(mat: Material) -> void:
+	rng.seed = 1979
+	_coastline()
+	_roads()
+	_shops()
+	_homes()
+	_shore()
+	for key: Vector2i in chunks:
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = chunks[key].build(mat)
+		add_child(mesh)
+	chunks.clear()
+	vegetation.bake(self)
+
+func _coastline() -> void:
+	var ocean := PlaneMesh.new()
+	ocean.size = Vector2(1300,1200)
+	water.mesh = ocean
+	water.position.y = -0.23
+	var sea := StandardMaterial3D.new()
+	sea.albedo_color = Color("34adb0")
+	water.material_override = sea
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+	for x in range(-204,204,4):
+		var l := coast(x)
+		var r := coast(x+4)
+		var m := batch(x,0)
+		m.face(Vector3(x,0,l),Vector3(x+4,0,r),Vector3(x+4,0,-r),Vector3(x,0,-l),SAND)
+		m.face(Vector3(x,0.008,l-19),Vector3(x+4,0.008,r-19),Vector3(x+4,0.008,19-r),Vector3(x,0.008,19-l),LAWN)
+		for s in [-1,1]:
+			m.beam(Vector3(x,-0.06,l*s),Vector3(x+4,-0.06,r*s),0.25,CREAM)
+	for side in [-1.0,1.0]:
+		block(side*251,-0.2,0,36,0.4,44,SAND)
+		for i in 12:
+			vegetation.plant("palm",Vector2(side*rng.randf_range(236,265),rng.randf_range(10,20)*(1 if i%2 else -1)))
+		for s in [-1.0,1.0]:
+			block(218*side,0.35,8.15*s,32,0.54,0.22,CREAM)
+			for i in 6:
+				block((204+i*5)*side,-0.25,7*s,0.8,0.7,0.8,STEEL)
+		block(218*side,-0.14,0,34,0.28,16.3,LOT)
+
+func _roads() -> void:
+	for z in [-60,0,60]:
+		var hw: bool = z == 0
+		var length := 522 if hw else 309
+		var width := 16 if hw else 9
+		paving(0,z,length,width,0.041,ROAD)
+		for x in range(-150,151,100):
+			if not hw:
+				paving(x,z,9,9,0.046,ROAD)
+		for x in range(-258 if hw else -150,259 if hw else 151,6):
+			if absf(absf(x)-50)<6 or absf(absf(x)-150)<6:
+				continue
+			if hw:
+				for side in [-1,1]:
+					paving(x,z+side*4,3,0.14,0.054,CREAM)
+					paving(x,z+side*0.2,6,0.12,0.054,YELLOW)
+			else:
+				paving(x,z,3,0.14,0.054,YELLOW)
+		for i in 3:
+			var cx := -100+i*100
+			for side in [-1,1]:
+				var line: float = z+side*(9.55 if hw else 5.86)
+				paving(cx,line,90,2.42,0.034,Color("e7d4ae"))
+				paving(cx,z+side*(7.82 if hw else 4.35),89,0.13,0.054,CREAM)
+				for k in 4:
+					var x := cx-36+24*k
+					_lamp(x,line+side*0.85)
+					if hw:
+						_pole(x,line+side*1.62,k<3)
+					if not hw or k%2:
+						vegetation.plant("palm",Vector2(x+3,line+side*2.45),rng.randf_range(0.8,1.1))
+	for x in CROSS:
+		paving(x,0,9,120,0.043,ROAD)
+		for z in [-31,31]:
+			for side in [-1,1]:
+				paving(x+side*5.84,z,2.4,46,0.034,Color("e7d4ae"))
+			for i in 7:
+				paving(x,z-18+i*6,0.14,3,0.054,YELLOW)
+		for z in [-9,9]:
+			for i in 9:
+				paving(x-4+i,z,0.48,1.56,0.058,CREAM)
+			var sx: float = x-signi(z)*4.9
+			block(sx,1,z,0.09,2,0.09,STEEL)
+			block(sx,1.85,z,0.77,0.77,0.09,RED)
+			block(sx,1.85,z,0.56,0.12,0.12,CREAM)
+		for side in [-1,1]:
+			for i in 15:
+				paving(x+side*6,-7+i,1.62,0.43,0.059,CREAM)
+
+func _lamp(x: float,z: float) -> void:
+	block(x,2.2,z,0.13,4.4,0.13,STEEL)
+	block(x,0.38,z,0.34,0.76,0.34,INK)
+	block(x,4.38,z,0.28,0.22,1.38,STEEL)
+	block(x,4.25,z-0.45,0.29,0.13,0.55,Color(1,0.87,0.46,0.25))
+	lamps.append(Vector3(x,4.0,z-0.45))
+
+func _pole(x: float,z: float,wire: bool) -> void:
+	block(x,3.1,z,0.24,6.2,0.24,WOOD)
+	block(x,5.8,z,0.18,0.18,1.65,WOOD)
+	if wire:
+		for off in [-0.68,0.68]:
+			for j in 4:
+				var a := Vector3(x+j*6,5.97-sin(j*PI/4)*0.6,z+off)
+				var b := Vector3(x+j*6+6,5.97-sin((j+1)*PI/4)*0.6,z+off)
+				batch(x,z).beam(a,b,0.055,INK)
+
+func _shops() -> void:
+	for i in STORES.size():
+		var cx := [-120,-80,-31,-16,0,16,31,80,120,-100,0,100][i] as int
+		var s := -1 if i < 9 else 1
+		var width := 14.7 if i in [2,3,5,6] else (16.0 if i == 4 else 25.0)
+		var paint: Color = [RED,AQUA,Color("b45281"),Color("416792"),RED,Color("735590"),AQUA,Color("407da0"),RED,AQUA,Color("345794"),RED][i]
+		_store(cx,s*33,width,STORES[i],paint)
+		if i in [0,11]:
+			for off in [-5,5]:
+				block(cx+off,0.9,20*s,1,1.8,1,RED)
+				block(cx+off,1.27,20*s,1.04,0.56,1.04,CREAM)
+				solid(cx+off,20*s,1,1)
+			block(cx,3.8,20*s,13,0.42,5,RED)
+	for cx in [-100,0,100]:
+		for s in [-1,1]:
+			paving(cx,26*s,83,29,0.021,LOT)
+			for k in 21:
+				var x: int = cx-40+k*4
+				paving(x,20*s,0.11,5.8,0.032,CREAM)
+				if k%5 >= 3 or (cx == 0 and x in [-16,-12,-8,-4,0]) or (s == 1 and x < 76 and x > 55):
+					continue
+				if (cx == -100 and s == -1 and absf(x+120)<11) or (cx == 100 and s == 1 and absf(x-100)<11):
+					continue
+				_park(x+2,s*20,0 if s == -1 else PI)
+			for x in [cx-42,cx+42]:
+				vegetation.plant("flame",Vector2(x,s*31))
+				for j in 6:
+					vegetation.plant("bush",Vector2(x,s*(14+j*2)))
+			for x in [cx-29,cx+7,cx+31]:
+				block(x,0.44,s*11,0.28,0.88,0.28,RED)
+				block(x,0.59,s*11,0.55,0.18,0.17,RED)
+			for x in [cx-34,cx+26]:
+				block(x,0.77,s*41,2.1,1.5,1.38,AQUA)
+				block(x,1.58,s*41,2.24,0.15,1.5,INK)
+	parking.append({"kind":"pickup","p":Vector2(-3,-19),"angle":0.0,"tint":2})
+	parking.append({"kind":"supercar","p":Vector2(121,-24),"angle":PI/2,"tint":0})
+	parking.append({"kind":"seaplane","p":PLANE,"angle":0.0,"tint":0})
+
+func _park(x: float,z: float,angle: float) -> void:
+	var options := ["compact","sedan","offroad","van","pickup","taxi","suv","sedan","compact","limo","tow"]
+	parking.append({"kind":options[rng.randi()%options.size()],"p":Vector2(x,z),"angle":angle,"tint":rng.randi()%8})
+
+func _store(x: float,z: float,w: float,title: String,paint: Color) -> void:
+	var s := -signf(z)
+	var height := 5.8 if title in ["BANK","POLICE"] else 4.25
+	block(x,height/2,z,w,height,11,CREAM)
+	solid(x,z,w,11)
+	block(x,height,z,w+0.35,0.35,11.3,paint)
+	block(x,height+0.21,z,w-0.62,0.13,10.54,Color("a88d85"))
+	for i in 2:
+		block(x+w*0.28-i*1.6,height+0.57,z,1.3,0.63,1.6,STEEL)
+		block(x+w*0.28-i*1.6,height+0.94,z,0.9,0.12,1.3,LOT)
+	for side in [-1,1]:
+		block(x+side*w/2,1.7,z,0.13,1.7,6,Color("33627a"))
+		block(x+side*w/4,1.56,z+5.53*s,w*0.38,1.93,0.17,Color("24506e"))
+		block(x+side*w/4,2.32,z+5.63*s,w*0.38,0.12,0.09,Color("8cd6d5"))
+		for j in 4:
+			block(x+side*(1.35+j*(w*0.105)),1.6,z+5.63*s,0.13,2.1,0.1,CREAM)
+	block(x,1.29,z+5.56*s,1.85,2.55,0.18,STEEL)
+	block(x,1.55,z+5.7*s,1.53,1.64,0.14,AQUA)
+	block(x,0.19,z+5.9*s,w,0.3,0.88,CREAM)
+	for i in int(w):
+		block(x-w/2+i+0.5,2.85,z+6*s,1,0.28,1.73,paint if i%2 else CREAM)
+	_sign(x,height+0.85,z+5.45*s,title,paint)
+	lamps.append(Vector3(x,3.7,z+7.5*s))
+
+func _sign(x: float,y: float,z: float,title: String,c: Color) -> void:
+	var w := title.length()*1.14+0.6
+	block(x,y,z,w+0.25,1.96,0.35,INK)
+	block(x,y,z,w,1.76,0.4,c)
+	for i in title.length():
+		for j in 5:
+			var bits := FontBits.column(title[i],j)
+			for k in 7:
+				if bits & (1<<k):
+					var px := x+(i*6+j-title.length()*3+1)*0.19
+					block(px,y+(3-k)*0.19,z+0.226,0.193,0.193,0.05,Color(1,0.88,0.57,0.32))
+
+func _homes() -> void:
+	for center in [-100,0,100]:
+		for s in [-1,1]:
+			for j in 5:
+				var x: int = center-34+j*17
+				var z := 78*int(s)
+				var trailer: bool = center == -100 and s == 1
+				if (center == 0 and s == -1 and j == 2) or (trailer and j == 2):
+					paving(x,80*s,12,26,0.025,LOT)
+					continue
+				var w := 6.0 if trailer else 10.4
+				var wall: Color = [Color("f6b380"),Color("81c3bd"),CREAM,Color("d78883"),Color("97c8d4")][(j+absi(center/100))%5]
+				var roof: Color = [AQUA,Color("ae5d47"),STEEL][j%3]
+				block(x,1.54,z,w,3.04,9,wall)
+				solid(x,z,w,9)
+				for h in 4:
+					block(x,0.56+h*0.58,z,w+0.06,0.046,9.06,wall.darkened(0.18))
+				if trailer:
+					block(x,3.12,z,w+0.37,0.24,9.44,CREAM)
+					block(x,3.47,z+2,1.8,0.43,1.5,LOT)
+				else:
+					batch(x,z).box(Vector3(x,3.85,z),Vector3(w+0.95,1.8,10),roof,Basis.IDENTITY,Vector2(0.8,0.08))
+					block(x+2.46,4.59,z+1,0.84,1.34,0.89,WOOD)
+				for side in [-1,1]:
+					block(x+side*w/2,1.76,z,0.15,1.35,3,STEEL)
+					block(x+side*w*0.29,1.76,z-4.53*s,1.57,1.33,0.14,STEEL)
+					block(x+side*w*0.29,1.76,z-4.63*s,0.1,1.33,0.11,CREAM)
+				block(x,1.2,z-4.52*s,1.35,2.4,0.16,WOOD)
+				block(x,0.19,z-5*s,3.3,0.36,1.08,CREAM)
+				block(x-5,0.63,s*68,0.15,1.24,0.15,WOOD)
+				block(x-5,1.24,s*68,0.49,0.39,0.56,RED)
+				paving(x+4.5,70*s,3.86,6.7,0.028,LOT)
+				if j%2 == 0:
+					_park(x+4.5,s*70,0 if s==-1 else PI)
+				for k in 14:
+					block(x-7+k,0.63,z+6*s,0.94,1.26,0.1,WOOD)
+				vegetation.plant("leaf" if j%2 else "flame",Vector2(x-6,z-5*s))
+				vegetation.plant("palm",Vector2(x+6,z+3*s))
+				for k in 4:
+					vegetation.plant("bush",Vector2(x-5+k,z-5.8*s),rng.randf_range(0.7,1.2))
+			for k in 12:
+				var p := Vector2(center-40+k*7,48*s)
+				vegetation.plant("leaf" if k%3 else "palm",p,rng.randf_range(0.8,1.23))
+				for j in 6:
+					vegetation.plant("grass",p+Vector2(rng.randf_range(-4,4),rng.randf_range(-3,4)))
+
+func _shore() -> void:
+	for x in range(-144,145,36):
+		block(x,-0.07,-109,4,0.23,34,WOOD)
+		for j in range(94,126,2):
+			paving(x,-j,3.95,0.11,0.051,Color("764a45"))
+		for j in [96,106,116,125]:
+			_lamp(x-1.75,-j)
+			block(x+1.8,0.35,-j,0.36,1.5,0.36,WOOD)
+		for s in [-1,1]:
+			if x == 0 and s == 1:
+				continue
+			var bx: float = x+5.5*s
+			batch(x,-118).box(Vector3(bx,0.24,-118),Vector3(1.85,1.08,5.76),CREAM,Basis.IDENTITY,Vector2(1.5,1.2))
+			block(bx,0.86,-118,2.5,0.2,6.6,AQUA if x%2 else RED)
+			block(bx,1.39,-118,2,1,2.46,STEEL)
+			block(bx,1.95,-118,2.32,0.22,2.84,CREAM)
+		vegetation.plant("palm",Vector2(x+4,-98))
+	for x in range(-150,151,10):
+		var z := coast(x)-11.0
+		if absf(x-BEACH.x) < 12:
+			continue
+		if x%40 == 0:
+			for side in [-1,1]:
+				block(x+side*3,1.3,z,0.14,2.6,0.14,STEEL)
+			for j in 4:
+				block(x,1.57+0.3*j,z,6,0.05,0.05,CREAM)
+			for j in 16:
+				block(x-3+0.4*j,2,z,0.04,0.92,0.04,CREAM)
+		else:
+			vegetation.plant("umbrella",Vector2(x,z))
+			for j in 6:
+				paving(x+1,z+j*0.38,1.36,0.38,0.027,AQUA if j%2 else CREAM)
+			block(x-1.34,0.31,z,0.84,0.56,0.6,RED)
+			block(x-1.34,0.62,z,0.89,0.11,0.64,CREAM)
+		vegetation.plant("palm",Vector2(x-2,z-6))

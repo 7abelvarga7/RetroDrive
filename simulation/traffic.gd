@@ -1,0 +1,145 @@
+extends RefCounted
+const Car := preload("res://simulation/car.gd")
+const People := preload("res://art/people.gd")
+const Island := preload("res://world/island.gd")
+var routes: Array[PackedVector2Array] = []
+var sidewalks := {}
+var walkers: Array[Dictionary] = []
+var rng := RandomNumberGenerator.new()
+
+# Cut each intersection corner with a quadratic Bezier arc tangent to both lanes.
+static func rounded(corners: PackedVector2Array, radius := 6.0) -> PackedVector2Array:
+	var path := PackedVector2Array()
+	for i in corners.size():
+		var pivot := corners[i]
+		var start := pivot+pivot.direction_to(corners[i-1])*radius
+		var end := pivot+pivot.direction_to(corners[(i+1)%corners.size()])*radius
+		for j in 9:
+			var t := float(j)/8
+			path.append(start.lerp(pivot,t).lerp(pivot.lerp(end,t),t))
+	return path
+
+func link(a: Vector2,b: Vector2) -> void:
+	for p: Vector2 in [a,b]:
+		if not sidewalks.has(p):
+			sidewalks[p] = []
+		var next := a if p == b else b
+		if not sidewalks[p].has(next):
+			sidewalks[p].append(next)
+
+func _init() -> void:
+	rng.seed = 1967
+	for s in [-1.0,1.0]:
+		for lane in [2.0,6.0]:
+			var left := -152.2 if lane == 6 else -52.2
+			var right := 152.2 if lane == 6 else 52.2
+			var corners := PackedVector2Array([Vector2(left,-s*lane),Vector2(right,-s*lane),Vector2(right,s*62.2),Vector2(left,s*62.2)])
+			if s < 0:
+				corners.reverse()
+			routes.append(rounded(corners))
+	for x in Island.CROSS:
+		for side in [-1.0,1.0]:
+			var sx: float = x+side*6
+			for z in [-60,0,60]:
+				var w := 9.5 if z == 0 else 5.85
+				link(Vector2(sx,z-w),Vector2(sx,z+w))
+				for sign_z in [-1,1]:
+					var sz: float = z+sign_z*w
+					if x < 150 and side > 0:
+						link(Vector2(sx,sz),Vector2(sx+88,sz))
+					link(Vector2(sx,sz),Vector2(x-side*6,sz))
+			link(Vector2(sx,-54.15),Vector2(sx,-9.5))
+			link(Vector2(sx,54.15),Vector2(sx,9.5))
+
+func populate(game: Node) -> void:
+	for k in routes.size():
+		var path := routes[k]
+		for i in 4:
+			var index := i*9
+			var start := path[index-1].lerp(path[index],0.22+0.14*k)
+			var dir := start.direction_to(path[index])
+			var car: Car = game.spawn(["sedan","compact","suv","taxi","pickup","ambulance","garbage","van"][(k*3+i)%8],start,atan2(dir.x,dir.y),i+k)
+			car.path = path
+			car.cursor = index
+			car.pilot = "traffic"
+	var nodes := sidewalks.keys()
+	for i in 40:
+		var a: Vector2 = nodes[(i*7)%nodes.size()]
+		var b: Vector2 = sidewalks[a][rng.randi()%sidewalks[a].size()]
+		var sprite: Sprite3D = game.people.spawn(i+1)
+		game.scene.add_child(sprite)
+		var p := a.lerp(b,rng.randf())
+		walkers.append({"sprite":sprite,"pos":p,"last":a,"next":b,"fear":0.0,"down":0.0,"speed":rng.randf_range(1.1,2.1)})
+		People.pose(sprite,p,b-a,1.0,0.0)
+
+static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float) -> void:
+	var path := car.path
+	if path.is_empty() or car.wreck or car.health <= 0:
+		return
+	var look := clampf(1.25+car.velocity.length()*0.16,1.25,3.8)
+	for j in path.size():
+		if car.pos.distance_to(path[car.cursor]) > look:
+			break
+		car.cursor = (car.cursor+1)%path.size()
+	var dir := car.pos.direction_to(path[car.cursor])
+	var f := car.forward()
+	for other in cars:
+		if other == car or other.altitude > 1.5:
+			continue
+		var d := other.pos-car.pos
+		if d.length_squared() > 100:
+			continue
+		var range_ahead := d.dot(f)
+		if range_ahead > 0 and absf(d.cross(f)) < 1.95:
+			target_speed = minf(target_speed,maxf(0,(range_ahead-5.4)*2.1))
+	var delta := wrapf(atan2(dir.x,dir.y)-car.heading,-PI,PI)
+	if absf(delta) > 0.19:
+		target_speed = minf(target_speed,5.2)
+	car.stuck = car.stuck+dt if car.velocity.length() < 0.42 else 0.0
+	if car.stuck > 3.0:
+		car.cursor = (car.cursor+1)%path.size()
+		car.stuck = 0
+		car.velocity = -f*2.5
+	car.heading += clampf(delta,-dt*1.88,dt*1.88)
+	car.velocity = car.velocity.move_toward(car.forward()*target_speed,dt*(14 if target_speed < 5 else 8))
+
+func update(game: Node,dt: float) -> void:
+	for car: Car in game.cars:
+		if car.pilot == "traffic":
+			steer(car,dt,game.cars,10.2)
+	for npc: Dictionary in walkers:
+		var sprite: Sprite3D = npc.sprite
+		sprite.visible = npc.pos.distance_squared_to(game.pos) < 1800
+		var dir: Vector2 = npc.pos.direction_to(npc.next)
+		var speed: float = npc.speed
+		npc.down = maxf(0,npc.down-dt)
+		npc.fear = maxf(0,npc.fear-dt)
+		if sprite.visible and npc.down <= 0:
+			for car: Car in game.cars:
+				if car.altitude > 1.6 or car.velocity.length_squared() < 8:
+					continue
+				var diff: Vector2 = npc.pos-car.pos
+				if diff.length_squared() > 70:
+					continue
+				var f := car.velocity.normalized()
+				if absf(diff.cross(f)) < 1.65 and diff.dot(f) > 0:
+					npc.fear = 0.8
+					npc.escape = f.orthogonal()*(1 if diff.dot(f.orthogonal()) > 0 else -1)
+					if diff.length() < car.half_axis+car.radius+0.2:
+						npc.down = 4.5
+						if car == game.riding:
+							game.hit_pedestrian()
+		if npc.fear > 0:
+			dir = npc.escape
+			speed = 5.4
+		if npc.down > 0:
+			speed = 0
+		npc.pos = game.island.resolve(npc.pos+dir*speed*dt,0.24,npc.pos)
+		if npc.pos.distance_to(npc.next) < 0.25:
+			var choices: Array = sidewalks[npc.next].duplicate()
+			if choices.size() > 1:
+				choices.erase(npc.last)
+			npc.last = npc.next
+			npc.next = choices[rng.randi()%choices.size()]
+		if sprite.visible:
+			People.pose(sprite,npc.pos,dir,speed,game.clock,false,npc.down > 0)

@@ -45,6 +45,24 @@ func run() -> void:
 	check(car.velocity.length() > 14 and car.pos.y > 610,"acceleration")
 	car.drive(0.1,1,1,true)
 	check(car.heading < 0 and car.velocity.x > car.forward().x*car.velocity.length(),"drift")
+	check(game.island.parking.size() > 40,"populated lots")
+	check(game.traffic.walkers.size() == 40,"sidewalk population")
+	for node: Vector2 in game.traffic.sidewalks:
+		for dst: Vector2 in game.traffic.sidewalks[node]:
+			check(game.traffic.sidewalks[dst].has(node),"reciprocal crossing")
+	for path: PackedVector2Array in game.traffic.routes:
+		check(path.size() == 36,"four sampled corners")
+		for i in path.size():
+			check(Game.Island.land(path[i]),"route stays on island")
+			var first := path[i-1].direction_to(path[i])
+			var second := path[i].direction_to(path[(i+1)%path.size()])
+			check(first.dot(second) > 0.9,"smooth intersection")
+	var npc: Game.Car = game.cars[game.island.parking.size()]
+	var start := npc.pos
+	for i in 120:
+		game._physics_process(1.0/60)
+	check(start.distance_to(npc.pos)>4,"traffic actually moves")
+	check(game.island.resolve(Vector2(0,-27.3),0.5,Vector2(0,-26)) != Vector2(0,-27.3),"walls resolve")
 	game.free()
 	print("RetroDrive: %d checks, %d failed" % [count,errors])
 	quit(1 if errors else 0)

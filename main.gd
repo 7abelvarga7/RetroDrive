@@ -1,4 +1,8 @@
 extends SubViewportContainer
+const Island := preload("res://world/island.gd")
+const Traffic := preload("res://simulation/traffic.gd")
+var island := Island.new()
+var traffic := Traffic.new()
 const Fleet := preload("res://art/fleet.gd")
 const Car := preload("res://simulation/car.gd")
 const People := preload("res://art/people.gd")
@@ -75,14 +79,15 @@ func _setup_camera() -> void:
 	camera.add_child(screen)
 
 func _build() -> void:
-	var lot := Geometry.new()
-	lot.box(Vector3(0,-0.12,0),Vector3(140,0.24,140),Color("696270"))
-	for i in Fleet.SPECS.size():
-		spawn(Fleet.SPECS.keys()[i],Vector2((i%8-4)*5,6 if i<8 else -8),PI,i)
-		lot.box(Vector3((i%8-4)*5+2.5,0.01,6 if i<8 else -8),Vector3(0.13,0.02,7),Color("ffe4ad"))
-	var node := MeshInstance3D.new()
-	node.mesh = lot.build(fleet.material)
-	scene.add_child(node)
+	scene.add_child(island)
+	island.build(fleet.material)
+	for spot: Dictionary in island.parking:
+		spawn(spot.kind,spot.p,spot.angle,spot.tint)
+	traffic.populate(self)
+	pos = Island.START
+
+func hit_pedestrian() -> void:
+	audio.play("impact")
 
 func spawn(kind: String, at: Vector2, angle: float, tint := 0) -> Car:
 	var car := Car.new()
@@ -156,7 +161,15 @@ func interact() -> void:
 		audio.play("ring",-15)
 
 func leave() -> void:
-	pos = riding.pos + riding.forward().orthogonal()*(riding.radius+0.65)
+	var offset := riding.forward().orthogonal()*(riding.radius+0.65)
+	var landing := riding.pos + offset
+	if not Island.land(landing):
+		landing = riding.pos - offset
+	if riding.kind == "seaplane" and riding.pos.distance_to(Island.PIER) < 10:
+		landing = Island.PIER
+	if not Island.land(landing):
+		landing = Island.START
+	pos = island.resolve(landing,0.32,Island.START)
 	riding.pilot = ""
 	riding = null
 	player.visible = true
@@ -174,10 +187,26 @@ func _physics_process(dt: float) -> void:
 		var speed := 6.6 if Input.is_key_pressed(KEY_SHIFT) else 3.6
 		if walk != Vector2.ZERO:
 			facing = walk
-		pos += walk*speed*dt
+		pos = island.resolve(pos+walk*speed*dt,0.32,pos) if walk != Vector2.ZERO else pos
 		People.pose(player,pos,facing,walk.length()*speed,clock)
+	traffic.update(self,dt)
 	for car in cars:
+		var before := car.pos
 		car.tick(dt)
+		if car.altitude < 1.5 and car.kind != "seaplane" and car.pos != before:
+			var corrected := island.resolve(car.pos,car.radius,before)
+			if not corrected.is_equal_approx(car.pos):
+				var n := car.pos.direction_to(corrected)
+				var hit := -car.velocity.dot(n)
+				car.pos = corrected
+				if hit > 0:
+					car.velocity += n*hit*1.34
+				if hit > 5 and car.cooldown <= 0:
+					car.damage(hit*1.9)
+					car.cooldown = 0.45
+					if car == riding:
+						audio.play("impact")
+						shake = 2.5
 	_collisions()
 	for car in cars:
 		car.sync()
@@ -194,7 +223,7 @@ func _collisions() -> void:
 			continue
 		for j in range(i+1,cars.size()):
 			var b := cars[j]
-			if b.altitude > 1.5 or a.pos.distance_squared_to(b.pos) > 70:
+			if (a.pilot.is_empty() and b.pilot.is_empty()) or b.altitude > 1.5 or a.pos.distance_squared_to(b.pos) > 70:
 				continue
 			var normal := Vector2.ZERO
 			var overlap := 0.0
