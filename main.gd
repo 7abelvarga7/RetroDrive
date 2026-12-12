@@ -90,7 +90,7 @@ func _setup_camera() -> void:
 	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ink.shader = preload("res://art/ink.gdshader")
 	ink.render_priority = 100
-	screen.material_override = ink
+	quad.material = ink
 	camera.add_child(screen)
 
 func _build() -> void:

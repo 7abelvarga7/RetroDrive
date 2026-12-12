@@ -96,7 +96,7 @@ func _coastline() -> void:
 	water.position.y = -0.23
 	var sea := StandardMaterial3D.new()
 	sea.albedo_color = Color("34adb0")
-	water.material_override = sea
+	ocean.material = sea
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
 	for x in range(-204,204,4):
