@@ -30,7 +30,7 @@ func setup(g: Node) -> void:
 			g.spawn(kind,p,0,int(entry.style)%8)
 	var m := Geometry.new()
 	m.box(Vector3.ZERO,Vector3(0.07,0.07,1),Color("493a40"))
-	cables.mesh = m.build(g.fleet.material)
+	if DisplayServer.get_name()!="headless": cables.mesh = m.build(g.fleet.material)
 	cables.hide()
 	g.scene.add_child(cables)
 	g.scene.add_child(underglow)
@@ -42,7 +42,7 @@ func setup(g: Node) -> void:
 	m.box(Vector3(0,2.7,0),Vector3(4.5,1,2.3),Color("f66155"),Basis.IDENTITY,Vector2(0.5,0.6))
 	for i in [-1,1]:
 		m.beam(Vector3(i*2,2.4,0),Vector3.ZERO,0.06,Color.WHITE)
-	canopy.mesh = m.build(g.fleet.material)
+	if DisplayServer.get_name()!="headless": canopy.mesh = m.build(g.fleet.material)
 	g.scene.add_child(canopy)
 	canopy.hide()
 	for p: Vector2 in WRECKS:
@@ -50,7 +50,7 @@ func setup(g: Node) -> void:
 		m.box(Vector3.ZERO,Vector3(2,0.6,4),Color("48687c"))
 		m.box(Vector3.UP,Vector3(1,1,1),Color("ffd35a"))
 		var chest := MeshInstance3D.new()
-		chest.mesh = m.build(g.fleet.material)
+		if DisplayServer.get_name()!="headless": chest.mesh = m.build(g.fleet.material)
 		g.scene.add_child(chest)
 		chest.position = g.ground(p)
 		chest.hide()
@@ -96,7 +96,7 @@ func shop_key(g: Node,key: Key) -> void:
 		if mod=="PAINT":
 			car.tint = 16+(car.tint+1)%8
 			car.mesh = g.fleet.model(car.kind,car.tint,car.lost)
-			g.wanted.points = maxf(0,g.wanted.points-20)
+			g.sandbox.lose_id(g)
 		store_car(car)
 
 func store_car(car: Car) -> void:
@@ -148,6 +148,7 @@ func action(g: Node) -> void:
 			g.missions.notify(g,"HITCH" if hook(g,car) else "NO LOAD IN RANGE")
 		"firetruck":
 			var target := car.pos+car.forward()*8
+			g.sandbox.quench(target)
 			for i in 16:
 				var v: Vector3 = g.ground(car.forward())*18+Vector3(randf_range(-2,2),2,randf_range(-2,2))
 				g.effects.particle(g.effects.cube(Color("65daff")),car.position+Vector3.UP*3,v,0.7,true,Vector3.ONE*0.27)
@@ -200,7 +201,7 @@ func update(g: Node,dt: float) -> void:
 		canopy.position = g.ground(g.pos)+Vector3.UP*(air_time*4+1)
 		if air_time<=0:
 			canopy.hide()
-			if not g.Island.land(g.pos): g.pos = g.Island.PIER
+			g.sandbox.swim = not g.Island.land(g.pos)
 	if not car or car.kind!="submarine": diving = false
 	depth = move_toward(depth,4 if diving else 0,dt*3)
 	g.ink.set_shader_parameter("dive",depth/4)

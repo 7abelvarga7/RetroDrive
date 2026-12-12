@@ -447,7 +447,7 @@ func _clear_block(game: Node) -> void:
 func _lockdown(game: Node,dt: float) -> void:
 	var p: Vector2 = game.pos
 	var nearby := p.distance_squared_to(Props.SENSOR)<15*15
-	if nearby and not game.riding and not disabled and not alarm and game.combat.slot in [3,4,5,6,7]:
+	if nearby and not game.riding and not disabled and not alarm and game.combat.armed:
 		alarm = true
 		game.wanted.raise_stars(5)
 		notify(game,"BRIGGS  /  FIVE STAR ALERT")

@@ -132,7 +132,12 @@ func update(game: Node,dt: float) -> void:
 			if car.pos.distance_to(car.path[-1]) < 0.6:
 				car.pilot = ""
 		elif car.pilot == "traffic":
-			steer(car,dt,game.cars,10.2)
+			if game.sandbox.chaos>0 and absf(car.pos.y)<8:
+				car.velocity = car.forward()*17
+			elif game.sandbox.red and absf(car.pos.y)<8 and absf(absf(wrapf(car.pos.x,-50,50))-40)<1.5:
+				car.velocity = Vector2.ZERO
+			else:
+				steer(car,dt,game.cars,10.2)
 	for npc: Dictionary in walkers:
 		var sprite: Sprite3D = npc.sprite
 		sprite.visible = npc.pos.distance_squared_to(game.pos) < 1800

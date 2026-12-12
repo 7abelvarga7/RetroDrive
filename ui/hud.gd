@@ -30,6 +30,10 @@ func _draw() -> void:
 	self_modulate.a = fade if not game.settings.active else 1.0
 	map.modulate.a = fade
 	map.visible = game.outcome == "" and not game.combat.wheel and not game.settings.active
+	if game.sandbox.menu:
+		map.visible = false
+		game.sandbox.draw(self)
+		return
 	if game.motor_pool.shop:
 		map.visible = false
 		game.motor_pool.draw(self)
@@ -60,13 +64,15 @@ func _draw() -> void:
 		draw_rect(Rect2(0,0,640,360),Color(0.05,0.04,0.15,0.5))
 		draw_circle(Combat.CENTER,141,Color("55d1bb"))
 		draw_circle(Combat.CENTER,138,INK)
-		for i in Combat.NAMES.size():
+		for i in Combat.PAGE_SIZE:
 			var c := Combat.sector_center(i)
-			var selected: bool = i == game.combat.slot
+			var slot: int = i+game.combat.page*Combat.PAGE_SIZE
+			var selected: bool = slot == game.combat.slot
 			draw_rect(Rect2(c.round()-Vector2(29,10),Vector2(58,20)),GOLD if selected else Color("473457"))
-			font.text(self,c-Vector2(0,3),"BAGEL" if i == Combat.BAGEL else Combat.NAMES[i],INK if selected else CREAM,1,true)
+			font.text(self,c-Vector2(0,3),"BAGEL" if slot == Combat.BAGEL else Combat.NAMES[slot],INK if selected else CREAM,1,true)
 		font.text(self,Vector2(320,162),Combat.NAMES[game.combat.slot],GOLD,1,true)
 		font.text(self,Vector2(320,187),"RELEASE TAB",CREAM,1,true)
+		font.text(self,Vector2(320,207),"Q  %d/3"%(game.combat.page+1),GOLD,1,true)
 		return
 	game.weather.draw(self,game.clock)
 	status()
@@ -133,6 +139,11 @@ func status() -> void:
 	if profiler:
 		panel(Rect2(10,36,168,17),INK)
 		font.text(self,Vector2(15,41),Language.get_text("%d FPS   %d DRAWS") % [Engine.get_frames_per_second(),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)],GOLD)
+	if game.sandbox.call_time>0:
+		var at: Vector2 = game.camera.unproject_position(game.ground(game.sandbox.witness.pos)+Vector3.UP*2.65)
+		font.text(self,at,"911  %.1f"%game.sandbox.call_time,GOLD,1,true,true)
+	if game.sandbox.armor>0:
+		draw_rect(Rect2(530,21,game.sandbox.armor,2),Color("73deff"))
 	if game.missions.notice > 0:
 		var alert := Language.get_text(game.missions.alert)
 		if not game.missions.alert_args.is_empty():
@@ -141,6 +152,7 @@ func status() -> void:
 
 func guide() -> void:
 	var goal: Vector2 = game.missions.waypoint()
+	if game.sandbox.prison: goal = game.sandbox.EXIT if game.sandbox.release else game.sandbox.PANEL
 	if goal.is_finite():
 		var pt: Vector2 = game.camera.unproject_position(game.ground(goal)+Vector3.UP*2.75)
 		var dir := (pt-Vector2(320,180)).normalized()
@@ -192,6 +204,8 @@ func guide() -> void:
 	for station: Vector2 in game.regions.RAIL:
 		if game.pos.distance_to(station)<6: prompt = "E   BOARD MONORAIL"
 	if game.riding and game.motor_pool.at_shop(game.pos): prompt = "G   CUSTOMS"
+	if game.sandbox.prison: prompt = "E  PANEL / WEST EXIT    B  BAIL $500"
+	if game.sandbox.swim and not game.nearest(): prompt = "WASD   SWIM     E   BOARD"
 	if game.stream.aboard: prompt = "E   LEAVE MONORAIL"
 	if prompt != "":
 		panel(Rect2(313-prompt.length()*3,327,prompt.length()*6+14,19),INK)

@@ -7,6 +7,7 @@ signal puff(at: Vector3, color: Color, size: float)
 var category := ""
 var mods := {}
 var trunk := {}
+var disabled := 0.0
 var flat := false
 var door_open := false
 var flying := false
@@ -44,8 +45,9 @@ func setup(bank: Fleet, model: String, at: Vector2, angle: float, paint: int) ->
 	category = Fleet.registry[kind].type
 	flying = category in ["plane","heli"]
 	flat = false
+	disabled = 0
 	door_open = false
-	if category == "heli" and not rotor:
+	if category == "heli" and not rotor and DisplayServer.get_name()!="headless":
 		var blades := preload("res://art/geometry.gd").new()
 		for i in 2:
 			blades.box(Vector3.ZERO,Vector3(10,0.1,0.27),Fleet.INK,Basis(Vector3.UP,i*PI/2))
@@ -140,6 +142,9 @@ func damage(amount: float) -> void:
 		fuse = 2.0
 
 func tick(dt: float) -> void:
+	if disabled>0:
+		disabled -= dt
+		velocity = Vector2.ZERO
 	cooldown = maxf(0,cooldown-dt)
 	if wreck:
 		return
@@ -182,4 +187,4 @@ func sync() -> void:
 	rotation = Vector3(spring*0.45+pitch,heading,tilt)
 
 func sleeping() -> bool:
-	return wreck or (pilot.is_empty() and velocity == Vector2.ZERO and tilt == 0 and pitch == 0 and health > 48 and cooldown <= 0.0 and absf(bounce)+absf(spring) < 0.001)
+	return wreck or (disabled<=0 and pilot.is_empty() and velocity == Vector2.ZERO and tilt == 0 and pitch == 0 and health > 48 and cooldown <= 0.0 and absf(bounce)+absf(spring) < 0.001)

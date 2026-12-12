@@ -56,6 +56,9 @@ func _spawn(game: Node) -> void:
 	var road := Vector2(clampf(game.pos.x,-149,149),clampf(roundf(game.pos.y/60)*60,-60,60))
 	var offset := (1.0 if units.size()%2 else -1.0)*32.0
 	road.x += offset if absf(road.x+offset) < 152 else -offset
+	if game.regions.district(game.pos)>0:
+		road = game.pos+Vector2(offset,0)
+		if not Island.land(road): road = game.pos+Vector2(0,offset)
 	var kind := "swat" if stars >= 4 else "cruiser"
 	var car: Car = game.spawn(kind,road,0,0)
 	car.pilot = "patrol"
@@ -67,6 +70,7 @@ func _spawn(game: Node) -> void:
 
 func update(game: Node,dt: float) -> void:
 	lost_lock = stars > 0 and game.story != null and game.story.off_spline_zone(game.pos)
+	if game.sandbox.stun>0: return
 	if lost_lock:
 		arrest = 0
 		for u in units:
@@ -86,6 +90,11 @@ func update(game: Node,dt: float) -> void:
 	for i in range(units.size()-1,-1,-1):
 		var u := units[i]
 		var car: Car = u.car
+		if u.get("rope",0)>0:
+			u.rope -= dt*6
+			People.pose(u.actor,u.pos,Vector2.DOWN,0,game.clock)
+			u.actor.position.y += u.rope
+			continue
 		var d: float = u.pos.distance_to(game.pos)
 		if car.wreck or car == game.riding or u.hp <= 0 or d > 115 or stars == 0:
 			_retire(game,u)
@@ -108,6 +117,7 @@ func update(game: Node,dt: float) -> void:
 			car.pilot = "patrol"
 			continue
 		var dir: Vector2 = u.pos.direction_to(game.pos)
+		u.facing = dir
 		var shoot: bool = stars >= 3 and d < 13 and not airborne and game.clear_path(u.pos,game.pos)
 		var speed := 0.0 if shoot else 4.2+stars*0.37
 		u.pos = game.island.resolve(u.pos+dir*speed*dt,0.32,u.pos)
@@ -117,14 +127,14 @@ func update(game: Node,dt: float) -> void:
 			u.delay = 1.45-stars*0.085
 			game.combat.trail(game,u.pos,game.pos)
 			if game.riding:
-				game.riding.damage(8)
+				game.riding.damage(3 if game.riding.mods.has("ARMORED GLASS") else 8)
 			else:
 				game.hurt(6+stars)
 		if d < 1.75 and not airborne:
 			if game.riding and game.riding.velocity.length() > 4:
 				u.hp = 0
 				report(35)
-			elif stars < 3:
+			elif stars < 3 or (game.health<35 and not game.riding):
 				arrest += dt*2.2
 				if arrest > 1.0:
 					game.end_run("BOOKED")
@@ -142,7 +152,7 @@ func _pursue(game: Node,car: Car,u: Dictionary,dt: float) -> void:
 	if u.route <= 0:
 		u.route = 0.35
 		u.goal = game.pos
-		if not game.clear_path(car.pos,game.pos):
+		if game.regions.district(game.pos)==0 and not game.clear_path(car.pos,game.pos):
 			var route := streets.get_point_path(streets.get_closest_point(car.pos),streets.get_closest_point(game.pos))
 			for point: Vector2 in route:
 				if point.distance_to(car.pos) > 5:

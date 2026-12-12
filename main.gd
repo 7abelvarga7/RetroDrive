@@ -49,6 +49,7 @@ var foliage_focus := Vector3.INF
 var knocked_down := 0.0
 const regions := preload("res://world/regions.gd")
 var stream := preload("res://world/stream.gd").new()
+var sandbox := preload("res://simulation/sandbox.gd").new()
 var motor_pool := preload("res://simulation/motor_pool.gd").new()
 var weather := preload("res://world/weather.gd").new()
 var street_material := ShaderMaterial.new()
@@ -73,6 +74,7 @@ func _ready() -> void:
 		missions = Missions.new()
 	missions.setup(self)
 	motor_pool.setup(self)
+	sandbox.setup(self)
 	hud.setup(self)
 	stream.focus(pos,true)
 	People.pose(player,pos,facing,0,0)
@@ -123,7 +125,7 @@ func _build() -> void:
 
 func hit_pedestrian() -> void:
 	if story and story.peaceful: return
-	wanted.report(24)
+	sandbox.report(self,24)
 	audio.play("impact")
 
 func spawn(kind: String, at: Vector2, angle: float, tint := 0) -> Car:
@@ -175,7 +177,9 @@ func clear_path(a: Vector2,b: Vector2) -> bool:
 
 func hurt(amount: int) -> void:
 	if story and story.peaceful: return
-	health = maxi(0,health-amount)
+	var used := mini(amount,sandbox.armor)
+	sandbox.armor -= used
+	health = maxi(0,health-amount+used)
 	shake = 2.0
 	if health == 0:
 		end_run("WASTED")
@@ -190,6 +194,11 @@ func restart() -> void:
 	stream.aboard = false
 	if riding:
 		leave()
+	if outcome == "BOOKED" and wanted.stars >= 3:
+		outcome = ""
+		ink.set_shader_parameter("monochrome",false)
+		sandbox.incarcerate(self)
+		return
 	wanted.clear(self)
 	outcome = ""
 	knocked_down = 0.0
@@ -225,6 +234,9 @@ func _input(event: InputEvent) -> void:
 			if event.pressed and event.keycode == KEY_ENTER:
 				restart()
 			return
+		if sandbox.menu:
+			if event.pressed: sandbox.menu_key(self,event.keycode)
+			return
 		if motor_pool.shop:
 			if event.pressed: motor_pool.shop_key(self,event.keycode)
 			return
@@ -254,16 +266,30 @@ func _input(event: InputEvent) -> void:
 			restart()
 		if event.keycode == KEY_SPACE and event.pressed and not combat.wheel:
 			missions.drop(self)
+		if event.keycode == KEY_I and event.pressed and not combat.wheel:
+			sandbox.menu = true
+			audio.motor(false,0)
+			return
+		if event.keycode == KEY_Q and event.pressed and combat.wheel:
+			combat.page = (combat.page+1)%3
+			combat.slot = combat.page*9
 		if event.keycode == KEY_TAB:
 			combat.wheel = event.pressed
 			hud.queue_redraw()
 		if not event.pressed or combat.wheel:
 			return
 		if event.keycode >= KEY_1 and event.keycode <= KEY_9:
+			combat.page = 0
 			combat.slot = event.keycode - KEY_1
 		if event.keycode == KEY_F11:
 			var window := get_window()
 			window.mode = Window.MODE_WINDOWED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		if event.keycode == KEY_C: sandbox.crouch = not sandbox.crouch
+		if event.keycode == KEY_X and wanted.stars>=3: end_run("BOOKED")
+		if event.keycode == KEY_B and sandbox.prison and missions.cash>=500:
+			missions.cash -= 500
+			sandbox.prison = false
+			pos = Vector2(457,-1100)
 		if event.keycode == KEY_G: motor_pool.open(self)
 		if event.keycode == KEY_F: motor_pool.action(self)
 		if event.keycode == KEY_E: interact()
@@ -272,6 +298,7 @@ func nearest() -> Car:
 	var best := 3.85
 	var found: Car
 	for car in cars:
+		if car==sandbox.chopper or not car.visible: continue
 		if story and not story.can_board(car):
 			continue
 		if car == missions.van and missions.stage <= Missions.Stage.CHASE:
@@ -285,6 +312,9 @@ func nearest() -> Car:
 	return found
 
 func interact() -> void:
+	if sandbox.prison:
+		sandbox.prison_action(self)
+		return
 	if stream.transit(self): return
 	if knocked_down > 0 or missions.interact(self):
 		return
@@ -296,8 +326,13 @@ func interact() -> void:
 		return
 	riding = nearest()
 	if riding:
-		if riding.pilot != "":
-			wanted.report(17)
+		sandbox.lose_id(self)
+		if riding.category=="exotic" and not sandbox.unlocked and sandbox.disguise!="VALET JACKET":
+			wanted.report(23)
+		elif riding.pilot != "":
+			sandbox.report(self,17)
+		sandbox.unlocked = false
+		sandbox.swim = false
 		riding.pilot = "player"
 		player.visible = false
 		pos = riding.pos
@@ -318,9 +353,8 @@ func leave() -> void:
 			if Island.land(landing): break
 	if riding.kind == "seaplane" and riding.pos.distance_to(Island.PIER) < 10:
 		landing = Island.PIER
-	if not Island.land(landing):
-		landing = Island.START
-	pos = island.resolve(landing,0.32,Island.START)
+	pos = island.resolve(landing,0.32,riding.pos) if Island.land(landing) else landing
+	sandbox.swim = not Island.land(pos)
 	riding.pilot = ""
 	motor_pool.hitch = null
 	motor_pool.cables.hide()
@@ -336,7 +370,7 @@ func _physics_process(dt: float) -> void:
 	if motor_pool.shop and riding:
 		riding.rotation.y += dt*0.9
 		return
-	if settings.active or outcome != "" or missions.message != "" or hud.map.large:
+	if sandbox.menu or settings.active or outcome != "" or missions.message != "" or hud.map.large:
 		return
 	if story and story.choosing: return
 	if combat.wheel:
@@ -350,6 +384,7 @@ func _physics_process(dt: float) -> void:
 	stream.update(self,dt)
 	weather.update(self,dt)
 	motor_pool.update(self,dt)
+	sandbox.update(self,dt)
 	knocked_down = maxf(0,knocked_down-dt)
 	if knocked_down <= 0 and not stream.aboard:
 		combat.update(self,dt)
@@ -371,10 +406,14 @@ func _physics_process(dt: float) -> void:
 			walk = Vector2.ZERO
 		if walk != Vector2.ZERO and not combat.aiming:
 			facing = walk
-		pos = island.resolve(pos+walk*speed*dt,0.32,pos) if walk != Vector2.ZERO else pos
+		if sandbox.crouch: speed *= 0.52
+		if sandbox.coffee>0: speed *= 1.34
+		sandbox.move(self,walk,speed,dt)
 		_on_foot_contacts()
 		People.pose(player,pos,facing,walk.length()*speed,clock,combat.aiming,knocked_down > 0.0)
 		player.position.y += maxf(0,motor_pool.air_time*4)
+		if sandbox.swim: player.position.y -= 0.96+0.08*sin(clock*6)
+		elif sandbox.crouch: player.position.y -= 0.36
 	traffic.update(self,dt)
 	simulating.clear()
 	for car in cars:

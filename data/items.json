@@ -1,0 +1,42 @@
+[
+  {
+    "name": "BODY ARMOR",
+    "stock": 2
+  },
+  {
+    "name": "MEDKIT",
+    "stock": 3
+  },
+  {
+    "name": "DINER FOOD",
+    "stock": 3
+  },
+  {
+    "name": "COFFEE",
+    "stock": 3
+  },
+  {
+    "name": "PARACHUTE",
+    "stock": 1
+  },
+  {
+    "name": "LOCKPICKS",
+    "stock": 3
+  },
+  {
+    "name": "HACKING DONGLE",
+    "stock": 1
+  },
+  {
+    "name": "FUEL CAN",
+    "stock": 3
+  },
+  {
+    "name": "SECURITY JACKET",
+    "stock": 1
+  },
+  {
+    "name": "VALET JACKET",
+    "stock": 1
+  }
+]

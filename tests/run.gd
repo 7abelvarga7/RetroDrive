@@ -169,6 +169,7 @@ func run() -> void:
 	missions(game)
 	game.free()
 	story_arc()
+	sandbox_checks()
 	print("RetroDrive: %d checks, %d failed" % [count,errors])
 	quit(1 if errors else 0)
 
@@ -502,3 +503,40 @@ func check_language(game: Game) -> void:
 	language.settings_path = original_path
 	language.selected = original_selection
 	game.island.refresh_signs()
+
+func sandbox_checks() -> void:
+	var game := fresh_game()
+	var sim := game.sandbox
+	check(Game.Combat.catalog.size()>=18 and sim.gear.size()>=10,"catalogs")
+	game.pos = Vector2(0,140)
+	var boat := game.spawn("speedboat",game.pos,PI)
+	game.interact()
+	check(game.riding==boat,"board from water")
+	game.interact()
+	check(sim.swim and game.pos.y>130,"exit to water")
+	game.pos = Vector2(0,112.1)
+	sim.move(game,Vector2.UP,3,0.2)
+	check(not sim.swim,"swim ashore")
+	var npc := game.traffic.walkers[0]
+	game.pos = npc.pos
+	sim.report(game,10)
+	check(sim.call_time>0 and game.wanted.stars==0,"pending call")
+	sim.lose_id(game)
+	check(sim.call_time==0,"witness lost")
+	game.story._seat(game,game.story.pickup)
+	game.riding.velocity = game.riding.forward()*13
+	game.wanted.raise_stars(3)
+	sim.police(game,0.1)
+	check(sim.spike.visible,"spike strips")
+	game.riding.position = sim.spike.position
+	sim.police(game,0.1)
+	check(game.riding.flat,"strip contact")
+	game.end_run("BOOKED")
+	game.restart()
+	check(sim.prison and game.pos==sim.YARD,"prison transfer")
+	game.pos = sim.PANEL
+	game.interact()
+	game.pos = sim.EXIT
+	game.interact()
+	check(not sim.prison and game.wanted.stars==2,"breakout")
+	game.free()

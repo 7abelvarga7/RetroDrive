@@ -1,11 +1,13 @@
 extends RefCounted
 const Car := preload("res://simulation/car.gd")
-const NAMES := ["FISTS","BAT","KNIFE","PISTOL","REVOLVER","SHOTGUN","SMG","RIFLE","DINER BAGEL"]
-const BAGEL := 8
+static var catalog: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/weapons.json"))
+static var NAMES: Array = catalog.map(func(row: Dictionary) -> String: return row.name)
 const CENTER := Vector2(320,180)
-const DELAYS := [0.34,0.58,0.29,0.31,0.54,0.79,0.11,0.18,0.45]
-const REACH := [1.8,2.4,1.95,18,20,12,17,26,15]
-const POWER := [6,13,10,10,22,30,6,13,0]
+const BAGEL := 8
+const PAGE_SIZE := 9
+var page := 0
+var armed: bool:
+	get: return catalog[slot].mode in ["shot","auto","quiet","blast"]
 var slot := 0
 var wheel := false
 var cooldown := 0.0
@@ -14,19 +16,19 @@ var aiming := false
 var held := false
 
 static func sector_center(index: int) -> Vector2:
-	return (CENTER+Vector2.from_angle(index*TAU/NAMES.size()-PI/2)*100).round()
+	return (CENTER+Vector2.from_angle(index*TAU/PAGE_SIZE-PI/2)*100).round()
 
 func select(mouse: Vector2) -> void:
 	var dir := mouse-CENTER
 	if dir.length() > 16:
-		slot = posmod(roundi((dir.angle()+PI/2)*NAMES.size()/TAU),NAMES.size())
+		slot = page*PAGE_SIZE+posmod(roundi((dir.angle()+PI/2)*PAGE_SIZE/TAU),PAGE_SIZE)
 
 func update(game: Node,dt: float) -> void:
 	cooldown = maxf(0,cooldown-dt)
 	marker = maxf(0,marker-dt)
 	var pressed := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	aiming = not game.riding and (pressed or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
-	var trigger := pressed and (not held or slot in [6,7])
+	var trigger: bool = pressed and (not held or catalog[slot].mode == "auto")
 	held = pressed
 	if not aiming:
 		return
@@ -40,12 +42,13 @@ func update(game: Node,dt: float) -> void:
 		strike(game,dir)
 
 func strike(game: Node,dir: Vector2) -> void:
-	cooldown = DELAYS[slot]
+	var action: Dictionary = catalog[slot]
+	cooldown = action.delay
 	if slot == BAGEL:
 		toss(game,dir)
 		return
 	var target: Variant = null
-	var distance: float = REACH[slot]
+	var distance: float = action.reach
 	for car: Car in game.cars:
 		if car.wreck or car.altitude > 2:
 			continue
@@ -67,9 +70,13 @@ func strike(game: Node,dir: Vector2) -> void:
 	if obstruction+0.02 < distance:
 		end = game.pos+dir*obstruction
 		target = null
-	if slot >= 3:
+	if action.mode not in ["shot","auto","quiet","melee"]:
+		game.sandbox.gadget(game,action,end,target)
+		return
+	if armed:
 		trail(game,game.pos,end)
-		game.wanted.report(3)
+		if action.mode!="quiet": game.sandbox.report(game,3)
+		game.effects.particle(game.effects.cube(Color("e8ad48")),game.ground(game.pos)+Vector3.UP,game.ground(dir.orthogonal())*2+Vector3.UP*3,0.64,true,Vector3(0.08,0.11,0.19))
 		game.shake = 2.25 if slot in [4,5] else 1.0
 	else:
 		game.audio.play("impact",-16)
@@ -78,7 +85,7 @@ func strike(game: Node,dir: Vector2) -> void:
 		return
 	marker = 0.17
 	if target is Car:
-		if slot>=3 and absf(dir.cross(target.pos-game.pos))>target.radius*0.56:
+		if armed and absf(dir.cross(target.pos-game.pos))>target.radius*0.56:
 			target.puncture()
 		if target.kind=="armored" and not target.door_open and (game.pos-target.pos).dot(target.forward())<0:
 			target.door_open = true
@@ -86,10 +93,13 @@ func strike(game: Node,dir: Vector2) -> void:
 			game.missions.notify(game,"CASH +500")
 			for i in 12:
 				game.effects.particle(game.effects.cube(Color("93fc87")),target.position+Vector3.UP,Vector3(randf_range(-2,2),3,randf_range(-2,2)),1.6,true,Vector3(0.34,0.09,0.19))
-		target.damage(POWER[slot])
-		game.wanted.report(5)
+		target.damage(float(action.power))
+		game.sandbox.report(game,5)
 	elif target.has("hp"):
-		target.hp -= 2 if POWER[slot] >= 13 else 1
+		if game.sandbox.crouch and action.mode=="melee" and dir.dot(target.get("facing",Vector2.DOWN))>0.2:
+			target.hp = 0
+			return
+		target.hp -= 2 if float(action.power) >= 13 else 1
 		game.wanted.report(32)
 	else:
 		target.down = 5.0
@@ -97,7 +107,7 @@ func strike(game: Node,dir: Vector2) -> void:
 			if bystander != target and bystander.pos.distance_squared_to(end)<100:
 				bystander.fear = 1.85
 				bystander.escape = end.direction_to(bystander.pos)
-		game.wanted.report(20)
+		game.sandbox.report(game,20)
 
 func trail(game: Node,a: Vector2,b: Vector2) -> void:
 	var start: Vector3 = game.ground(a)+Vector3.UP*1.06
@@ -111,7 +121,7 @@ func trail(game: Node,a: Vector2,b: Vector2) -> void:
 
 
 func toss(game: Node,dir: Vector2) -> void:
-	var destination: Vector2 = game.pos+dir*REACH[BAGEL]
+	var destination: Vector2 = game.pos+dir*float(catalog[BAGEL].reach)
 	var distance: float = game.path_length(game.pos,destination)
 	if game.story:
 		var sensor: Vector2 = game.story.props.SENSOR-game.pos
@@ -119,6 +129,10 @@ func toss(game: Node,dir: Vector2) -> void:
 		if along > 0 and along <= distance and absf(sensor.cross(dir)) < 1.25:
 			distance = along
 			game.story.short_sensor(game)
+	for npc: Dictionary in game.traffic.walkers:
+		if npc.pos.distance_to(game.pos+dir*distance)<8:
+			npc.escape = npc.pos.direction_to(game.pos+dir*distance)
+			npc.fear = 0.7
 	var shape := TorusMesh.new()
 	shape.inner_radius = 0.12
 	shape.outer_radius = 0.32

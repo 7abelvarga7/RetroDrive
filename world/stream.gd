@@ -22,7 +22,7 @@ var pedestrians: Array[Dictionary] = []
 func populate(game: Node,id: int) -> void:
 	district_id = id
 	for vehicle: Node in visitors:
-		if vehicle == game.riding or vehicle.pilot == "player": continue
+		if not is_instance_valid(vehicle) or vehicle == game.riding or vehicle.pilot == "player": continue
 		game.cars.erase(vehicle)
 		vehicle.queue_free()
 	visitors.clear()
