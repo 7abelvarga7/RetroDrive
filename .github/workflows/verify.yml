@@ -1,0 +1,33 @@
+name: Godot verification
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Godot 4.3 in the project cache
+        run: |
+          mkdir -p .godot/tools
+          cd .godot/tools
+          curl -fLsS --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o engine.zip
+          unzip -q engine.zip
+          mv Godot_v4.3-stable_linux.x86_64 godot
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Check startup and gameplay
+        shell: bash
+        run: |
+          godot --headless --path . --quit 2>&1 | tee .godot/start.log
+          timeout 45 godot --headless --path . -s tests/run.gd 2>&1 | tee .godot/suite.log
+          if grep -E 'ERROR|WARNING' .godot/start.log .godot/suite.log; then exit 1; fi
+      - name: Render seven scenes in software OpenGL
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          timeout 120 xvfb-run -a godot --audio-driver Dummy --path . -s tests/render.gd 2>&1 | tee .godot/graphics.log
+          if grep -E 'ERROR|SHADER ERROR' .godot/graphics.log; then exit 1; fi
