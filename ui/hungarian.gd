@@ -1,6 +1,8 @@
 extends RefCounted
 
 const TEXT: Dictionary = {
+	"F7   PERFORMANCE TEST   65 S": "F7   TELJESÍTMÉNYTESZT   65 MP",
+	"VIEW                  FPS     P95 MS      P99 MS    DRAWS    >20 MS": "HELYSZÍN              FPS     P95 MS      P99 MS     RAJZ    >20 MS",
 	"ACT %d / %s / %s": "%d. FELVONÁS / %s / %s",
 	"Vic's receipts all lead to the same account. Take this roll to the Central Bank. Ask for the blue book.": "Vic minden nyugtája ugyanahhoz a számlához vezet. Vidd ezt a tekercset a központi bankba, és kérd a kék könyvet!",
 	"THE LONG RECEIPT": "A HOSSZÚ NYUGTA",

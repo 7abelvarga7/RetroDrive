@@ -91,6 +91,7 @@ func build(mat: Material,stream: Node) -> void:
 	_shore()
 	_north_bridge()
 	_local_detail(mat)
+	_regional_signs()
 	for key: Vector2i in chunks:
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = chunks[key].build(mat)
@@ -470,3 +471,13 @@ func _local_detail(mat: Material) -> void:
 	for i in 20:
 		for j in 3:
 			paving(-7.6+i*0.8,-25.2+j*0.8,0.79,0.79,0.043,CREAM if (i+j)%2 else Color("db7d68"))
+
+func _regional_signs() -> void:
+	for row in [
+		[544,8,-51,"CENTRAL BANK",STEEL],[608,8,-52,"SKY LOUNGE",AQUA],
+		[480,6,-52,"CLUB",Color("af3b7d")],[736,7,79,"MEGA MALL",RED],
+		[382,8.2,90,"STADIUM",AQUA],[525,6,23,"METRO CUSTOMS",STEEL],
+		[416,5,24,"TAXI DEPOT",AQUA],[-631,4,58,"AIRBOAT DOCK",STEEL],
+		[135,12,-643,"AIRPORT",AQUA],[465,8,-1088,"PRISON",STEEL],
+		[-576,4,-186,"DIRT STRIP",RED],[-63,5,-490,"DEPOT",STEEL]]:
+		_sign(row[0],row[1],row[2],row[3],row[4])

@@ -172,11 +172,19 @@ func transit(game: Node) -> bool:
 	if game.riding: return false
 	if aboard:
 		aboard = false
-		game.pos = Vector2(rail.position.x,rail.position.z)
+		game.player.show()
+		var at := Vector2(rail.position.x,rail.position.z)
+		var nearest: Vector2 = Regions.RAIL[0]
+		for p: Vector2 in Regions.RAIL:
+			if p.distance_to(at)<nearest.distance_to(at): nearest = p
+		game.pos = game.island.resolve(at,0.32,nearest)
 		return true
-	for station: Vector2 in Regions.RAIL:
+	for i in Regions.RAIL.size():
+		var station: Vector2 = Regions.RAIL[i]
 		if station.distance_to(game.pos)<6:
+			rail_progress = [0,260,388,648][i]
 			aboard = true
+			game.player.hide()
 			return true
 	return false
 

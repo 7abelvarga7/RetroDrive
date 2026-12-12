@@ -225,5 +225,12 @@ func regional_views() -> void:
 	game.People.pose(game.player,game.pos,Vector2.DOWN,0,0)
 	game.player.position.y += 22.4
 	await capture(game,"rooftop")
+	var before := game.pos
+	game.settings.active = true
+	await game.settings.benchmark(game,120000)
+	if game.settings.report.scenes.size()!=4 or game.pos!=before:
+		push_error("Benchmark changed the live session")
+		failed = true
+	await capture(game,"profile")
 	print("Peak engine allocations bytes ",OS.get_static_memory_peak_usage())
 	game.free()

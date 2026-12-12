@@ -268,6 +268,24 @@ func _blocks() -> void:
 						if j==3: continue
 						if absf(p.y)==128: p.y += signf(p.y)*26
 						_tower(p,color,i,j)
+	# Vehicle courts and covered forecourts between the two central avenues.
+	for row in [[389,14,62,LEMON],[500,138,72,TEAL],[-45,-499,58,LEMON]]:
+		var center := Vector2(row[0],row[1])
+		var width: int = row[2]
+		box(center,0.024,width,0.04,10,Color("8c8792"))
+		for x in range(-width/2+2,width/2,6):
+			box(center+Vector2(x,1),0.05,0.1,0.01,6,CONCRETE)
+			box(center+Vector2(x,4),0.13,1.2,0.17,0.24,row[3])
+	for p: Vector2 in [Vector2(525,24),Vector2(416,25)]:
+		var paint := TEAL if p.x==525 else LEMON
+		wall(p+Vector2(0,5),18,4.6,10,GLASS)
+		box(p,4.8,20,0.25,4,paint)
+		for x in [-8,0,8]:
+			box(p+Vector2(x,0),2.4,0.34,4.8,0.34,CONCRETE)
+		for z in [1,2,3]:
+			box(p+Vector2(0,-0.15),z,15.6,0.15,0.18,LIT)
+	for p: Vector2 in [Vector2(-631,58),Vector2(-576,-186),Vector2(-63,-490)]:
+		for x in [-3,3]: box(p+Vector2(x,0),1.82,0.23,3.64,0.23,GLASS)
 	var stadium := Vector2(382,66)
 	for i in 24:
 		var angle := TAU*i/24

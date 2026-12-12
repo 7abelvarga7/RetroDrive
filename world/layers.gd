@@ -21,6 +21,10 @@ func setup(g: Node) -> void:
 	bridge.position = Vector3(278,0.25,0)
 	add_child(bridge)
 	for id in ["coastguard","speedboat","prop","jet"]:
+		if id in ["speedboat","coastguard"]:
+			var boat: Node = g.spawn(id,Vector2(-200 if id=="speedboat" else 200,143 if id=="speedboat" else 155),PI/2,2)
+			boat.pilot = "ferry"
+			continue
 		var node := MeshInstance3D.new()
 		node.mesh = g.fleet.model(id,2)
 		passing.append(node)
@@ -44,6 +48,13 @@ func setup(g: Node) -> void:
 		for i in 70:
 			var pos: Vector3 = g.ground(p+Vector2.from_angle(i*4.2)*(4+i%24))
 			geo.box(pos,Vector3(0.9,0.9+i%4*0.37,1),[Regions.LIT,Regions.TEAL,Regions.VIOLET][i%3],Basis(Vector3.BACK,0.36),Vector2(0.28,0.4))
+		var hull: Vector3 = g.ground(p+Vector2(5,-3))
+		for i in 9:
+			var w := 3.2-absf(i-4)*0.46
+			geo.box(hull+Vector3(0,0.34,i-4),Vector3(w,0.8,0.94),Color("9a5b49"),Basis(Vector3.BACK,0.23),Vector2(1.28,1))
+		geo.box(hull+Vector3(0,1.15,-2),Vector3(2,1.4,2),Color("37827a"))
+		geo.beam(hull,hull+Vector3(2,4,1),0.14,Regions.CONCRETE)
+	reef.position.y = -4.8
 	reef.mesh = geo.build(g.street_material)
 	add_child(reef)
 	reef.hide()
@@ -92,7 +103,7 @@ func update(g: Node,dt: float) -> void:
 	bridge.rotation.z = lift
 	for i in passing.size():
 		var x := fmod(t*(7+i*5)+i*128,450)-225
-		passing[i].position = Vector3(x,0 if i<2 else 26,137+i*9 if i<2 else sin(t*0.13+i)*110)
+		passing[i].position = Vector3(x,26,sin(t*0.13+i)*110)
 		passing[i].rotation.y = PI/2
 	if g.riding and g.riding.altitude<1 and g.riding.velocity.length()>6:
 		for i in props.size():

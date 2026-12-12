@@ -53,7 +53,7 @@ func setup(g: Node) -> void:
 		var chest := MeshInstance3D.new()
 		if DisplayServer.get_name()!="headless": chest.mesh = m.build(g.fleet.material)
 		g.scene.add_child(chest)
-		chest.position = g.ground(p)
+		chest.position = g.ground(p)-Vector3.UP*4.4
 		chest.hide()
 		loot.append(chest)
 
@@ -208,6 +208,7 @@ func update(g: Node,dt: float) -> void:
 	if not car or car.kind!="submarine": diving = false
 	depth = move_toward(depth,4 if diving else 0,dt*3)
 	g.ink.set_shader_parameter("dive",depth/4)
+	g.daylight.water.set_shader_parameter("depth_offset",depth*1.25)
 	for i in loot.size():
 		loot[i].visible = depth>2 and not (treasure & (1<<i))
 		if loot[i].visible and g.pos.distance_to(WRECKS[i])<5:

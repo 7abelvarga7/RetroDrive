@@ -127,7 +127,13 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 
 func update(game: Node,dt: float) -> void:
 	for car: Car in game.cars:
-		if car.pilot == "diner":
+		if car.pilot == "ferry":
+			if absf(car.pos.x)>245:
+				car.heading = -signf(car.pos.x)*PI/2
+			car.velocity = car.forward()*6
+			if car.pos.distance_squared_to(game.pos)<900 and fmod(game.clock,0.15)<dt:
+				game.effects.puff(car.position-car.transform.basis.z*3,Color("d5ffff"),0.46)
+		elif car.pilot == "diner":
 			steer(car,dt,game.cars,6.0,false)
 			if car.pos.distance_to(car.path[-1]) < 0.6:
 				car.pilot = ""

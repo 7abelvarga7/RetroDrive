@@ -13,6 +13,7 @@ var combat := Combat.new()
 var daylight := Daylight.new()
 var wanted := Wanted.new()
 var hud := Hud.new()
+var testing := false
 var settings := preload("res://ui/pause.gd").new()
 var health := 100
 var outcome := ""
@@ -60,6 +61,7 @@ var street_material := ShaderMaterial.new()
 
 func _ready() -> void:
 	Language.load_setting()
+	get_window().title = "LEONIDA: THE WEIGHT OF NO CHAINS"
 	Engine.max_fps = 60
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
@@ -206,6 +208,7 @@ func restart() -> void:
 	motor_pool.air_time = 0
 	motor_pool.canopy.hide()
 	stream.aboard = false
+	player.show()
 	layers.roof = Vector2.INF
 	if riding:
 		leave()
@@ -229,10 +232,13 @@ static func ground(at: Vector2) -> Vector3:
 func follow(dt: float) -> void:
 	var target := ground(pos)+Vector3.UP*(8.5 if stream.aboard else 0.0)
 	if layers.roof.is_finite(): target.y = 22
+	if motor_pool.air_time>0: target.y = motor_pool.air_time*4
+	if motor_pool.depth>0: target.y -= motor_pool.depth
 	if riding:
 		target += ground(riding.velocity)*0.32+Vector3.UP*riding.altitude*0.54
 	focus = focus.lerp(target,1-exp(-dt*8))
 	var anchor := ground(pos)+Vector3.UP*(1+ (riding.altitude if riding else 0.0))
+	if layers.roof.is_finite(): anchor.y += 22.4
 	if anchor.distance_squared_to(foliage_focus) > 0.03:
 		island.vegetation.set_focus(anchor)
 		street_material.set_shader_parameter("focus",anchor)
@@ -259,6 +265,7 @@ func objective() -> String:
 	return missions.objective()
 
 func _input(event: InputEvent) -> void:
+	if settings.running: return
 	if hud.map.large and not settings.active and event is InputEventMouseButton and event.pressed:
 		hud.map.navigate(pixels.get_mouse_position()-hud.map.clip.position,event.button_index)
 		return
@@ -359,6 +366,9 @@ func _input(event: InputEvent) -> void:
 			missions.cash -= 500
 			sandbox.prison = false
 			pos = Vector2(457,-1100)
+		if stream.aboard:
+			if event.keycode==KEY_E: stream.transit(self)
+			return
 		if event.keycode == KEY_G: motor_pool.open(self)
 		if event.keycode == KEY_F: motor_pool.action(self)
 		if event.keycode == KEY_E: interact()
@@ -384,6 +394,7 @@ func interact() -> void:
 	if sandbox.prison:
 		sandbox.prison_action(self)
 		return
+	if motor_pool.air_time>0: return
 	if campaign.interact(self): return
 	if layers.access(self) or stream.transit(self): return
 	if knocked_down > 0 or missions.interact(self):
@@ -476,7 +487,7 @@ func _physics_process(dt: float) -> void:
 	wanted.update(self,dt)
 	if outcome != "":
 		return
-	var input := Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W))
+	var input := Vector2.ZERO if testing else Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W))
 	if riding:
 		if Input.is_key_pressed(KEY_SPACE) and not riding.flying and riding.velocity.length() > 7 and riding.skid_sound <= 0:
 			riding.skid_sound = 0.32
@@ -549,6 +560,7 @@ func _physics_process(dt: float) -> void:
 	_collisions()
 	for car in simulating:
 		car.sync()
+		if car==riding and car.kind=="submarine": car.position.y -= motor_pool.depth
 		if car.altitude<=0 and car.category!="boat":
 			car.position.y += regions.elevation(car.pos,absf(car.forward().y)>0.66)
 	if riding:

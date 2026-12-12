@@ -1,11 +1,13 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float storm;
+uniform float depth_offset = 0.0;
 uniform float sunset = 0.0;
 uniform float night = 0.0;
 uniform float time_of_day = 0.0;
 varying vec3 world;
 void vertex() {
+	VERTEX.y -= depth_offset;
 	world = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
 }
 float rand_cell(vec2 p) {
@@ -36,5 +38,6 @@ void fragment() {
 	float foam = (1.-smoothstep(0.35,1.4,abs(d-0.86-0.5*sin(p.x+time_of_day*2.))))*step(0.33,r);
 	sea += vec3(0.42,0.54,0.5)*foam*(1.-0.65*night);
 	sea += storm*(0.10*sin(tile.y*2.1+time_of_day*4.)-0.06);
+	sea = mix(sea,vec3(0.1,0.38,0.41)+vec3(0.06)*r,smoothstep(0.,4.,depth_offset));
 	ALBEDO = sea + shimmer * mix(vec3(0.26+sunset*0.36,0.26+sunset*0.31,0.2),vec3(0.04,0.12,0.16),night);
 }

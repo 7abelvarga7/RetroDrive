@@ -6,12 +6,21 @@ const RATES := [0,1,5,20,60]
 const TIMES := [310,550,880,1110]
 const LIGHTING := ["DAWN","DAY","SUNSET","NIGHT"]
 var active := false
+var running := false
+var report := {}
+const Stress := preload("res://tests/stress.gd")
 var selection := 0
 var vsync := 0
 var time_slot := 1
 var rate := 1
 
 func handle(game: Node, key: Key) -> void:
+	if not report.is_empty():
+		if key in [KEY_ESCAPE,KEY_ENTER]: report = {}
+		return
+	if active and key==KEY_F7 and DisplayServer.get_name()!="headless":
+		benchmark(game)
+		return
 	if key == KEY_ESCAPE:
 		active = not active
 		game.combat.wheel = false
@@ -46,6 +55,19 @@ func handle(game: Node, key: Key) -> void:
 	game.hud.queue_redraw()
 
 func draw(hud: Control) -> void:
+	if not report.is_empty():
+		hud.panel(Rect2(40,66,560,228),hud.INK)
+		hud.font.text(hud,Vector2(62,84),str(report.device).left(80),hud.GOLD)
+		hud.font.text(hud,Vector2(62,105),"VSYNC  "+Language.get_text("ON" if report.vsync else "OFF"),hud.CREAM)
+		hud.font.text(hud,Vector2(62,131),"VIEW                  FPS     P95 MS      P99 MS    DRAWS    >20 MS",hud.GOLD)
+		var y := 154
+		for view: String in report.scenes:
+			var row: Dictionary = report.scenes[view]
+			var line := "%-18s %6.2f   %8.2f    %8.2f   %6d    %6d"%[view,row.fps,row.p95_ms,row.p99_ms,row.peak_draw_calls,row.frames_over_20_ms]
+			hud.font.text(hud,Vector2(62,y),line,hud.CREAM)
+			y += 22
+		hud.font.text(hud,Vector2(62,261),"ESC   /   LEONIDA",hud.GOLD)
+		return
 	hud.draw_rect(Rect2(0,0,640,360),Color("17152db5"))
 	hud.panel(Rect2(175,56,290,246),Color("22203d"))
 	hud.draw_rect(Rect2(175,56,290,4),Color("55dcc3"))
@@ -62,4 +84,28 @@ func draw(hud: Control) -> void:
 		hud.font.text(hud,Vector2(195,y),names[i],tint)
 		if i > 0:
 			hud.font.text(hud,Vector2(395,y),"< %s >"%Language.get_text(values[i]),tint,1,true)
+	hud.font.text(hud,Vector2(320,321),"F7   PERFORMANCE TEST   65 S",hud.CREAM,1,true,true)
 	hud.font.text(hud,Vector2(320,282),"ARROWS  ADJUST     ESC  RESUME",hud.GOLD,1,true)
+
+# Keep the live game paused. The disposable scene has no profile writer.
+func benchmark(g: Node,duration_usec := 15000000) -> void:
+	running = true
+	var sample: Node = load("res://main.tscn").instantiate()
+	sample.story.save_path = ""
+	sample.testing = true
+	g.pixels.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	g.hide()
+	g.get_tree().root.add_child(sample)
+	sample.set_process_input(false)
+	sample.hud.profiler = true
+	report = await Stress.measure(sample,duration_usec)
+	sample.free()
+	g.pixels.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	g.show()
+	running = false
+	if duration_usec<1000000: return
+	var file := FileAccess.open("user://display-benchmark.json",FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(report,"  "))
+		file.close()
+	g.hud.queue_redraw()
