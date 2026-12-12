@@ -100,6 +100,75 @@ func run() -> void:
 	game.daylight.update(game,300)
 	check(game.daylight.night > 0.98 and game.daylight.seconds == 0,"20 minute wraparound")
 	check(game.daylight.lamps[0].visible and game.daylight.headlights[0].visible,"night lights")
+	game.wanted.clear(game)
+	missions(game)
 	game.free()
 	print("RetroDrive: %d checks, %d failed" % [count,errors])
 	quit(1 if errors else 0)
+
+func missions(game: Game) -> void:
+	var m := game.missions
+	check(m.cash == 500 and m.stage == Game.Missions.Stage.BRIAN,"initial status")
+	game.interact()
+	check(m.message != "" and m.speaker == "BRIAN","talk to Brian")
+	var t := game.clock
+	game._physics_process(1.0/60)
+	check(game.clock == t,"dialogue pause")
+	game.interact()
+	game.interact()
+	game.pos = Vector2(-3,-19)
+	game.interact()
+	check(game.riding != null and game.riding.kind == "pickup","enter pickup")
+	game.pos = Game.Island.DALE-Vector2(4,0)
+	game.riding.pos = game.pos
+	game.interact()
+	game.interact()
+	game.interact()
+	check(m.stage == Game.Missions.Stage.CHASE and m.van.pilot == "dale","Dale flees")
+	var start := m.van.pos
+	for i in 90:
+		game._physics_process(1.0/60)
+	check(m.van.pos.distance_to(start)>5,"van exits the lot")
+	for i in 4:
+		m.van.pos = Vector2(26,45)
+		m.van.velocity = Vector2.ZERO
+		m.van.heading = 0
+		game.riding.pos = Vector2(26,40.25)
+		game.riding.velocity = Vector2(0,7)
+		game.riding.heading = 0
+		game.clock += 1.0
+		game.riding.cooldown = 0
+		m.van.cooldown = 0
+		game._collisions()
+		check(m.rams == i+1,"real collision counts once")
+	check(m.stage == Game.Missions.Stage.CARGO and m.cash == 1000,"rent collected")
+	game.interact()
+	game.interact()
+	game.leave()
+	game.pos = Game.Island.PARK
+	game.interact()
+	game.interact()
+	game.interact()
+	check(m.stage == Game.Missions.Stage.PIER and not m.cargo.visible,"collected cargo")
+	game.pos = Game.Island.PIER + Vector2.RIGHT
+	check(Game.Island.land(game.pos),"boarding point on pier")
+	game.interact()
+	m.update(game,0.01)
+	check(game.riding == m.plane and m.stage == Game.Missions.Stage.DROP,"seaplane boarding")
+	for i in 160:
+		m.plane.drive(1.0/60,1,0,false,1)
+		m.plane.tick(1.0/60)
+	check(m.plane.altitude > 8,"takeoff")
+	m.drop(game)
+	m.update(game,2)
+	check(m.deliveries == 0,"miss is recoverable")
+	m.plane.altitude = 6.0
+	m.plane.velocity = Vector2(0,14)
+	m.plane.pos = Game.Island.BEACH - m.plane.velocity
+	check(m.landing(m.plane.pos,m.plane.velocity,6) == Game.Island.BEACH,"momentum prediction")
+	for j in 2:
+		m.drop(game)
+		m.update(game,0.5)
+		check(m.parcels[0].node.position.z == Game.Island.BEACH.y-7,"inherited velocity")
+		m.update(game,0.6)
+	check(m.stage == Game.Missions.Stage.DONE and m.cash == 2000,"two deliveries paid")

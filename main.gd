@@ -1,4 +1,6 @@
 extends SubViewportContainer
+const Missions := preload("res://simulation/missions.gd")
+var missions := Missions.new()
 const Combat := preload("res://simulation/combat.gd")
 const Daylight := preload("res://world/daylight.gd")
 const Wanted := preload("res://simulation/wanted.gd")
@@ -51,6 +53,7 @@ func _ready() -> void:
 	add_child(audio)
 	_setup_camera()
 	_build()
+	missions.setup(self)
 	daylight.setup(self)
 	hud.setup(self)
 	player = people.spawn(0)
@@ -165,6 +168,7 @@ func restart() -> void:
 	if riding:
 		leave()
 	wanted.clear(self)
+	missions.retry(self)
 	outcome = ""
 	health = 100
 	ink.set_shader_parameter("monochrome",false)
@@ -192,6 +196,21 @@ func _input(event: InputEvent) -> void:
 			if event.pressed and event.keycode == KEY_ENTER:
 				restart()
 			return
+		if missions.message != "":
+			if event.pressed and event.keycode in [KEY_E,KEY_ENTER]:
+				missions.advance(self)
+			return
+		if event.keycode == KEY_F3 and event.pressed:
+			hud.profiler = not hud.profiler
+		if event.keycode == KEY_M and event.pressed and not combat.wheel:
+			hud.map.resize_map(not hud.map.large)
+			audio.motor(false,0)
+		if hud.map.large:
+			return
+		if event.keycode == KEY_R and event.pressed:
+			restart()
+		if event.keycode == KEY_SPACE and event.pressed:
+			missions.drop(self)
 		if event.keycode == KEY_TAB:
 			combat.wheel = event.pressed
 			hud.queue_redraw()
@@ -209,6 +228,8 @@ func nearest() -> Car:
 	var best := 3.85
 	var found: Car
 	for car in cars:
+		if car == missions.van and missions.stage <= Missions.Stage.CHASE:
+			continue
 		var d := pos.distance_to(car.pos)
 		if d < best and not car.wreck and car.altitude < 0.5 and car.health > 0:
 			best = d
@@ -216,6 +237,8 @@ func nearest() -> Car:
 	return found
 
 func interact() -> void:
+	if missions.interact(self):
+		return
 	if riding:
 		if riding.altitude < 0.5:
 			leave()
@@ -248,12 +271,13 @@ func axis(positive: Key, negative: Key) -> float:
 
 func _physics_process(dt: float) -> void:
 	hud.queue_redraw()
-	if outcome != "":
+	if outcome != "" or missions.message != "" or hud.map.large:
 		return
 	if combat.wheel:
 		combat.select(pixels.get_mouse_position())
 		return
 	clock += dt
+	missions.update(self,dt)
 	daylight.update(self,dt)
 	combat.update(self,dt)
 	wanted.update(self,dt)
@@ -261,7 +285,7 @@ func _physics_process(dt: float) -> void:
 		return
 	var input := Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W))
 	if riding:
-		riding.drive(dt,-input.y,input.x,Input.is_key_pressed(KEY_SPACE),axis(KEY_SHIFT,KEY_CTRL))
+		riding.drive(dt,-input.y,input.x,riding.kind != "seaplane" and Input.is_key_pressed(KEY_SPACE),axis(KEY_SHIFT,KEY_CTRL))
 	else:
 		var walk := input.normalized().rotated(-PI/4)
 		var speed := 6.6 if Input.is_key_pressed(KEY_SHIFT) else 3.6
@@ -326,8 +350,10 @@ func _collisions() -> void:
 			if impact > 4 and a.cooldown <= 0 and b.cooldown <= 0:
 				a.cooldown = 0.36
 				b.cooldown = 0.36
-				a.damage(impact*1.8)
-				b.damage(impact*1.8)
+				missions.impact(self,a,b,impact)
+				for car: Car in [a,b]:
+					if car != missions.van or missions.stage > Missions.Stage.CHASE:
+						car.damage(impact*1.8)
 				if pos.distance_to(a.pos) < 26:
 					shake = minf(impact*0.15,3)
 					audio.play("impact")

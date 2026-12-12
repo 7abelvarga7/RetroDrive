@@ -1,0 +1,75 @@
+extends Control
+const Island := preload("res://world/island.gd")
+const INK := Color("221d35")
+const GOLD := Color("ffc654")
+var clip := Control.new()
+var terrain: ImageTexture
+var game: Node
+var large := false
+const CENTER := Vector2(276,138)
+
+func setup(parent: Node) -> void:
+	game = parent
+	clip.clip_contents = true
+	clip.mouse_filter = MOUSE_FILTER_IGNORE
+	game.hud.add_child(clip)
+	clip.add_child(self)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mouse_filter = MOUSE_FILTER_IGNORE
+	var img := Image.create(552,276,false,Image.FORMAT_RGBA8)
+	img.fill(Color("307c89"))
+	for x in range(-204,204):
+		var z := roundi(Island.coast(x))
+		img.fill_rect(Rect2i(x+276,138-z,1,2*z),Color("eac483"))
+		img.fill_rect(Rect2i(x+276,156-z,1,2*z-36),Color("789c59"))
+	for side in [-1,1]:
+		img.fill_rect(Rect2i(258+side*250,116,36,44),Color("eac483"))
+	for x in range(-144,145,36):
+		img.fill_rect(Rect2i(x+274,12,4,35),Color("a77458"))
+	for z in [-60,60]:
+		img.fill_rect(Rect2i(122,134+z,308,9),Color("655d6f"))
+	for x in Island.CROSS:
+		img.fill_rect(Rect2i(272+x,78,9,120),Color("655d6f"))
+	img.fill_rect(Rect2i(15,130,522,16),Color("524957"))
+	img.fill_rect(Rect2i(15,138,522,1),Color("f7cb64"))
+	for rect: Rect2 in game.island.solids:
+		img.fill_rect(Rect2i(Vector2i(rect.position+CENTER),Vector2i(rect.size)),Color("c37566"))
+	terrain = ImageTexture.create_from_image(img)
+	resize_map(false)
+
+func resize_map(big: bool) -> void:
+	large = big
+	size = Vector2(552,276) if big else Vector2(82,82)
+	clip.size = size
+	clip.position = Vector2(44,42) if big else Vector2(11,267)
+	queue_redraw()
+
+func local(p: Vector2) -> Vector2:
+	return CENTER+p if large else (size/2+(p-game.pos).rotated(PI/4)*0.85).round()
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO,size),Color("307c89"))
+	if not large:
+		draw_set_transform(size/2,PI/4,Vector2.ONE*0.85)
+	draw_texture(terrain,Vector2.ZERO if large else -CENTER-game.pos)
+	draw_set_transform(Vector2.ZERO)
+	for unit: Dictionary in game.wanted.units:
+		draw_rect(Rect2(local(unit.pos)-Vector2(2,2),Vector2(4,4)),Color("f64757"))
+	var goal: Vector2 = game.missions.waypoint()
+	if goal.is_finite():
+		var pt := local(goal)
+		if not large:
+			var d := pt-size/2
+			pt = size/2+d/maxf(1,maxf(absf(d.x),absf(d.y))/34.0)
+		draw_circle(pt,5,INK)
+		draw_circle(pt,3,GOLD)
+	var player := local(game.pos)
+	var dir: Vector2 = game.riding.forward() if game.riding else game.facing
+	if not large:
+		dir = dir.rotated(PI/4)
+	draw_circle(player,5,INK)
+	draw_colored_polygon(PackedVector2Array([player+dir*6,player-dir*3+dir.orthogonal()*3,player-dir*3-dir.orthogonal()*3]),Color.WHITE)
+	draw_rect(Rect2(Vector2.ZERO,size),INK,false,4)
+	draw_rect(Rect2(Vector2.ONE*2,size-Vector2.ONE*4),Color("ffecc5"),false,2)
+	if large:
+		game.hud.font.text(self,Vector2(12,12),"NORTH   /   KEY LENTO",Color.WHITE,1,false,true)

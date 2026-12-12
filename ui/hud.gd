@@ -4,6 +4,12 @@ const Combat := preload("res://simulation/combat.gd")
 const INK := Lettering.INK
 const GOLD := Lettering.GOLD
 const CREAM := Lettering.CREAM
+const Portrait := preload("res://ui/portraits.gd")
+const Minimap := preload("res://ui/map.gd")
+const Car := preload("res://simulation/car.gd")
+var portraits := {"BRIAN":Portrait.make(true),"JASON":Portrait.make(false)}
+var profiler := false
+var map := Minimap.new()
 var font := Lettering.new()
 var game: Node
 
@@ -13,8 +19,16 @@ func setup(parent: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(640,360)
 	game.pixels.add_child(self)
+	map.setup(parent)
 
 func _draw() -> void:
+	map.visible = game.outcome == "" and not game.combat.wheel
+	map.queue_redraw()
+	if map.large and map.visible:
+		draw_rect(Rect2(0,0,640,360),Color(0.05,0.035,0.13,0.7))
+		font.text(self,Vector2(320,18),"KEY LENTO  /  M TO CLOSE",GOLD,1,true)
+		font.text(self,Vector2(320,334),game.missions.objective(),CREAM,1,true)
+		return
 	if game.outcome != "":
 		draw_rect(Rect2(0,154,640,52),Color(0.06,0.04,0.12,0.8))
 		font.text(self,Vector2(320,162),game.outcome,Color("f65860"),3,true,true)
@@ -33,9 +47,109 @@ func _draw() -> void:
 		font.text(self,Vector2(320,169),"RELEASE",GOLD,1,true)
 		font.text(self,Vector2(320,182),"TAB",CREAM,2,true)
 		return
+	status()
+	if game.missions.message != "":
+		dialogue()
+		return
+	guide()
 	if game.combat.aiming:
 		var p: Vector2 = game.pixels.get_mouse_position().round()
 		var hit: bool = game.combat.marker > 0
 		for i in 4:
 			var dir := Vector2.from_angle(PI*i/2+(PI/4 if hit else 0.0))
 			draw_line(p+dir*3,p+dir*7,Color("ff454a") if hit else CREAM,1)
+
+func panel(rect: Rect2,color: Color) -> void:
+	draw_rect(rect.grow(2),INK)
+	draw_rect(rect,color)
+
+func status() -> void:
+	var title: String = game.missions.objective()
+	panel(Rect2(10,10,title.length()*6+14,19),INK)
+	font.text(self,Vector2(17,16),title,CREAM)
+	var hp: int = game.health
+	panel(Rect2(531,11,98,8),Color("592d44"))
+	draw_rect(Rect2(531,11,roundi(0.98*hp),8),Color("f44e55"))
+	draw_rect(Rect2(531,11,roundi(0.98*hp),2),Color("ff9583"))
+	font.text(self,Vector2(516,11),"+",Color("ff676b"),1,false,true)
+	var money := "$%d" % game.missions.cash
+	font.text(self,Vector2(630-money.length()*12,25),money,Color("b6f688"),2,false,true)
+	var name_label: String = Combat.NAMES[game.combat.slot]
+	if game.riding:
+		name_label = "%s %d%%" % [game.riding.kind,ceili(game.riding.health)]
+	font.text(self,Vector2(629-name_label.length()*6,44),name_label,CREAM,1,false,true)
+	for i in 6:
+		var center := Vector2(547+i*15,62)
+		var star := PackedVector2Array()
+		for j in 10:
+			star.append((center+Vector2.from_angle(j*PI/5-PI/2)*(6 if j%2==0 else 3)).round())
+		draw_colored_polygon(star,GOLD if i<game.wanted.stars else Color("7e6a78"))
+		star.append(star[0])
+		draw_polyline(star,INK,1)
+	if game.wanted.arrest > 0:
+		draw_rect(Rect2(529,73,game.wanted.arrest*100,3),Color("ff505d"))
+	var hour := int(game.daylight.seconds*1.2)
+	font.text(self,Vector2(598,78),"%02d:%02d" % [hour/60,hour%60],CREAM,1,false,true)
+	if profiler:
+		panel(Rect2(10,36,157,17),INK)
+		font.text(self,Vector2(15,41),"%d FPS   %d DRAWS" % [Engine.get_frames_per_second(),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)],GOLD)
+	if game.missions.notice > 0:
+		font.text(self,Vector2(320,38),game.missions.alert,GOLD,1,true,true)
+
+func guide() -> void:
+	var goal: Vector2 = game.missions.waypoint()
+	if goal.is_finite():
+		var pt: Vector2 = game.camera.unproject_position(game.ground(goal)+Vector3.UP*2.75)
+		var dir := (pt-Vector2(320,180)).normalized()
+		if not Rect2(20,45,600,270).has_point(pt):
+			pt = Vector2(320,180)+dir/maxf(absf(dir.x)/292.0,absf(dir.y)/121.0)
+		else:
+			pt.y += roundi(sin(game.clock*4)*2.5)
+			dir = Vector2.DOWN
+		pt = pt.round()
+		var side := dir.orthogonal()
+		var tri := PackedVector2Array([pt+dir*6,pt-dir*3+side*6,pt-dir*3-side*6])
+		draw_colored_polygon(tri,GOLD)
+		tri.append(tri[0])
+		draw_polyline(tri,INK,1)
+		var label := "%dM" % roundi(game.pos.distance_to(goal))
+		font.text(self,pt-Vector2(0,14),label,CREAM,1,true,true)
+	var prompt := ""
+	if game.missions.near(game):
+		prompt = "E   INTERACT"
+	elif game.riding:
+		prompt = "E   EXIT     SPACE   HANDBRAKE"
+		if game.riding == game.missions.plane:
+			prompt = "SHIFT   CLIMB    CTRL   DESCEND    SPACE   DROP"
+			var car: Car = game.riding
+			if car.altitude > 1:
+				var landing: Vector2 = game.missions.landing(car.pos,car.velocity,car.altitude)
+				var pt: Vector2 = game.camera.unproject_position(game.ground(landing))
+				var good := landing.distance_to(game.Island.BEACH)<7.0
+				draw_arc(pt,6,0,TAU,16,Color("79ff8e") if good else CREAM,1)
+				draw_line(pt-Vector2(3,0),pt+Vector2(3,0),INK,1)
+	elif game.nearest():
+		prompt = "E   ENTER "+game.nearest().kind.to_upper()
+	elif game.clock < 16:
+		prompt = "WASD   MOVE    SHIFT   RUN    TAB   WHEEL    M   MAP"
+	if prompt != "":
+		panel(Rect2(313-prompt.length()*3,327,prompt.length()*6+14,19),INK)
+		font.text(self,Vector2(320,333),prompt,CREAM,1,true)
+
+func dialogue() -> void:
+	var name_tag: String = game.missions.speaker
+	panel(Rect2(107,274,465,68),CREAM)
+	panel(Rect2(170,262,58,16),GOLD)
+	font.text(self,Vector2(199,267),name_tag,INK,1,true)
+	panel(Rect2(116,283,50,50),INK)
+	draw_texture_rect(portraits[name_tag],Rect2(116,283,50,50),false)
+	var line := ""
+	var y := 287
+	for word: String in game.missions.message.split(" "):
+		if line.length()+word.length() > 61:
+			font.text(self,Vector2(177,y),line,INK)
+			line = ""
+			y += 13
+		line += word+" "
+	font.text(self,Vector2(177,y),line,INK)
+	font.text(self,Vector2(480,327),"E / ENTER  >",Color("95504a"))
