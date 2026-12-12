@@ -165,7 +165,11 @@ func update(game: Node,dt: float) -> void:
 			speed = 0
 		npc.pos = game.island.resolve(npc.pos+dir*speed*dt,0.24,npc.pos)
 		if npc.pos.distance_to(npc.next) < 0.25:
-			if npc.has("destination"):
+			if npc.has("patrol"):
+				var old: Vector2 = npc.last
+				npc.last = npc.next
+				npc.next = old
+			elif npc.has("destination"):
 				speed = 0.0
 				dir = Vector2.DOWN
 			else:

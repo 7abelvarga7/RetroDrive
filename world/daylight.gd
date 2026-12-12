@@ -13,7 +13,7 @@ var refresh := 0.0
 func setup(game: Node) -> void:
 	water.shader = preload("res://art/ocean.gdshader")
 	var ocean := PlaneMesh.new()
-	ocean.size = Vector2(1300,1200)
+	ocean.size = Vector2(2800,3800)
 	ocean.material = water
 	game.island.water.mesh = ocean
 	for i in 10:

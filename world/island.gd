@@ -62,7 +62,9 @@ func solid(x: float,z: float,w: float,d: float) -> void:
 static func coast(x: float) -> float:
 	return 110.0 + sin(x*0.055)*4+cos(x*0.11)*2-maxf(0,absf(x)-157)*1.86
 
+const Regions := preload("res://world/regions.gd")
 static func land(p: Vector2) -> bool:
+	if (absf(p.x)>=260 or p.y < -156) and Regions.land(p): return true
 	if Rect2(44,-144,12,84).has_point(p) or Rect2(33,-164,34,22).has_point(p):
 		return true
 	return (absf(p.x) < 203 and absf(p.y) < coast(p.x)) or (absf(p.x) < 268 and absf(p.y) < 8.0) or (absf(p.x) > 233 and absf(p.x) < 268 and absf(p.y) < 22) or (absf(p.y) < 126 and absf(p.x-roundf(p.x/36)*36) <= 2 and absf(p.x) <= 146 and p.y < -91)
@@ -80,7 +82,7 @@ func resolve(p: Vector2, radius: float, previous: Vector2) -> Vector2:
 				p += delta.normalized()*(radius-delta.length())
 	return p
 
-func build(mat: Material) -> void:
+func build(mat: Material,stream: Node) -> void:
 	rng.seed = 1979
 	_coastline()
 	_roads()
@@ -92,7 +94,12 @@ func build(mat: Material) -> void:
 	for key: Vector2i in chunks:
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = chunks[key].build(mat)
-		add_child(mesh)
+		var cell := Regions.cell(Vector2(key)*36+Vector2(18,18))
+		if not stream.key_groups.has(cell):
+			var group := Node3D.new()
+			stream.key_groups[cell] = group
+			add_child(group)
+		stream.key_groups[cell].add_child(mesh)
 	chunks.clear()
 	vegetation.bake(self)
 	sign_material = mat

@@ -2,8 +2,10 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled, ambient_light_disabled;
 uniform sampler2D foliage : source_color, filter_nearest, repeat_disable;
 uniform vec3 focus;
+uniform float wind;
 varying vec3 position_ws;
 void vertex() {
+	VERTEX.x += wind * 0.06 * pow(1.0-UV.y,2.0);
 	position_ws = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
 }
 void fragment() {

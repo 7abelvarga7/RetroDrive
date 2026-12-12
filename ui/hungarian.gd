@@ -1,6 +1,12 @@
 extends RefCounted
 
 const TEXT: Dictionary = {
+	"SPACE   REGION MAP     M   CLOSE": "SZÓKÖZ: RÉGIÓK    M: BEZÁRÁS",
+	"WEATHER": "IDŐJÁRÁS",
+	"CLEAR": "DERÜLT",
+	"STORM": "VIHAR",
+	"E   BOARD MONORAIL": "E   FELSZÁLLÁS",
+	"E   LEAVE MONORAIL": "E   LESZÁLLÁS",
 	"RESUME": "FOLYTATÁS",
 	"VSYNC": "VSYNC",
 	"LIGHT PREVIEW": "NAPSZAK",

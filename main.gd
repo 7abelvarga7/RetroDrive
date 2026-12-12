@@ -47,6 +47,9 @@ var focus := Vector3.ZERO
 var shake := 0.0
 var foliage_focus := Vector3.INF
 var knocked_down := 0.0
+const regions := preload("res://world/regions.gd")
+var stream := preload("res://world/stream.gd").new()
+var weather := preload("res://world/weather.gd").new()
 var street_material := ShaderMaterial.new()
 
 func _ready() -> void:
@@ -62,12 +65,14 @@ func _ready() -> void:
 	_setup_camera()
 	_build()
 	daylight.setup(self)
+	weather.setup(self)
 	player = people.spawn(0)
 	scene.add_child(player)
 	if OS.get_cmdline_user_args().has("--classic"):
 		missions = Missions.new()
 	missions.setup(self)
 	hud.setup(self)
+	stream.focus(pos,true)
 	People.pose(player,pos,facing,0,0)
 	focus = ground(pos)
 	follow(0)
@@ -106,7 +111,9 @@ func _setup_camera() -> void:
 func _build() -> void:
 	scene.add_child(island)
 	street_material.shader = fleet.material.shader
-	island.build(street_material)
+	island.build(street_material,stream)
+	scene.add_child(stream)
+	stream.setup(self)
 	for spot: Dictionary in island.parking:
 		spawn(spot.kind,spot.p,spot.angle,spot.tint)
 	traffic.populate(self)
@@ -178,6 +185,7 @@ func end_run(result: String) -> void:
 	hud.queue_redraw()
 
 func restart() -> void:
+	stream.aboard = false
 	if riding:
 		leave()
 	wanted.clear(self)
@@ -193,7 +201,7 @@ static func ground(at: Vector2) -> Vector3:
 	return Vector3(at.x,0,at.y)
 
 func follow(dt: float) -> void:
-	var target := ground(pos)
+	var target := ground(pos)+Vector3.UP*(8.5 if stream.aboard else 0.0)
 	if riding:
 		target += ground(riding.velocity)*0.32+Vector3.UP*riding.altitude*0.54
 	focus = focus.lerp(target,1-exp(-dt*8))
@@ -234,6 +242,8 @@ func _input(event: InputEvent) -> void:
 			hud.map.resize_map(not hud.map.large)
 			audio.motor(false,0)
 		if hud.map.large:
+			if event.keycode == KEY_SPACE and event.pressed:
+				hud.map.atlas = not hud.map.atlas
 			return
 		if event.keycode == KEY_R and event.pressed:
 			restart()
@@ -269,6 +279,7 @@ func nearest() -> Car:
 	return found
 
 func interact() -> void:
+	if stream.transit(self): return
 	if knocked_down > 0 or missions.interact(self):
 		return
 	if riding:
@@ -314,8 +325,10 @@ func _physics_process(dt: float) -> void:
 	missions.update(self,dt)
 	if missions.message != "" or (story and story.choosing): return
 	daylight.update(self,dt)
+	stream.update(self,dt)
+	weather.update(self,dt)
 	knocked_down = maxf(0,knocked_down-dt)
-	if knocked_down <= 0:
+	if knocked_down <= 0 and not stream.aboard:
 		combat.update(self,dt)
 	else:
 		combat.aiming = false
@@ -328,7 +341,7 @@ func _physics_process(dt: float) -> void:
 			riding.skid_sound = 0.32
 			audio.play("skid",-21)
 		riding.drive(dt,-input.y,input.x,riding.kind != "seaplane" and Input.is_key_pressed(KEY_SPACE),axis(KEY_SHIFT,KEY_CTRL))
-	else:
+	elif not stream.aboard:
 		var walk := input.normalized().rotated(-PI/4)
 		var speed := 6.6 if Input.is_key_pressed(KEY_SHIFT) else 3.6
 		if knocked_down > 0:
@@ -349,7 +362,7 @@ func _physics_process(dt: float) -> void:
 		if story and car == riding:
 			story.gate_contact(self,car,before)
 		if car.kind == "seaplane":
-			car.pos = car.pos.clamp(Vector2(-325,-210),Vector2(325,210))
+			car.pos = car.pos.clamp(Vector2(-940,-1460),Vector2(940,416))
 		elif car.pos != before and not (story and car == story.junk and story.beat == Story.Beat.DECOY):
 			var corrected := _resolve_chassis(car,before)
 			if not corrected.is_equal_approx(car.pos):
@@ -360,6 +373,8 @@ func _physics_process(dt: float) -> void:
 					car.velocity += n*hit*1.34
 				if hit > 5 and car.cooldown <= 0 and not (story and story.peaceful):
 					car.damage(hit*1.9)
+					for i in 5:
+						effects.particle(effects.cube(Color("ffc867") if i%2 else Color("87e0ff")),car.position+Vector3.UP,Vector3(randf_range(-4,4),4,randf_range(-4,4)),0.48,true,Vector3(0.12,0.1,0.28))
 					car.cooldown = 0.45
 					if car == riding:
 						audio.play("impact")
@@ -367,6 +382,8 @@ func _physics_process(dt: float) -> void:
 	_collisions()
 	for car in simulating:
 		car.sync()
+		if car.altitude<=0 and absf(car.forward().y)>0.66:
+			car.position.y += regions.deck(car.pos)
 	if riding:
 		pos = riding.pos
 	audio.motor(outcome == "" and riding != null,riding.velocity.length() if riding else 0)

@@ -75,6 +75,7 @@ func run() -> void:
 	quit(1 if failed else 0)
 
 func capture(game: Game,view: String) -> void:
+	game.stream.focus(game.pos,true)
 	game.daylight.update(game,0.45)
 	game.focus = game.ground(game.pos)
 	game.follow(0)

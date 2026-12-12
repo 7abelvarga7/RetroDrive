@@ -6,6 +6,9 @@ var clip := Control.new()
 var terrain: ImageTexture
 var game: Node
 var large := false
+var atlas := false
+const WORLD_CENTER := Vector2(276,255)
+const SCALE := 0.166
 const CENTER := Vector2(276,168)
 
 func setup(parent: Node) -> void:
@@ -41,19 +44,36 @@ func setup(parent: Node) -> void:
 
 func resize_map(big: bool) -> void:
 	large = big
+	atlas = big and (absf(game.pos.x)>255 or game.pos.y < -152)
 	size = Vector2(552,306) if big else Vector2(82,82)
 	clip.size = size
 	clip.position = Vector2(44,27) if big else Vector2(11,267)
 	queue_redraw()
 
 func local(p: Vector2) -> Vector2:
+	if large and atlas: return WORLD_CENTER+p*SCALE
 	return CENTER+p if large else (size/2+(p-game.pos).rotated(PI/4)*0.85).round()
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("307c89"))
 	if not large:
 		draw_set_transform(size/2,PI/4,Vector2.ONE*0.85)
-	draw_texture(terrain,Vector2.ZERO if large else -CENTER-game.pos)
+	if not large or atlas:
+		if atlas: draw_set_transform(WORLD_CENTER,0,Vector2.ONE*SCALE)
+		else: draw_set_transform(size/2-game.pos.rotated(PI/4)*0.85,PI/4,Vector2.ONE*0.85)
+		for row: Dictionary in game.regions.districts.slice(1):
+			draw_rect(row.bounds,Color(row.color))
+			for n in [-128,0,128]:
+				draw_rect(Rect2(row.bounds.position.x,row.center.y+n-6,row.bounds.size.x,12),Color("5b5266"))
+				draw_rect(Rect2(row.center.x+n-6,row.bounds.position.y,12,row.bounds.size.y),Color("5b5266"))
+		for bridge: Rect2 in game.regions.BRIDGES: draw_rect(bridge,Color("696275"))
+		draw_rect(game.regions.PRISON,Color("9b8e95"))
+		for x in range(-832,-320,8):
+			for side in [-1,1]:
+				draw_rect(Rect2(x,side*game.regions.river((x+4)*side)-13,8,26),Color("307c89"))
+		draw_texture(terrain,-CENTER)
+	else:
+		draw_texture(terrain,Vector2.ZERO)
 	draw_set_transform(Vector2.ZERO)
 	if game.story: story_markers(game.story)
 	for unit: Dictionary in game.wanted.units:
@@ -74,7 +94,11 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([player+dir*6,player-dir*3+dir.orthogonal()*3,player-dir*3-dir.orthogonal()*3]),Color.WHITE)
 	draw_rect(Rect2(Vector2.ZERO,size),INK,false,4)
 	draw_rect(Rect2(Vector2.ONE*2,size-Vector2.ONE*4),Color("ffecc5"),false,2)
-	if large:
+	if large and atlas:
+		for row: Dictionary in game.regions.districts:
+			game.hud.font.text(self,local(row.center)-Vector2(0,14),row.name,Color.WHITE,1,true,true)
+		game.hud.font.text(self,local(game.regions.PRISON.get_center()),"PRISON",Color.WHITE,1,true,true)
+	elif large:
 		game.hud.font.text(self,Vector2(12,12),"NORTH  /  KEY LENTO",Color.WHITE,1,false,true)
 		for landmark in [["DOT'S",Vector2(0,-34)],["LOW TIDE",Vector2(-100,33)],["HQ",Vector2(0,33)],["TRAILERS",Vector2(-100,80)],["MARINA",Vector2(0,-102)],["N BRIDGE",Vector2(50,-151)]]:
 			game.hud.font.text(self,local(landmark[1]),landmark[0],Color.WHITE,1,true,true)

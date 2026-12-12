@@ -18,6 +18,12 @@ func run() -> void:
 	game.missions = Game.Missions.new()
 	root.add_child(game)
 	game.set_physics_process(false)
+	check(game.regions.districts.size()==5,"five regions")
+	check(game.regions.cell(Vector2(-1,128)) == Vector2i(-1,1),"signed grid")
+	for p in [Vector2(578,0),Vector2(-610,0),Vector2(50,-512),Vector2(50,-1100),Vector2(0,0)]:
+		game.stream.focus(p,true)
+		check(game.stream.active.size()<=9 and Game.Island.land(p),"bounded region window")
+	check(game.stream.get_child_count()<=16,"cell node recycling")
 	check(game.pixels.size == Vector2i(640,360),"native resolution")
 	check(game.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and Engine.max_fps == 60,"nearest and cap")
 	check(ProjectSettings.get_setting("display/window/stretch/scale_mode") == "integer","integer scaling")

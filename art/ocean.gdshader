@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+uniform float storm;
 uniform float sunset = 0.0;
 uniform float night = 0.0;
 uniform float time_of_day = 0.0;
@@ -26,5 +27,14 @@ void fragment() {
 	sea += night*halo*halo*vec3(0.24,0.86,0.65)*(0.62+r)*(1.-step(161.,abs(world.x)));
 	float chop = step(0.91,rand_cell(floor(p*vec2(0.38,2.6)+time_of_day*0.25)));
 	sea += vec3(0.09,0.12,0.09)*chop*(1.0-night*0.7);
+	float coast = 110.+4.*sin(world.x*0.055)+2.*cos(world.x*0.11)-max(0.,abs(world.x)-157.)*1.86;
+	float d = abs(world.z)-coast;
+	if (world.x < -320. && world.x > -832. && abs(world.z)<224.) {
+		sea = mix(sea,vec3(0.13,0.29,0.21),0.7);
+		d = 13. - abs(abs(world.z) - 66. - 8.*round(3.*sin(0.21*floor(world.x*sign(world.z)/8.))));
+	}
+	float foam = (1.-smoothstep(0.35,1.4,abs(d-0.86-0.5*sin(p.x+time_of_day*2.))))*step(0.33,r);
+	sea += vec3(0.42,0.54,0.5)*foam*(1.-0.65*night);
+	sea += storm*(0.10*sin(tile.y*2.1+time_of_day*4.)-0.06);
 	ALBEDO = sea + shimmer * mix(vec3(0.26+sunset*0.36,0.26+sunset*0.31,0.2),vec3(0.04,0.12,0.16),night);
 }

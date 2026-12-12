@@ -44,7 +44,7 @@ func _draw() -> void:
 	map.queue_redraw()
 	if map.large and map.visible:
 		draw_rect(Rect2(0,0,640,360),Color(0.05,0.035,0.13,0.7))
-		font.text(self,Vector2(320,10),"KEY LENTO  /  M TO CLOSE",GOLD,1,true)
+		font.text(self,Vector2(320,10),"SPACE   REGION MAP     M   CLOSE",GOLD,1,true)
 		font.text(self,Vector2(320,342),game.missions.objective(),CREAM,1,true)
 		return
 	if game.outcome != "":
@@ -64,6 +64,7 @@ func _draw() -> void:
 		font.text(self,Vector2(320,162),Combat.NAMES[game.combat.slot],GOLD,1,true)
 		font.text(self,Vector2(320,187),"RELEASE TAB",CREAM,1,true)
 		return
+	game.weather.draw(self,game.clock)
 	status()
 	if story:
 		if story.beat == story.Beat.LEDGER and game.clock<5 and not game.riding:
@@ -184,6 +185,9 @@ func guide() -> void:
 	elif game.clock < 16:
 		prompt = "WASD MOVE    SHIFT RUN    TAB WHEEL    M MAP    ESC PAUSE"
 	prompt = Language.get_text(prompt)
+	for station: Vector2 in game.regions.RAIL:
+		if game.pos.distance_to(station)<6: prompt = "E   BOARD MONORAIL"
+	if game.stream.aboard: prompt = "E   LEAVE MONORAIL"
 	if prompt != "":
 		panel(Rect2(313-prompt.length()*3,327,prompt.length()*6+14,19),INK)
 		font.text(self,Vector2(320,333),prompt,CREAM,1,true)
