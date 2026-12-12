@@ -95,6 +95,7 @@ func save() -> void:
 			return
 	notice = 4
 	alert = "CHECKPOINT WRITE FAILED"
+	alert_args = []
 
 func restore(game: Node) -> void:
 	if not save_path.is_empty() and FileAccess.file_exists(save_path):
@@ -287,9 +288,9 @@ func objective() -> String:
 		Beat.DEACON: return "1C  /  FIND DEACON AT THE NORTH PIER"
 		Beat.FLIGHT:
 			if plane.pilot != "player": return "BOARD THE SEAPLANE"
-			return "SUNSET AIRLIFT  /  %d OF 3 BEACHES"%_count(supplied)
+			return Language.get_text("SUNSET AIRLIFT  /  %d OF 3 BEACHES")%_count(supplied)
 		Beat.HAULER: return "LAND AND BOARD A TOW OR GARBAGE TRUCK"
-		Beat.SMASH_GATES: return "BREAK THE FENCES AND TOLLS  /  %d OF 4"%_count(broken)
+		Beat.SMASH_GATES: return Language.get_text("BREAK THE FENCES AND TOLLS  /  %d OF 4")%_count(broken)
 		Beat.PICKUP: return "1D  /  BOARD JASON'S YELLOW PICKUP"
 		Beat.RACE: return "TAIL VIC'S BUGATTI TO NORTH BRIDGE"
 		Beat.RECKONING,Beat.FINAL_CHOICE: return "THE TWILIGHT RECKONING  /  REACH VIC"
@@ -526,7 +527,7 @@ func on_landing(game: Node,at: Vector2) -> void:
 			_talk(game,"truck")
 		else:
 			save()
-			notify(game,"DELIVERED  /  %d OF 3"%_count(supplied))
+			notify(game,"DELIVERED  /  %d OF 3",[_count(supplied)])
 		_refresh(game)
 		return
 	notify(game,"MISSED  /  CIRCLE BACK")

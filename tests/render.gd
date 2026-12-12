@@ -118,7 +118,7 @@ func story_views() -> void:
 	arc.save_path = ""
 	root.add_child(game)
 	game.set_physics_process(false)
-	for view in ["trailers","pause","booth","ledger","impound","alley","airlift","barricade","race","choice","crown","dawn","receipt","change"]:
+	for view in ["trailers","pause","booth","ledger","impound","alley","airlift","barricade","race","choice","crown","dawn","receipt","change","magyar_pause","magyar_dialogue"]:
 		arc.message = ""
 		game.settings.active = false
 		match view:
@@ -172,6 +172,15 @@ func story_views() -> void:
 			"receipt":
 				arc.beat = arc.Beat.RECEIPT
 				arc.progress = 3
+			"magyar_pause":
+				var language := Game.Language
+				language.selected = 1
+				game.island.refresh_signs()
+				game.settings.active = true
+				game.settings.selection = 5
+			"magyar_dialogue":
+				game.pos = arc.Props.BOOTH
+				arc._talk(game,"ledger")
 			"change":
 				arc.beat = arc.Beat.CHANGE
 				arc._stinger(game)

@@ -18,7 +18,7 @@ Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --pat
 | Tab + mouse | Hold to open the wheel, point at a sector and release. Keys 1–9 select directly. |
 | Right / left mouse | Aim / use the selected item on foot. |
 | M | Toggle the north-up island map. Gold marks the objective, red marks threats and turquoise marks shortcuts. |
-| Esc | Pause. Use arrows to adjust VSync, preview lighting, hold or accelerate the day and toggle the profiler. |
+| Esc | Pause. Use arrows to adjust VSync, preview lighting, hold or accelerate the day, toggle the profiler or switch between English and Magyar. The language choice is saved separately from the story checkpoint. |
 | F3 / F11 | Toggle the frame-rate and draw-call display / fullscreen. |
 | R | Recover at the current checkpoint. Chases restart at their staging areas. |
 
@@ -49,7 +49,7 @@ godot --path . -s tests/display_benchmark.gd
 
 - The gameplay suite covers the viewport, camera, damage, palettes, road curves, AI, escalating heat, the wheel, the two legacy jobs and both branches of the campaign. The mission checks stage positions and velocities for repeatable contacts and drops.
 - The headless benchmark samples CPU simulation time over 600 ticks per scenario after warmup. It excludes rendering. Dummy display runs still build the image sheets but skip attaching GPU sprite textures and playing audio.
-- The rendering pass needs a display. It checks 26 views, including the selected bagel, a grayscale freeze and both endings, rejects frames with 500 or more draw calls, and writes disposable PNGs under `.godot/captures/`. CI uses software OpenGL for shader and scene checks.
+- The rendering pass needs a display. It checks 28 views, including the selected bagel, a grayscale freeze and both endings, rejects frames with 500 or more draw calls, and writes disposable PNGs under `.godot/captures/`. CI uses software OpenGL for shader and scene checks.
 - The fullscreen benchmark measures three 15-second intervals on the actual display. Leave the window focused. It prints adapter, resolution, VSync mode, FPS, p95/p99 frame times, frames over 20 ms and peak draw calls to `.godot/display-benchmark.json`.
 - The hardware target is a 12th-generation i5, Iris Xe and 16 GB RAM at 60 FPS with VSync. Check the adapter name and frame intervals on that machine. Software rendering and CPU timings cannot establish frame pacing or absence of tearing.
 

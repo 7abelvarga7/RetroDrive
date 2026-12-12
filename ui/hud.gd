@@ -1,4 +1,5 @@
 extends Control
+const Language := preload("res://ui/language.gd")
 const Lettering := preload("res://ui/type.gd")
 const Combat := preload("res://simulation/combat.gd")
 const INK := Lettering.INK
@@ -90,7 +91,7 @@ func panel(rect: Rect2,color: Color) -> void:
 	draw_rect(rect,color)
 
 func status() -> void:
-	var title: String = game.missions.objective()
+	var title := Language.get_text(game.missions.objective())
 	panel(Rect2(10,10,title.length()*6+14,19),INK)
 	font.text(self,Vector2(17,16),title,CREAM)
 	draw_rect(Rect2(506,6,129,83),Color("1d173da9"))
@@ -104,10 +105,12 @@ func status() -> void:
 	var money := "$9,999,999" if amount==9999999 else "$%d" % amount
 	if not is_equal_approx(amount,roundf(amount)):
 		money = "$%.2f" % amount
+		if Language.selected == 1:
+			money = money.replace(".", ",")
 	font.text(self,Vector2(630-money.length()*12,25),money,Color("b6f688"),2,false,true)
-	var name_label: String = Combat.NAMES[game.combat.slot]
+	var name_label := Language.get_text(Combat.NAMES[game.combat.slot])
 	if game.riding:
-		name_label = "%s %d%%" % [game.riding.kind,ceili(game.riding.health)]
+		name_label = "%s %d%%" % [Language.get_text(game.riding.kind),ceili(game.riding.health)]
 		font.text(self,Vector2(514,78),"%3d KM/H"%roundi(game.riding.velocity.length()*3.6),Color("64e5cb"))
 	font.text(self,Vector2(629-name_label.length()*6,44),name_label,CREAM,1,false,true)
 	for i in 6:
@@ -123,10 +126,13 @@ func status() -> void:
 	var hour := int(game.daylight.seconds*1.2)
 	font.text(self,Vector2(598,78),"%02d:%02d" % [hour/60,hour%60],CREAM,1,false,true)
 	if profiler:
-		panel(Rect2(10,36,157,17),INK)
-		font.text(self,Vector2(15,41),"%d FPS   %d DRAWS" % [Engine.get_frames_per_second(),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)],GOLD)
+		panel(Rect2(10,36,168,17),INK)
+		font.text(self,Vector2(15,41),Language.get_text("%d FPS   %d DRAWS") % [Engine.get_frames_per_second(),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)],GOLD)
 	if game.missions.notice > 0:
-		font.text(self,Vector2(320,38),game.missions.alert,GOLD,1,true,true)
+		var alert := Language.get_text(game.missions.alert)
+		if not game.missions.alert_args.is_empty():
+			alert = alert % game.missions.alert_args
+		font.text(self,Vector2(320,38),alert,GOLD,1,true,true)
 
 func guide() -> void:
 	var goal: Vector2 = game.missions.waypoint()
@@ -174,9 +180,10 @@ func guide() -> void:
 	elif game.story and game.story.beat == game.story.Beat.IMPOUND and not game.story.disabled and not game.story.alarm:
 		prompt = "9  DINER BAGEL    AIM AT THE RED LENS    LEFT CLICK  TOSS"
 	elif game.nearest():
-		prompt = "E   ENTER "+game.nearest().kind.to_upper()
+		prompt = Language.get_text("E   ENTER %s") % Language.get_text(game.nearest().kind).to_upper()
 	elif game.clock < 16:
 		prompt = "WASD MOVE    SHIFT RUN    TAB WHEEL    M MAP    ESC PAUSE"
+	prompt = Language.get_text(prompt)
 	if prompt != "":
 		panel(Rect2(313-prompt.length()*3,327,prompt.length()*6+14,19),INK)
 		font.text(self,Vector2(320,333),prompt,CREAM,1,true)
@@ -190,8 +197,8 @@ func dialogue() -> void:
 	draw_texture_rect(portraits[name_tag],Rect2(116,283,50,50),false)
 	var line := ""
 	var y := 287
-	for word: String in game.missions.message.split(" "):
-		if line.length()+word.length() > 61:
+	for word: String in Language.get_text(game.missions.message).split(" "):
+		if line.length()+word.length() > 63:
 			font.text(self,Vector2(177,y),line,INK)
 			line = ""
 			y += 13

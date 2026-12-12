@@ -1,4 +1,5 @@
 extends SubViewportContainer
+const Language := preload("res://ui/language.gd")
 const Missions := preload("res://simulation/missions.gd")
 const Story := preload("res://src/missions/weight_of_no_chains/arc.gd")
 var missions: Missions = Story.new()
@@ -49,6 +50,7 @@ var knocked_down := 0.0
 var street_material := ShaderMaterial.new()
 
 func _ready() -> void:
+	Language.load_setting()
 	Engine.max_fps = 60
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)

@@ -1,4 +1,5 @@
 extends RefCounted
+const Language := preload("res://ui/language.gd")
 const Car := preload("res://simulation/car.gd")
 const Island := preload("res://world/island.gd")
 const Traffic := preload("res://simulation/traffic.gd")
@@ -15,6 +16,7 @@ var message := ""
 var rams := 0
 var deliveries := 0
 var alert := ""
+var alert_args: Array = []
 var notice := 0.0
 var last_hit := -1.0
 var wait := 0.0
@@ -73,10 +75,10 @@ func objective() -> String:
 	match stage:
 		Stage.BRIAN: return "PAST DUE  /  MEET BRIAN AT DOT'S DINER"
 		Stage.DALE: return "CONFRONT DALE BY THE ICE CREAM VAN"
-		Stage.CHASE: return "RAM DALE'S VAN  %d/4" % rams
+		Stage.CHASE: return Language.get_text("RAM DALE'S VAN  %d/4") % rams
 		Stage.CARGO: return "SPECIAL DELIVERY  /  TRAILER PARK PICKUP"
 		Stage.PIER: return "BOARD THE SEAPLANE AT THE NORTH PIER"
-		Stage.DROP: return "DROP CARGO ON THE BEACH X  %d/2" % deliveries
+		Stage.DROP: return Language.get_text("DROP CARGO ON THE BEACH X  %d/2") % deliveries
 	return "KEY LENTO  /  FREE ROAM"
 
 func near(game: Node) -> bool:
@@ -137,9 +139,10 @@ func impact(game: Node,a: Car,b: Car,speed: float) -> void:
 		van.pilot = ""
 		say(game,[["BRIAN","Cash in the glove box! Here's your $500 cut."],["BRIAN","One more job. Your cargo is waiting at the trailer park."]])
 
-func notify(game: Node,text: String) -> void:
+func notify(game: Node,text: String,args: Array = []) -> void:
 	notice = 2.4
 	alert = text
+	alert_args = args
 	game.audio.play("ring")
 
 static func landing(at: Vector2,v: Vector2,height: float) -> Vector2:

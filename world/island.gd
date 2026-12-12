@@ -1,4 +1,5 @@
 extends Node3D
+const Language := preload("res://ui/language.gd")
 const Geometry := preload("res://art/geometry.gd")
 const Trees := preload("res://art/foliage.gd")
 const FontBits := preload("res://art/letters.gd")
@@ -23,6 +24,9 @@ const DALE := Vector2(69,15)
 const START := Vector2(-8,-19)
 const STORES := ["FUEL","RUSTY'S","THRIFT","PAWN","DOT'S DINER","VIDEO","LAUNDRY","BANK","LUX AUTO","LOW TIDE","POLICE","GAS"]
 var chunks := {}
+var sign_specs: Array[Dictionary] = []
+var sign_meshes: Dictionary = {}
+var sign_material: Material
 var solids: Array[Rect2] = []
 var cells := {}
 var parking: Array[Dictionary] = []
@@ -91,6 +95,8 @@ func build(mat: Material) -> void:
 		add_child(mesh)
 	chunks.clear()
 	vegetation.bake(self)
+	sign_material = mat
+	refresh_signs()
 
 func _coastline() -> void:
 	water.position.y = -0.23
@@ -273,16 +279,36 @@ func _store(x: float,z: float,w: float,title: String,paint: Color) -> void:
 	lamps.append(Vector3(x,3.7,z+7.5*s))
 
 func _sign(x: float,y: float,z: float,title: String,c: Color) -> void:
-	var w := title.length()*1.14+0.6
-	block(x,y,z,w+0.25,1.96,0.35,INK)
-	block(x,y,z,w,1.76,0.4,c)
-	for i in title.length():
-		for j in 5:
-			var bits := FontBits.column(title[i],j)
-			for k in 7:
-				if bits & (1<<k):
-					var px := x+(i*6+j-title.length()*3+1)*0.19
-					block(px,y+(3-k)*0.19,z+0.226,0.193,0.193,0.05,Color(1,0.88,0.57,0.32))
+	sign_specs.append({"center":Vector3(x,y,z), "title":title, "paint":c})
+
+func refresh_signs() -> void:
+	for node: MeshInstance3D in sign_meshes.values():
+		node.queue_free()
+		remove_child(node)
+	sign_meshes.clear()
+	var sign_batches := {}
+	for spec in sign_specs:
+		var center: Vector3 = spec.center
+		var key := Vector2i(floori(center.x/36), floori(center.z/36))
+		if not sign_batches.has(key):
+			sign_batches[key] = Geometry.new()
+		var geometry: Geometry = sign_batches[key]
+		var title := Language.get_text(spec.title)
+		var width := title.length()*1.14+0.6
+		geometry.box(center,Vector3(width+0.25,2.24,0.35),INK)
+		geometry.box(center,Vector3(width,2.04,0.4),spec.paint)
+		for i in title.length():
+			for x in 5:
+				var bits := FontBits.display_column(title[i],x)
+				for y in 10:
+					if bits & (1<<y):
+						var offset := Vector3((i*6+x-title.length()*3+1)*0.19,(5-y)*0.19,0.226)
+						geometry.box(center+offset,Vector3(0.193,0.193,0.05),Color(1,0.88,0.57,0.32))
+	for key in sign_batches:
+		var node := MeshInstance3D.new()
+		node.mesh = sign_batches[key].build(sign_material)
+		add_child(node)
+		sign_meshes[key] = node
 
 func _homes() -> void:
 	for center in [-100,0,100]:

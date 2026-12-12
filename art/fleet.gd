@@ -1,4 +1,5 @@
 extends RefCounted
+const Language := preload("res://ui/language.gd")
 
 const Glyphs := preload("res://art/letters.gd")
 const Geometry := preload("res://art/geometry.gd")
@@ -40,7 +41,8 @@ func paint(kind: String, index: int) -> Color:
 	return Color(FINISH[index%8])
 
 func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
-	var key := "%s/%d/%d/%d" % [kind,index,lost,single]
+	var language := Language.selected if kind in ["swat","cruiser"] else 0
+	var key := "%s/%d/%d/%d/%d" % [kind,index,lost,single,language]
 	if cache.has(key):
 		return cache[key]
 	var m := Geometry.new()
@@ -131,14 +133,17 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 	return cache[key]
 
 func _livery(m: Geometry,x: float,y: float,z: float,title: String,px: float,col: Color) -> void:
+	title = Language.get_text(title)
+	if Language.selected == 1:
+		px *= 0.56
 	for i in title.length():
 		for j in 5:
-			var bits := Glyphs.column(title[i],j)
-			for k in 7:
+			var bits := Glyphs.display_column(title[i],j)
+			for k in 10:
 				if bits & (1<<k):
 					for side in [-1.0,1.0]:
 						var offset: float = (i*6+j-title.length()*3+1)*px*side
-						var p := Vector3(side*x,y+(3-k)*px,z-offset)
+						var p := Vector3(side*x,y+(6-k)*px,z-offset)
 						var a := Vector3(0,0,px*side*0.51)
 						var b := Vector3.UP*px*0.51
 						m.face(p+a-b,p-a-b,p-a+b,p+a+b,col)

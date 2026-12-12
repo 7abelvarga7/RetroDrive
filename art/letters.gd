@@ -16,3 +16,20 @@ static func column(ch: String, i: int) -> int:
 	if index < 0:
 		return 0
 	return GLYPHS[index].substr(i*2,2).hex_to_int()
+
+const ACCENTED := "ÁÉÍÓÖŐÚÜŰ"
+const BASE := "AEIOOOUUU"
+const ACUTE := [0,0,4,2,0]
+const UMLAUT := [0,2,0,2,0]
+const DOUBLE_ACUTE := [4,2,0,4,2]
+
+static func display_column(ch: String, x: int) -> int:
+	var index := ACCENTED.find(ch)
+	if index < 0:
+		return column(ch,x) << 3
+	var mark: int = ACUTE[x]
+	if ch in "ÖÜ":
+		mark = UMLAUT[x]
+	elif ch in "ŐŰ":
+		mark = DOUBLE_ACUTE[x]
+	return (column(BASE[index],x) << 3) | mark

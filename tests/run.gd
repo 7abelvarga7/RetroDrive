@@ -52,6 +52,7 @@ func run() -> void:
 	check(game.daylight.seconds == old_clock,"clock held")
 	game.settings.handle(game,KEY_RIGHT)
 	game.settings.handle(game,KEY_ESCAPE)
+	check_language(game)
 	var outfits := {}
 	for i in 36:
 		outfits[str(Game.People.palette(i))] = true
@@ -451,3 +452,39 @@ func press_release(world: Game,key: Key) -> void:
 	event.keycode = key
 	event.pressed = false
 	world._input(event)
+
+func check_language(game: Game) -> void:
+	var language := Game.Language
+	var original_path: String = language.settings_path
+	var original_selection: int = language.selected
+	language.settings_path = "res://.godot/language-test.cfg"
+	language.selected = 0
+	game.settings.selection = 5
+	var signs_before: Array = game.island.sign_meshes.values()
+	var cruiser := game.spawn("cruiser",Vector2(500,500),0)
+	var english_mesh := cruiser.mesh
+	game.settings.handle(game,KEY_RIGHT)
+	check(language.get_text("LANGUAGE") == "NYELV","pause switches to Hungarian")
+	check(cruiser.mesh != english_mesh and game.island.sign_meshes.values() != signs_before,"world lettering refreshes")
+	check(language.get_text(game.missions.objective()).contains("HÁTRALÉK"),"legacy objective translated")
+	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/missions/weight_of_no_chains/story.json"))
+	for section: Array in story.values():
+		for line: Array in section:
+			check(language.get_text(line[1]) != line[1],"story dialogue translated")
+	var bits := preload("res://art/letters.gd")
+	for accent: String in bits.ACCENTED:
+		var pixels := 0
+		for x in 5:
+			pixels |= bits.display_column(accent,x) & 7
+		check(pixels != 0,"pixel accent "+accent)
+	language.selected = 0
+	language.load_setting()
+	check(language.selected == 1,"Hungarian preference survives reload")
+	game.settings.handle(game,KEY_LEFT)
+	check(language.get_text("LANGUAGE") == "LANGUAGE" and cruiser.mesh == english_mesh,"switch back to English")
+	game.cars.erase(cruiser)
+	cruiser.free()
+	DirAccess.remove_absolute(language.settings_path)
+	language.settings_path = original_path
+	language.selected = original_selection
+	game.island.refresh_signs()

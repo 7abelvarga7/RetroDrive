@@ -1,4 +1,5 @@
 extends RefCounted
+const Language := preload("res://ui/language.gd")
 const MODES := [DisplayServer.VSYNC_ENABLED,DisplayServer.VSYNC_ADAPTIVE,DisplayServer.VSYNC_DISABLED]
 const MODE_NAMES := ["ON","ADAPTIVE","OFF"]
 const RATES := [0,1,5,20,60]
@@ -17,7 +18,7 @@ func handle(game: Node, key: Key) -> void:
 		game.hud.map.resize_map(false)
 		game.audio.motor(false,0)
 	elif key in [KEY_UP,KEY_DOWN,KEY_W,KEY_S]:
-		selection = posmod(selection+(1 if key in [KEY_DOWN,KEY_S] else -1),5)
+		selection = posmod(selection+(1 if key in [KEY_DOWN,KEY_S] else -1),6)
 	elif key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D,KEY_ENTER]:
 		var step := -1 if key in [KEY_LEFT,KEY_A] else 1
 		match selection:
@@ -35,6 +36,12 @@ func handle(game: Node, key: Key) -> void:
 				rate = posmod(rate+step,RATES.size())
 				game.daylight.rate = RATES[rate]
 			4: game.hud.profiler = not game.hud.profiler
+			5:
+				Language.cycle(step)
+				game.island.refresh_signs()
+				for car in game.cars:
+					if car.kind in ["cruiser", "swat"]:
+						car.mesh = game.fleet.model(car.kind, car.tint, car.lost)
 	game.hud.queue_redraw()
 
 func draw(hud: Control) -> void:
@@ -43,15 +50,15 @@ func draw(hud: Control) -> void:
 	hud.draw_rect(Rect2(175,56,290,4),Color("55dcc3"))
 	hud.font.text(hud,Vector2(194,77),"KEY LENTO",hud.CREAM,2)
 	hud.font.text(hud,Vector2(192,103),"PAUSE  /  GRAPHICS + DEBUG",hud.GOLD)
-	var names := ["RESUME","VSYNC","LIGHT PREVIEW","DAY CYCLE","PROFILER"]
-	var values := ["",MODE_NAMES[vsync],LIGHTING[time_slot],"HELD" if rate==0 else "%dX"%RATES[rate],"ON" if hud.profiler else "OFF"]
+	var names := ["RESUME","VSYNC","LIGHT PREVIEW","DAY CYCLE","PROFILER","LANGUAGE"]
+	var values := ["",MODE_NAMES[vsync],LIGHTING[time_slot],"HELD" if rate==0 else "%dX"%RATES[rate],"ON" if hud.profiler else "OFF",Language.NAMES[Language.selected]]
 	for i in names.size():
-		var y := 130+28*i
+		var y := 128+24*i
 		var tint: Color = hud.CREAM
 		if selection == i:
 			hud.draw_rect(Rect2(187,y-7,266,21),Color("58dfbf"))
 			tint = hud.INK
 		hud.font.text(hud,Vector2(195,y),names[i],tint)
 		if i > 0:
-			hud.font.text(hud,Vector2(395,y),"< %s >"%values[i],tint,1,true)
-	hud.font.text(hud,Vector2(320,278),"ARROWS  ADJUST     ESC  RESUME",hud.GOLD,1,true)
+			hud.font.text(hud,Vector2(395,y),"< %s >"%Language.get_text(values[i]),tint,1,true)
+	hud.font.text(hud,Vector2(320,282),"ARROWS  ADJUST     ESC  RESUME",hud.GOLD,1,true)
