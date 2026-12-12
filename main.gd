@@ -1,0 +1,224 @@
+extends SubViewportContainer
+const Fleet := preload("res://art/fleet.gd")
+const Car := preload("res://simulation/car.gd")
+const People := preload("res://art/people.gd")
+const Geometry := preload("res://art/geometry.gd")
+const Effects := preload("res://art/effects.gd")
+const Sound := preload("res://art/sound.gd")
+const PITCH := -35.26438968
+const VIEW := Vector2(640,360)
+const STEP := 1.0/15.0
+@onready var pixels: SubViewport = $Pixels
+var scene := Node3D.new()
+var camera := Camera3D.new()
+var sun := DirectionalLight3D.new()
+var ink := ShaderMaterial.new()
+var fleet := Fleet.new()
+var people := People.new()
+var effects := Effects.new()
+var audio := Sound.new()
+var cars: Array[Car] = []
+var player: Sprite3D
+var pos := Vector2.ZERO
+var facing := Vector2.DOWN
+var riding: Car
+var clock := 0.0
+var focus := Vector3.ZERO
+var shake := 0.0
+
+func _ready() -> void:
+	Engine.max_fps = 60
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pixels.own_world_3d = true
+	pixels.add_child(scene)
+	scene.add_child(effects)
+	add_child(audio)
+	_setup_camera()
+	_build()
+	player = people.spawn(0)
+	scene.add_child(player)
+	People.pose(player,pos,facing,0,0)
+	focus = ground(pos)
+	follow(0)
+
+func _setup_camera() -> void:
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 360*STEP
+	camera.near = 0.1
+	camera.far = 180
+	camera.rotation = Vector3(deg_to_rad(PITCH),PI/4,0)
+	scene.add_child(camera)
+	camera.current = true
+	sun.rotation_degrees = Vector3(-47,-34,0)
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 142
+	sun.shadow_bias = 0.025
+	sun.shadow_normal_bias = 0.55
+	scene.add_child(sun)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("3ba9b0")
+	camera.environment = env
+	var screen := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2,2)
+	screen.mesh = quad
+	screen.position.z = -1
+	screen.extra_cull_margin = 180
+	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ink.shader = preload("res://art/ink.gdshader")
+	ink.render_priority = 100
+	screen.material_override = ink
+	camera.add_child(screen)
+
+func _build() -> void:
+	var lot := Geometry.new()
+	lot.box(Vector3(0,-0.12,0),Vector3(140,0.24,140),Color("696270"))
+	for i in Fleet.SPECS.size():
+		spawn(Fleet.SPECS.keys()[i],Vector2((i%8-4)*5,6 if i<8 else -8),PI,i)
+		lot.box(Vector3((i%8-4)*5+2.5,0.01,6 if i<8 else -8),Vector3(0.13,0.02,7),Color("ffe4ad"))
+	var node := MeshInstance3D.new()
+	node.mesh = lot.build(fleet.material)
+	scene.add_child(node)
+
+func spawn(kind: String, at: Vector2, angle: float, tint := 0) -> Car:
+	var car := Car.new()
+	car.setup(fleet,kind,at,angle,tint)
+	car.fragment.connect(effects.fragment)
+	car.puff.connect(effects.puff)
+	car.burst.connect(explode)
+	scene.add_child(car)
+	cars.append(car)
+	return car
+
+func explode(source: Car) -> void:
+	for car in cars:
+		if car == source:
+			continue
+		var distance := source.position.distance_to(car.position)
+		if distance < 9:
+			car.damage((9.0-distance)*21)
+	if source.pos.distance_to(pos) < 35:
+		shake = 5
+		audio.play("boom")
+		for i in 20:
+			var v := Vector3(randf_range(-6,6),randf_range(1,7),randf_range(-6,6))
+			effects.particle(effects.cube([Color("ffc449"),Color("fc6132"),Color("52415b")][i%3]),source.position+Vector3.UP,v,0.8,false,Vector3.ONE*1.4)
+	if riding == source:
+		leave()
+
+static func ground(at: Vector2) -> Vector3:
+	return Vector3(at.x,0,at.y)
+
+func follow(dt: float) -> void:
+	var target := ground(pos)
+	if riding:
+		target += ground(riding.velocity)*0.32+Vector3.UP*riding.altitude*0.54
+	focus = focus.lerp(target,1-exp(-dt*8))
+	var basis := camera.transform.basis
+	var view := basis.inverse()*focus
+	shake = move_toward(shake,0,15*dt)
+	view.x = roundf(view.x/STEP+randf_range(-shake,shake))*STEP
+	view.y = roundf(view.y/STEP+randf_range(-shake,shake))*STEP
+	camera.position = basis*(view+Vector3(0,0,88))
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F11:
+			var window := get_window()
+			window.mode = Window.MODE_WINDOWED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		if event.keycode == KEY_E:
+			interact()
+
+func nearest() -> Car:
+	var best := 3.85
+	var found: Car
+	for car in cars:
+		var d := pos.distance_to(car.pos)
+		if d < best and not car.wreck and car.altitude < 0.5 and car.health > 0:
+			best = d
+			found = car
+	return found
+
+func interact() -> void:
+	if riding:
+		if riding.altitude < 0.5:
+			leave()
+		return
+	riding = nearest()
+	if riding:
+		riding.pilot = "player"
+		player.visible = false
+		pos = riding.pos
+		audio.play("ring",-15)
+
+func leave() -> void:
+	pos = riding.pos + riding.forward().orthogonal()*(riding.radius+0.65)
+	riding.pilot = ""
+	riding = null
+	player.visible = true
+
+func axis(positive: Key, negative: Key) -> float:
+	return float(Input.is_key_pressed(positive))-float(Input.is_key_pressed(negative))
+
+func _physics_process(dt: float) -> void:
+	clock += dt
+	var input := Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W))
+	if riding:
+		riding.drive(dt,-input.y,input.x,Input.is_key_pressed(KEY_SPACE),axis(KEY_SHIFT,KEY_CTRL))
+	else:
+		var walk := input.normalized().rotated(-PI/4)
+		var speed := 6.6 if Input.is_key_pressed(KEY_SHIFT) else 3.6
+		if walk != Vector2.ZERO:
+			facing = walk
+		pos += walk*speed*dt
+		People.pose(player,pos,facing,walk.length()*speed,clock)
+	for car in cars:
+		car.tick(dt)
+	_collisions()
+	for car in cars:
+		car.sync()
+	if riding:
+		pos = riding.pos
+	audio.motor(riding != null,riding.velocity.length() if riding else 0)
+	effects.update(dt)
+	follow(dt)
+
+func _collisions() -> void:
+	for i in cars.size():
+		var a := cars[i]
+		if a.altitude > 1.5:
+			continue
+		for j in range(i+1,cars.size()):
+			var b := cars[j]
+			if b.altitude > 1.5 or a.pos.distance_squared_to(b.pos) > 70:
+				continue
+			var normal := Vector2.ZERO
+			var overlap := 0.0
+			for ai in [-1,0,1]:
+				var pa := a.pos+a.forward()*a.half_axis*int(ai)
+				for bi in [-1,0,1]:
+					var diff := pa-b.pos-b.forward()*b.half_axis*int(bi)
+					var depth := a.radius+b.radius-diff.length()
+					if depth > overlap:
+						overlap = depth
+						normal = diff.normalized() if diff != Vector2.ZERO else Vector2.RIGHT
+			if overlap <= 0:
+				continue
+			a.pos += normal*overlap*0.51
+			b.pos -= normal*overlap*0.51
+			var impact := -(a.velocity-b.velocity).dot(normal)
+			if impact > 0:
+				a.velocity += normal*impact*0.68
+				b.velocity -= normal*impact*0.68
+			if impact > 4 and a.cooldown <= 0 and b.cooldown <= 0:
+				a.cooldown = 0.36
+				b.cooldown = 0.36
+				a.damage(impact*1.8)
+				b.damage(impact*1.8)
+				if pos.distance_to(a.pos) < 26:
+					shake = minf(impact*0.15,3)
+					audio.play("impact")
