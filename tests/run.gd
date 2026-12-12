@@ -195,7 +195,7 @@ func run() -> void:
 	print("Regional mission checks")
 	regional_checks()
 	print("Profile round trip")
-	save_checks()
+	await save_checks()
 	print("RetroDrive: %d checks, %d failed" % [count,errors])
 	quit(1 if errors else 0)
 
@@ -696,9 +696,17 @@ func save_checks() -> void:
 	file.store_string("{}")
 	file.close()
 	check(restored.progress.read(restored).is_empty(),"reject invalid saves")
+	# A load in the game always crosses the end of a frame. Exercise deferred
+	# sprite updates and the regional traffic lifecycle before closing the scene.
+	await process_frame
+	await process_frame
 	print("Unloading the regional session")
 	restored.stream.focus(Vector2.ZERO,true)
 	check(restored.stream.active.size()<=9,"unload after resume")
+	restored.pos = Game.Island.START
+	restored.stream.update(restored,0.01)
+	check(restored.stream.visitors.is_empty() and restored.stream.pedestrians.is_empty(),"release regional actors")
+	await process_frame
 	print("Detaching restored scene")
 	root.remove_child(restored)
 	print("Releasing loaded session")

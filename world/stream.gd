@@ -24,6 +24,7 @@ func populate(game: Node,id: int) -> void:
 	for vehicle: Node in visitors:
 		if not is_instance_valid(vehicle) or vehicle == game.riding or vehicle.pilot == "player": continue
 		game.cars.erase(vehicle)
+		if DisplayServer.get_name()=="headless": vehicle.mesh = null
 		vehicle.queue_free()
 	visitors.clear()
 	for npc: Dictionary in pedestrians:
