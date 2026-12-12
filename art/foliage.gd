@@ -15,18 +15,18 @@ func plant(kind: String, p: Vector2, size := 1.0) -> void:
 	var basis := Basis.from_euler(Vector3(-deg_to_rad(35.264),PI/4,0)).scaled(Vector3.ONE*scale_factor)
 	groups[cell][kind].append(Transform3D(basis,Vector3(p.x,0.06,p.y)+basis.y*0.5))
 
+func set_focus(at: Vector3) -> void:
+	for kind: String in meshes:
+		meshes[kind].material.set_shader_parameter("focus",at)
+
 func bake(root: Node3D) -> void:
 	for cell: Vector2i in groups:
 		for kind: String in groups[cell]:
 			if not meshes.has(kind):
 				var quad := QuadMesh.new()
-				var mat := StandardMaterial3D.new()
-				mat.albedo_texture = ImageTexture.create_from_image(sprite(kind))
-				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-				mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-				mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-				mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				var mat := ShaderMaterial.new()
+				mat.shader = preload("res://art/leaves.gdshader")
+				mat.set_shader_parameter("foliage",ImageTexture.create_from_image(sprite(kind)))
 				quad.material = mat
 				meshes[kind] = quad
 			var poses: Array = groups[cell][kind]

@@ -18,24 +18,23 @@ jobs:
           unzip -q engine.zip
           mv Godot_v4.3-stable_linux.x86_64 godot
           echo "$PWD" >> "$GITHUB_PATH"
-      - name: Locate the 4.3 dummy renderer lifecycle warning
+      - name: Check startup and gameplay
         shell: bash
         run: |
-          cp main.gd .godot/base.txt
-          for pattern in 'none' 'scene.add_child(player)' 'daylight.setup(self)' 'hud.setup(self)' 'missions.setup(self)' '_setup_camera()' 'traffic.populate(self)' 'island.build(fleet.material)' 'func _exit_tree()' 'func _physics_process('; do
-            echo "Variant $pattern"
-            python3 - "$pattern" <<'PY'
-          import sys
-          s=open(".godot/base.txt").read()
-          pattern=sys.argv[1]
-          if pattern.startswith("func "):
-              s=s.replace(pattern,"func _disabled_"+pattern[5:],1)
-          elif pattern!="none":
-              s=s.replace(chr(9)+pattern,chr(9)+"pass",1)
-          for action in ["_setup_camera()","_build()","missions.setup(self)","daylight.setup(self)","hud.setup(self)","player = people.spawn(0)","follow(0)"]:
-              s=s.replace(chr(9)+action,chr(9)+'print("TRACE '+action+'")'+chr(10)+chr(9)+action,1)
-          open("main.gd","w").write(s)
-          PY
-            timeout 10 godot --headless --path . --quit 2>&1 | head -25 || true
+          godot --headless --path . --quit 2>&1 | tee .godot/start.log
+          timeout 45 godot --headless --path . -s tests/run.gd 2>&1 | tee .godot/suite.log
+          if grep -E 'ERROR|WARNING' .godot/start.log .godot/suite.log; then exit 1; fi
+      - name: Render seven scenes in software OpenGL
+        if: always()
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          timeout 120 xvfb-run -a godot --audio-driver Dummy --path . -s tests/render.gd 2>&1 | tee .godot/graphics.log
+          if grep -E 'ERROR|SHADER ERROR' .godot/graphics.log; then exit 1; fi
+      - name: Inspect test frames
+        if: always()
+        run: |
+          for image in .godot/captures/*.png; do
+            echo "preview $(basename "$image") $(base64 -w0 "$image")"
           done
-          cp .godot/base.txt main.gd

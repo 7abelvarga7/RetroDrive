@@ -47,11 +47,11 @@ func spawn(id: int) -> Sprite3D:
 			mat.set_shader_parameter(channel,colors[channel])
 		outfits[id] = mat
 	var sprite := Sprite3D.new()
-	sprite.texture = sheets[key]
 	sprite.hframes = 16
 	sprite.vframes = ROWS
 	# 4.3's dummy renderer queries a missing Sprite3D mesh for material overrides.
 	if DisplayServer.get_name() != "headless":
+		sprite.texture = sheets[key]
 		sprite.material_override = outfits[id]
 	sprite.pixel_size = 1.0 / 15.0
 	sprite.offset = Vector2(0,14)

@@ -16,7 +16,7 @@ func run() -> void:
 	root.add_child(game)
 	game.set_physics_process(false)
 	print("Graphics adapter ",RenderingServer.get_video_adapter_name()," / ",ProjectSettings.get_setting("rendering/renderer/rendering_method"))
-	for view in ["diner","dialogue","wheel","map","sunset","marina","night"]:
+	for view in ["diner","dialogue","wheel","map","sunset","marina","night","park","highway"]:
 		game.missions.message = ""
 		game.combat.wheel = false
 		game.hud.map.resize_map(false)
@@ -30,9 +30,16 @@ func run() -> void:
 			"marina":
 				game.pos = Game.Island.PIER
 				game.daylight.seconds = 1140
+			"park":
+				game.pos = Game.Island.PARK
+				game.daylight.seconds = 505
+				game.hud.profiler = false
+			"highway":
+				game.pos = Vector2(46,-3)
 			"night":
 				game.pos = Game.Island.START
 				game.hud.profiler = true
+		game.People.pose(game.player,game.pos,game.facing,0,0)
 		game.daylight.update(game,0.45)
 		game.focus = game.ground(game.pos)
 		game.follow(0)

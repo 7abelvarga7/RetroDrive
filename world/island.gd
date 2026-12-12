@@ -29,7 +29,6 @@ var parking: Array[Dictionary] = []
 var lamps: Array[Vector3] = []
 var vegetation := Trees.new()
 var rng := RandomNumberGenerator.new()
-var signs: Array[MeshInstance3D] = []
 var water := MeshInstance3D.new()
 
 func batch(x: float,z: float) -> Geometry:
@@ -211,6 +210,26 @@ func _shops() -> void:
 			for x in [cx-34,cx+26]:
 				block(x,0.77,s*41,2.1,1.5,1.38,AQUA)
 				block(x,1.58,s*41,2.24,0.15,1.5,INK)
+	# Planted parking islands and raised café terraces leave gaps for cars to turn.
+	for center in [-100,0,100]:
+		for s in [-1,1]:
+			for offset in [-28,12,32]:
+				var x: float = center+offset+2
+				if (s == -1 and center == -100) or (s == 1 and center == 100):
+					continue
+				paving(x,20*s,3.34,5.9,0.035,LAWN)
+				for k in 3:
+					vegetation.plant("bush",Vector2(x,(18.5+k*1.55)*s),0.76)
+			for off in [-23,5,26]:
+				var bx: float = center+off
+				var bz: float = s*25.05
+				block(bx,0.59,bz,2.7,0.15,0.72,WOOD)
+				for leg in [-1,1]:
+					block(bx+leg,0.32,bz,0.17,0.64,0.58,STEEL)
+				block(bx,1.03,bz+s*0.36,2.7,0.55,0.12,WOOD)
+				block(bx,1.04,bz+s*0.36,2.72,0.08,0.14,Color("c18557"))
+				block(bx-2,0.52,bz,0.61,1.02,0.64,AQUA)
+				block(bx-2,1.09,bz,0.68,0.16,0.7,STEEL)
 	parking.append({"kind":"pickup","p":Vector2(-3,-19),"angle":0.0,"tint":2})
 	parking.append({"kind":"supercar","p":Vector2(121,-24),"angle":PI/2,"tint":0})
 	parking.append({"kind":"seaplane","p":PLANE,"angle":0.0,"tint":0})

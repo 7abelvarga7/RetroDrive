@@ -42,6 +42,7 @@ var riding: Car
 var clock := 0.0
 var focus := Vector3.ZERO
 var shake := 0.0
+var foliage_focus := Vector3.INF
 
 func _ready() -> void:
 	Engine.max_fps = 60
@@ -184,6 +185,10 @@ func follow(dt: float) -> void:
 	if riding:
 		target += ground(riding.velocity)*0.32+Vector3.UP*riding.altitude*0.54
 	focus = focus.lerp(target,1-exp(-dt*8))
+	var anchor := ground(pos)+Vector3.UP*(1+ (riding.altitude if riding else 0.0))
+	if anchor.distance_squared_to(foliage_focus) > 0.03:
+		island.vegetation.set_focus(anchor)
+		foliage_focus = anchor
 	var basis := camera.transform.basis
 	var view := basis.inverse()*focus
 	shake = move_toward(shake,0,15*dt)
@@ -375,9 +380,3 @@ func _collisions() -> void:
 
 func _by_x(a: Car,b: Car) -> bool:
 	return a.pos.x < b.pos.x
-
-func _exit_tree() -> void:
-	# Release transient mesh handles before the 4.3 dummy driver shuts down.
-	if DisplayServer.get_name() == "headless":
-		for child in scene.find_children("*","MeshInstance3D",true,false):
-			child.mesh = null
