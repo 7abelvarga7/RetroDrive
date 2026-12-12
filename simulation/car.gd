@@ -56,13 +56,14 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0) -> v
 	turn *= clampf(absf(speed)/4.0,0,1) * (1.0-0.28*absf(speed)/speed_limit)
 	heading -= steer*turn*signf(speed)*dt
 	var accel := 17.0 if speed*pedal < 0 else 9.8
+	var sideways := velocity - nose*speed
 	if drift:
 		speed = move_toward(speed,0,dt*10)
 	elif pedal != 0:
 		speed = move_toward(speed,speed_limit*pedal*(0.4 if pedal < 0 else 1.0),accel*dt)
 	else:
 		speed = move_toward(speed,0,dt*3.0)
-	velocity = velocity.lerp(forward()*speed,1-exp(-grip*dt)) + nose*(speed-nose.dot(velocity))*exp(-grip*dt)
+	velocity = (nose*speed + sideways).lerp(forward()*speed,1-exp(-grip*dt))
 	tilt = lerpf(tilt,steer*turn*0.042,dt*7)
 	if plane:
 		var goal := altitude + lift*9*dt if speed > 7 else 0.0
@@ -117,3 +118,6 @@ func tick(dt: float) -> void:
 func sync() -> void:
 	position = Vector3(pos.x,0.08+altitude+spring,pos.y)
 	rotation = Vector3(spring*0.45,heading,tilt)
+
+func sleeping() -> bool:
+	return wreck or (pilot.is_empty() and velocity == Vector2.ZERO and health > 48 and cooldown <= 0.0 and absf(bounce)+absf(spring) < 0.001)

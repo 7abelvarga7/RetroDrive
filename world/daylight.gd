@@ -11,7 +11,10 @@ var refresh := 0.0
 
 func setup(game: Node) -> void:
 	water.shader = preload("res://art/ocean.gdshader")
-	game.island.water.material_override = water
+	var ocean := PlaneMesh.new()
+	ocean.size = Vector2(1300,1200)
+	ocean.material = water
+	game.island.water.mesh = ocean
 	for i in 10:
 		var bulb := OmniLight3D.new()
 		bulb.omni_range = 10.5

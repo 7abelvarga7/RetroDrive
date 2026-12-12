@@ -8,15 +8,15 @@ void vertex() {
 }
 // Orthographic depth is linear. Compare the foreground pixel only to avoid double rims.
 // Reconstruct local normal changes with opposing finite differences (also works on GL).
-float depth_at(vec2 uv) {
-	return textureLod(z_buffer, uv, 0.).r * 179.9;
-}
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 px = 1.0 / VIEWPORT_SIZE;
-	float z = depth_at(uv);
-	vec4 gap = z - vec4(depth_at(uv+vec2(px.x,0.)), depth_at(uv-vec2(px.x,0.)),
-		depth_at(uv+vec2(0.,px.y)), depth_at(uv-vec2(0.,px.y)));
+	float z = textureLod(z_buffer,uv,0.).r;
+	vec4 gap = (z - vec4(
+		textureLod(z_buffer,uv+vec2(px.x,0.),0.).r,
+		textureLod(z_buffer,uv-vec2(px.x,0.),0.).r,
+		textureLod(z_buffer,uv+vec2(0.,px.y),0.).r,
+		textureLod(z_buffer,uv-vec2(0.,px.y),0.).r)) * 179.9;
 	float edge = max(max(gap.x, gap.y),max(gap.z, gap.w));
 	vec2 normal_change = gap.xz + gap.yw;
 	float crease = step(0.115, max(normal_change.x,normal_change.y));

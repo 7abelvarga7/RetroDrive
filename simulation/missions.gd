@@ -51,7 +51,7 @@ func setup(game: Node) -> void:
 	game.scene.add_child(cargo)
 	target = MeshInstance3D.new()
 	var mark := Geometry.new()
-	for angle in [-PI/4,PI/4]:
+	for angle in [0,PI/2]:
 		mark.box(Vector3(0,0.065,0),Vector3(1.5,0.08,12),Color("f43b49"),Basis(Vector3.UP,angle))
 	target.position = game.ground(Island.BEACH)
 	target.mesh = mark.build(game.fleet.material)

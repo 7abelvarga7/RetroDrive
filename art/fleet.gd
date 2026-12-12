@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Glyphs := preload("res://art/letters.gd")
 const Geometry := preload("res://art/geometry.gd")
 # Width, length, roof height, maximum speed
 const SPECS := {
@@ -94,6 +95,13 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 		if kind in ["cruiser","ambulance","swat","tow"]:
 			m.box(Vector3(-0.38,top+0.15,cab),Vector3(0.7,0.22,0.27),RED)
 			m.box(Vector3(0.38,top+0.15,cab),Vector3(0.7,0.22,0.27),BLUE if kind != "tow" else GOLD)
+		if kind == "swat":
+			_livery(m,w*0.5+0.03,1.69,-l*0.24,"SWAT",0.087,TRIM)
+		if kind == "ambulance":
+			m.box(Vector3(0,1.89,-l*0.22),Vector3(w+0.04,0.82,0.26),RED)
+			m.box(Vector3(0,1.89,-l*0.22),Vector3(w+0.05,0.26,0.82),RED)
+		if kind == "cruiser":
+			_livery(m,w*0.49+0.05,0.67,cab,"POLICE",0.034,INK)
 		if kind == "taxi":
 			m.box(Vector3(0,h+0.15,0),Vector3(0.78,0.28,0.4),TRIM)
 			for i in 12:
@@ -117,6 +125,19 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 					m.box(Vector3(x*1.05,0.82,cab-0.4),Vector3(0.09,0.07,0.24),CHROME)
 	cache[key] = m.build(material)
 	return cache[key]
+
+func _livery(m: Geometry,x: float,y: float,z: float,title: String,px: float,col: Color) -> void:
+	for i in title.length():
+		for j in 5:
+			var bits := Glyphs.column(title[i],j)
+			for k in 7:
+				if bits & (1<<k):
+					for side in [-1.0,1.0]:
+						var offset: float = (i*6+j-title.length()*3+1)*px*side
+						var p := Vector3(side*x,y+(3-k)*px,z-offset)
+						var a := Vector3(0,0,px*side*0.51)
+						var b := Vector3.UP*px*0.51
+						m.face(p+a-b,p-a-b,p-a+b,p+a+b,col)
 
 func _wheel(m: Geometry, center: Vector3, side: float) -> void:
 	for i in 4:
