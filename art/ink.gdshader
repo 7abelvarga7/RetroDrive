@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, fog_
 uniform sampler2D frame : hint_screen_texture, repeat_disable, filter_nearest;
 uniform sampler2D z_buffer : hint_depth_texture, repeat_disable, filter_nearest;
 uniform float range_z = 179.9;
+uniform float pixel_world = 0.0666667;
 uniform float dive = 0.0;
 uniform bool monochrome = false;
 void vertex() {
@@ -23,7 +24,7 @@ void fragment() {
 	vec2 normal_change = gap.xz + gap.yw;
 	float crease = step(0.115, max(normal_change.x,normal_change.y));
 	vec3 color = textureLod(frame,uv,0.).rgb;
-	color = mix(color,vec3(0.085,0.065,0.153),max(0.92*step(0.38,edge),0.62*crease));
+	color = mix(color,vec3(0.085,0.065,0.153),max(0.92*step(max(0.38,1.73*pixel_world),edge),0.62*crease));
 	if (monochrome) {
 		color = vec3(dot(color, vec3(0.26,0.62,0.12)));
 	}

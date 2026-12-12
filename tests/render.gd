@@ -1,4 +1,5 @@
 extends SceneTree
+const Stress := preload("res://tests/stress.gd")
 # Run on a real display. Captures stay in ignored, repository-local storage.
 const Game := preload("res://main.gd")
 const Scene := preload("res://main.tscn")
@@ -71,6 +72,7 @@ func run() -> void:
 		await capture(game,view)
 	game.free()
 	await story_views()
+	await regional_views()
 	await create_timer(0.4).timeout
 	quit(1 if failed else 0)
 
@@ -78,6 +80,7 @@ func capture(game: Game,view: String) -> void:
 	game.stream.focus(game.pos,true)
 	game.daylight.update(game,0.45)
 	game.focus = game.ground(game.pos)
+	if game.layers.roof.is_finite(): game.focus.y = 22.4
 	game.follow(0)
 	game.hud.queue_redraw()
 	for i in 5:
@@ -187,4 +190,40 @@ func story_views() -> void:
 				arc._stinger(game)
 		game.People.pose(game.player,game.pos,game.facing,0,0)
 		await capture(game,view)
+	game.free()
+
+func regional_views() -> void:
+	var game: Game = Scene.instantiate()
+	game.story.save_path = ""
+	root.add_child(game)
+	game.set_physics_process(false)
+	for view: String in Stress.VIEWS:
+		Stress.stage(game,view)
+		await capture(game,view)
+	game.leave()
+	game.wanted.clear(game)
+	game.life.phone = true
+	game.life.app = 4
+	await capture(game,"contracts")
+	game.life.phone = false
+	game.hud.map.resize_map(true)
+	game.hud.map.atlas = true
+	game.life.gps = Vector2(544,-50)
+	await capture(game,"atlas")
+	game.hud.map.resize_map(false)
+	game.life.switch(game)
+	game.life.enter(game,"SAFEHOUSE")
+	await capture(game,"interior")
+	game.campaign.index = 3
+	game.campaign.planning = true
+	await capture(game,"planning")
+	game.campaign.planning = false
+	game.life.exit_room(game)
+	game.pos = Vector2(608,-50)
+	game.layers.access(game)
+	game.layers.update(game,0.1)
+	game.People.pose(game.player,game.pos,Vector2.DOWN,0,0)
+	game.player.position.y += 22.4
+	await capture(game,"rooftop")
+	print("Peak engine allocations bytes ",OS.get_static_memory_peak_usage())
 	game.free()

@@ -37,6 +37,7 @@ func setup(g: Node) -> void:
 		node.mesh = geo.build(g.street_material)
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
+		node.hide()
 		proxies[key] = node
 	geo = Geometry.new()
 	for p: Vector2 in g.motor_pool.WRECKS:
@@ -75,13 +76,16 @@ func access(g: Node) -> bool:
 func update(g: Node,dt: float) -> void:
 	var t: float = g.clock
 	var flying: bool = g.riding!=null and g.riding.flying and g.riding.altitude>9 and g.riding.kind!="seaplane"
+	var was_tall := tall
 	tall = flying or roof.is_finite()
 	zoom = 2 if tall else 15
 	g.camera.size = 360/zoom
 	g.camera.far = 720 if tall else 180
 	g.ink.set_shader_parameter("range_z",g.camera.far-0.1)
-	for key: Vector2i in proxies:
-		proxies[key].visible = tall and not g.stream.active.has(key) and Vector2(key-g.stream.center).length()<4
+	g.ink.set_shader_parameter("pixel_world",1.0/zoom)
+	if tall or was_tall:
+		for key: Vector2i in proxies:
+			proxies[key].visible = tall and not g.stream.active.has(key) and Vector2(key-g.stream.center).length()<4
 	reef.visible = g.motor_pool.depth>1.4
 	var near: bool = absf(g.pos.x-288)<16 and absf(g.pos.y)<10
 	lift = move_toward(lift,1.12 if fmod(t,70)>56 and not near else 0.0,dt*0.74)

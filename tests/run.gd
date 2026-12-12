@@ -172,7 +172,9 @@ func run() -> void:
 	game.free()
 	story_arc()
 	sandbox_checks()
+	print("Regional mission checks")
 	regional_checks()
+	print("Profile round trip")
 	save_checks()
 	print("RetroDrive: %d checks, %d failed" % [count,errors])
 	quit(1 if errors else 0)
@@ -584,6 +586,7 @@ func regional_checks() -> void:
 	check(c.chapters.size()>=10 and c.encounters.size()>=15,"regional routes")
 	check(c.payout(10000,0)==8000 and c.payout(10000,1)==6500,"crew percentages")
 	c.start(g)
+	print("Checking campaign paths")
 	for chapter: Dictionary in c.chapters:
 		finish_lines(g)
 		for row: Array in chapter.steps:
@@ -612,6 +615,7 @@ func regional_checks() -> void:
 			if g.riding: g.leave()
 			g.layers.roof = Vector2.INF
 	check(not c.active and c.index==12,"regional finale")
+	print("Checking contracts")
 	for i in c.encounters.size():
 		c.contract(g,i)
 		check(c.side==i and c.point().is_finite(),"contract "+str(i))
@@ -648,6 +652,7 @@ func save_checks() -> void:
 	car.mods.TURBO = true
 	car.trunk.COFFEE = 2
 	g.story._seat(g,car)
+	print("Writing extended profile")
 	g.story.save()
 	check(FileAccess.file_exists(path),"atomic save")
 	g.free()
@@ -662,6 +667,7 @@ func save_checks() -> void:
 	check(restored.campaign.active and restored.campaign.step==2 and restored.campaign.index==3 and restored.campaign.gear and restored.campaign.quiet and restored.campaign.crew==1,"heist state")
 	check(restored.riding!=null and restored.riding.mods.has("TURBO") and restored.riding.trunk.COFFEE==2 and restored.motor_pool.garage.size()==1,"garage load")
 	check(restored.sandbox.inventory.MEDKIT==1 and restored.sandbox.disguise=="VALET JACKET","inventory load")
+	print("Simulating loaded session")
 	restored._physics_process(1.0/60)
 	restored.story.save()
 	check(not restored.progress.read(restored).is_empty(),"save after resume")
@@ -669,5 +675,6 @@ func save_checks() -> void:
 	file.store_string("{}")
 	file.close()
 	check(restored.progress.read(restored).is_empty(),"reject invalid saves")
+	print("Releasing loaded session")
 	restored.free()
 	DirAccess.remove_absolute(path)

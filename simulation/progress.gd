@@ -99,9 +99,6 @@ func apply(g: Node,data: Dictionary) -> void:
 	life.current = int(data.current)
 	var actor: Dictionary = life.heroes[life.current]
 	life.routine = life.heroes[1-life.current].pos
-	life.other.free()
-	life.other = g.people.spawn(life.heroes[1-life.current].id)
-	g.scene.add_child(life.other)
 	life.feed = data.feed
 	life.owned = data.owned
 	life.discovered = data.districts.map(func(id: float) -> int: return int(id))

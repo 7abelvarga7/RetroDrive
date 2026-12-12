@@ -55,22 +55,24 @@ func post(line: String) -> void:
 	if feed.size()>24: feed.pop_back()
 
 func outfit(g: Node) -> void:
-	var hero: Dictionary = heroes[current]
-	var id := int(hero.id)
-	var style := int(hero.look)
-	if g.sandbox.disguise!="": style = 23 if g.sandbox.disguise=="VALET JACKET" else 99
 	appearance = g.sandbox.disguise
 	if DisplayServer.get_name()=="headless": return
-	var sample: Sprite3D = g.people.spawn(id%3+3*(int(hero.hair)%4))
-	g.player.texture = sample.texture
-	sample.free()
-	var mat: ShaderMaterial = g.people.outfits[id].duplicate()
-	mat.set_shader_parameter("sheet",g.player.texture)
-	var palette: Dictionary = g.People.palette(style if style else id)
-	for key in ["shirt","pants","shoes"]:
-		mat.set_shader_parameter(key,palette[key])
-	mat.set_shader_parameter("hair",g.People.palette(id+int(hero.hair)).hair)
-	g.player.material_override = mat
+	for i in 2:
+		var actor: Sprite3D = g.player if i==current else other
+		var hero: Dictionary = heroes[i]
+		var id := int(hero.id)
+		var style := int(hero.look)
+		if i==current and not appearance.is_empty():
+			style = 23 if appearance=="VALET JACKET" else 99
+		var sheet := (id%3)*4+int(hero.hair)%4
+		actor.texture = g.people.sheets[sheet]
+		var mat: ShaderMaterial = g.people.outfits[id].duplicate()
+		mat.set_shader_parameter("sheet",actor.texture)
+		var palette: Dictionary = g.People.palette(style if style else id)
+		for key in ["shirt","pants","shoes"]:
+			mat.set_shader_parameter(key,palette[key])
+		mat.set_shader_parameter("hair",g.People.palette(id+int(hero.hair)).hair)
+		actor.material_override = mat
 
 func remember(g: Node) -> void:
 	var hero: Dictionary = heroes[current]
@@ -94,9 +96,6 @@ func switch(g: Node) -> void:
 	g.sandbox.disguise = ""
 	g.knocked_down = 0
 	g.player.show()
-	other.free()
-	other = g.people.spawn(int(heroes[1-current].id))
-	g.scene.add_child(other)
 	outfit(g)
 	g.focus = g.ground(g.pos)
 	g.follow(0)

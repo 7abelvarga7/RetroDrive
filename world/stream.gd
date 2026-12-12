@@ -112,12 +112,15 @@ func focus(p: Vector2,sync := false) -> void:
 			if not wanted.has(key):
 				var old: Node3D = active[key]
 				old.hide()
-				(old.get_child(0) as MeshInstance3D).mesh = null
+				var surface_node := old.get_child(0) as MeshInstance3D
+				var old_mesh := surface_node.mesh
+				if old_mesh: surface_node.mesh = null
 				(old.get_child(1) as MultiMeshInstance3D).multimesh = null
 				pool.append(old)
 				active.erase(key)
 		for key: Vector2i in key_groups:
-			key_groups[key].visible = wanted.has(key)
+			# The original island's long road and sand strips span several cells.
+			key_groups[key].visible = wanted.has(key) or (absf(p.x)<395 and absf(p.y)<300 and (key.x in [0,-1] or key.y in [0,-1]))
 		for key: Vector2i in wanted:
 			if active.has(key) or pending.has(key) or not regions.shapes.has(key): continue
 			var job := Job.new()

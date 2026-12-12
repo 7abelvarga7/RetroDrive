@@ -649,4 +649,5 @@ func _exit_tree() -> void:
 	# Release instance references while the 4.3 dummy renderer still owns mesh storage.
 	if DisplayServer.get_name()=="headless":
 		for node: MeshInstance3D in scene.find_children("*","MeshInstance3D",true,false):
-			node.mesh = null
+			var resource := node.mesh
+			if resource: node.mesh = null
