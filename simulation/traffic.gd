@@ -99,7 +99,7 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 		target_speed = minf(target_speed,sqrt(6.2*6.2+16*to_curve))
 	var f := car.forward()
 	for other in cars:
-		if other == car or other.altitude > 1.5:
+		if other == car or other.altitude > 1.5 or absf(other.position.y-car.position.y)>2.3:
 			continue
 		var d := other.pos-car.pos
 		if d.length_squared() > 100:
@@ -147,7 +147,7 @@ func update(game: Node,dt: float) -> void:
 		npc.fear = maxf(0,npc.fear-dt)
 		if sprite.visible and npc.down <= 0:
 			for car: Car in game.cars:
-				if car.altitude > 1.6 or car.velocity.length_squared() < 8:
+				if car.position.y > 1.6 or car.velocity.length_squared() < 8:
 					continue
 				var diff: Vector2 = npc.pos-car.pos
 				if diff.length_squared() > 70:

@@ -549,7 +549,7 @@ func _physics_process(dt: float) -> void:
 	_collisions()
 	for car in simulating:
 		car.sync()
-		if car.altitude<=0:
+		if car.altitude<=0 and car.category!="boat":
 			car.position.y += regions.elevation(car.pos,absf(car.forward().y)>0.66)
 	if riding:
 		pos = riding.pos
@@ -559,7 +559,7 @@ func _physics_process(dt: float) -> void:
 
 func _on_foot_contacts() -> void:
 	for car in cars:
-		if car.altitude > 1.5 or pos.distance_squared_to(car.pos) > 25:
+		if car.position.y > 1.5 or pos.distance_squared_to(car.pos) > 25:
 			continue
 		var direction := car.forward()
 		var nearest_point := car.pos+direction*clampf((pos-car.pos).dot(direction),-car.half_axis,car.half_axis)

@@ -290,6 +290,18 @@ func _blocks() -> void:
 	box(Vector2(655,0),5.3,46,0.7,15,CONCRETE)
 	for x in range(634,679,5): box(Vector2(x,0),4.86,0.4,0.12,11,LIT)
 
+static func lane(id: int,side: int) -> PackedVector2Array:
+	var c: Vector2 = districts[id].center
+	var path := PackedVector2Array()
+	# Westbound traffic passes underneath. The second circuit climbs the flyover.
+	if id==1 and side<0:
+		for p in [Vector2(2,125),Vector2(2,-125),Vector2(-125,-125),Vector2(-125,125)]:
+			path.append(c+p)
+	else:
+		for p in [Vector2(-125,-3),Vector2(125,-3),Vector2(125,125),Vector2(-125,125)]:
+			path.append(c+p*side)
+	return path
+
 static func elevation(p: Vector2,vertical: bool) -> float:
 	if vertical: return deck(p)
 	return 0

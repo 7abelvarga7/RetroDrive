@@ -33,10 +33,7 @@ func populate(game: Node,id: int) -> void:
 	if id == 0: return
 	var c: Vector2 = Regions.districts[id].center
 	for side in [-1,1]:
-		var path := PackedVector2Array()
-		for point in [Vector2(-125,-3),Vector2(125,-3),Vector2(125,125),Vector2(-125,125)]:
-			path.append(c+point*side)
-		path = game.traffic.rounded(path)
+		var path: PackedVector2Array = game.traffic.rounded(Regions.lane(id,side))
 		for i in 4:
 			var index := i*9
 			var p := path[index-1].lerp(path[index],0.46)
@@ -147,6 +144,8 @@ func _install(key: Vector2i,geometry: Geometry) -> void:
 		node = pool.pop_back()
 	node.show()
 	active[key] = node
+	# The worker still constructs complete CPU geometry under the dummy renderer.
+	if DisplayServer.get_name()=="headless": return
 	var surface_node: MeshInstance3D = node.get_child(0)
 	surface_node.mesh = geometry.build(surface)
 	var poses: Array = regions.trees.get(key,[])

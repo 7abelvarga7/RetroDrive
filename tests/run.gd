@@ -20,6 +20,20 @@ func run() -> void:
 	game.set_physics_process(false)
 	check(game.regions.grammar.landmarks.size()==20 and game.regions.grammar.rules.size()==5,"district blocks")
 	check(game.regions.elevation(Vector2(576,0),true)==6 and game.regions.elevation(Vector2(576,0),false)==0,"two-level junction")
+	for side in [-1,1]:
+		var lane := Game.Traffic.rounded(game.regions.lane(1,side))
+		var peak := 0.0
+		var tunnel := false
+		var clear := true
+		for i in lane.size():
+			var dir := lane[i-1].direction_to(lane[i])
+			for j in range(0,ceili(lane[i-1].distance_to(lane[i])),2):
+				var p := lane[i-1]+dir*j
+				peak = maxf(peak,game.regions.elevation(p,absf(dir.y)>0.66))
+				if absf(p.x-655)<2 and absf(p.y)<6: tunnel = true
+				if game.island.resolve(p,1.2,Vector2.INF)!=p: clear = false
+		check(clear,"clear lane "+str(side))
+		check((peak==6 and not tunnel) if side==-1 else (peak==0 and tunnel),"stacked traffic splines")
 	check(game.regions.districts.size()==5,"five regions")
 	check(game.regions.cell(Vector2(-1,128)) == Vector2i(-1,1),"signed grid")
 	for p in [Vector2(578,0),Vector2(-610,0),Vector2(50,-512),Vector2(50,-1100),Vector2(0,0)]:
@@ -67,6 +81,12 @@ func run() -> void:
 	check(outfits.size() == 36,"unique NPC palettes")
 	for key: String in Game.Fleet.SPECS:
 		check(game.fleet.model(key,3).get_surface_count() == 1,key)
+	for id: String in Game.Fleet.registry:
+		var spec: Dictionary = Game.Fleet.registry[id]
+		if not spec.has("spawn"): continue
+		var p := Vector2(spec.spawn[0],spec.spawn[1])
+		var water: bool = spec.type=="boat"
+		check((not Game.Island.land(p) or game.regions.channel(p)) if water else game.island.resolve(p,spec["size"][0]*0.5,Vector2.INF)==p,"clear spaces "+id)
 	check(Game.Fleet.registry.size() >= 50,"fleet registry")
 	var truck := game.spawn("tow",Vector2(810,435),0)
 	var load_car := game.spawn("compact",Vector2(810,428),0)
