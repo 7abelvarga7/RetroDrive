@@ -1,4 +1,14 @@
 extends SubViewportContainer
+const Combat := preload("res://simulation/combat.gd")
+const Daylight := preload("res://world/daylight.gd")
+const Wanted := preload("res://simulation/wanted.gd")
+const Hud := preload("res://ui/hud.gd")
+var combat := Combat.new()
+var daylight := Daylight.new()
+var wanted := Wanted.new()
+var hud := Hud.new()
+var health := 100
+var outcome := ""
 const Island := preload("res://world/island.gd")
 const Traffic := preload("res://simulation/traffic.gd")
 var island := Island.new()
@@ -41,6 +51,8 @@ func _ready() -> void:
 	add_child(audio)
 	_setup_camera()
 	_build()
+	daylight.setup(self)
+	hud.setup(self)
 	player = people.spawn(0)
 	scene.add_child(player)
 	People.pose(player,pos,facing,0,0)
@@ -87,6 +99,7 @@ func _build() -> void:
 	pos = Island.START
 
 func hit_pedestrian() -> void:
+	wanted.report(24)
 	audio.play("impact")
 
 func spawn(kind: String, at: Vector2, angle: float, tint := 0) -> Car:
@@ -114,6 +127,49 @@ func explode(source: Car) -> void:
 			effects.particle(effects.cube([Color("ffc449"),Color("fc6132"),Color("52415b")][i%3]),source.position+Vector3.UP,v,0.8,false,Vector3.ONE*1.4)
 	if riding == source:
 		leave()
+		hurt(100)
+	elif source.pos.distance_to(pos)<6.0:
+		hurt(35)
+
+func path_length(a: Vector2,b: Vector2) -> float:
+	var length := a.distance_to(b)
+	var span := Rect2(a,b-a).abs().grow(0.001)
+	for rect: Rect2 in island.solids:
+		if not rect.intersects(span):
+			continue
+		var start := rect.position
+		var finish := rect.end
+		var corners := [start,Vector2(finish.x,start.y),finish,Vector2(start.x,finish.y)]
+		for edge in 4:
+			var hit: Variant = Geometry2D.segment_intersects_segment(a,b,corners[edge],corners[(edge+1)%4])
+			if hit != null:
+				length = minf(length,a.distance_to(hit))
+	return length
+
+func clear_path(a: Vector2,b: Vector2) -> bool:
+	return path_length(a,b)+0.01 >= a.distance_to(b)
+
+func hurt(amount: int) -> void:
+	health = maxi(0,health-amount)
+	shake = 2.0
+	if health == 0:
+		end_run("WASTED")
+
+func end_run(result: String) -> void:
+	outcome = result
+	audio.motor(false,0)
+	ink.set_shader_parameter("monochrome",true)
+	hud.queue_redraw()
+
+func restart() -> void:
+	if riding:
+		leave()
+	wanted.clear(self)
+	outcome = ""
+	health = 100
+	ink.set_shader_parameter("monochrome",false)
+	pos = Island.START
+	focus = ground(pos)
 
 static func ground(at: Vector2) -> Vector3:
 	return Vector3(at.x,0,at.y)
@@ -131,7 +187,18 @@ func follow(dt: float) -> void:
 	camera.position = basis*(view+Vector3(0,0,88))
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
+	if event is InputEventKey and not event.echo:
+		if outcome != "":
+			if event.pressed and event.keycode == KEY_ENTER:
+				restart()
+			return
+		if event.keycode == KEY_TAB:
+			combat.wheel = event.pressed
+			hud.queue_redraw()
+		if not event.pressed or combat.wheel:
+			return
+		if event.keycode >= KEY_1 and event.keycode <= KEY_8:
+			combat.slot = event.keycode - KEY_1
 		if event.keycode == KEY_F11:
 			var window := get_window()
 			window.mode = Window.MODE_WINDOWED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
@@ -155,6 +222,8 @@ func interact() -> void:
 		return
 	riding = nearest()
 	if riding:
+		if riding.pilot != "":
+			wanted.report(17)
 		riding.pilot = "player"
 		player.visible = false
 		pos = riding.pos
@@ -178,17 +247,28 @@ func axis(positive: Key, negative: Key) -> float:
 	return float(Input.is_key_pressed(positive))-float(Input.is_key_pressed(negative))
 
 func _physics_process(dt: float) -> void:
+	hud.queue_redraw()
+	if outcome != "":
+		return
+	if combat.wheel:
+		combat.select(pixels.get_mouse_position())
+		return
 	clock += dt
+	daylight.update(self,dt)
+	combat.update(self,dt)
+	wanted.update(self,dt)
+	if outcome != "":
+		return
 	var input := Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W))
 	if riding:
 		riding.drive(dt,-input.y,input.x,Input.is_key_pressed(KEY_SPACE),axis(KEY_SHIFT,KEY_CTRL))
 	else:
 		var walk := input.normalized().rotated(-PI/4)
 		var speed := 6.6 if Input.is_key_pressed(KEY_SHIFT) else 3.6
-		if walk != Vector2.ZERO:
+		if walk != Vector2.ZERO and not combat.aiming:
 			facing = walk
 		pos = island.resolve(pos+walk*speed*dt,0.32,pos) if walk != Vector2.ZERO else pos
-		People.pose(player,pos,facing,walk.length()*speed,clock)
+		People.pose(player,pos,facing,walk.length()*speed,clock,combat.aiming)
 	traffic.update(self,dt)
 	for car in cars:
 		var before := car.pos
@@ -212,7 +292,7 @@ func _physics_process(dt: float) -> void:
 		car.sync()
 	if riding:
 		pos = riding.pos
-	audio.motor(riding != null,riding.velocity.length() if riding else 0)
+	audio.motor(outcome == "" and riding != null,riding.velocity.length() if riding else 0)
 	effects.update(dt)
 	follow(dt)
 

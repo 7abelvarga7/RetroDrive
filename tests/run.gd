@@ -63,6 +63,43 @@ func run() -> void:
 		game._physics_process(1.0/60)
 	check(start.distance_to(npc.pos)>4,"traffic actually moves")
 	check(game.island.resolve(Vector2(0,-27.3),0.5,Vector2(0,-26)) != Vector2(0,-27.3),"walls resolve")
+	check(game.wanted.stars == 0,"clean record")
+	for i in 6:
+		game.wanted.points = Game.Wanted.LEVELS[i]-1
+		check(game.wanted.stars == i,"star boundary")
+		game.wanted.report(1)
+		check(game.wanted.stars == i+1,"star escalation")
+	game.wanted.update(game,0.1)
+	check(game.wanted.units[0].car.kind == "swat","high heat dispatch")
+	game.wanted.quiet = 0
+	game.wanted.update(game,0.5)
+	check(game.wanted.stars == 6,"manhunt persists")
+	game.wanted.clear(game)
+	game.wanted.report(1)
+	game.wanted.update(game,0.1)
+	var cop: Dictionary = game.wanted.units[0]
+	cop.pos = game.pos
+	cop.out = true
+	for i in 55:
+		game.wanted.update(game,1.0/60)
+	check(game.outcome == "BOOKED","arrest")
+	game.restart()
+	game.hurt(100)
+	check(game.outcome == "WASTED" and game.ink.get_shader_parameter("monochrome"),"freeze and monochrome")
+	game.restart()
+	check(game.health == 100 and game.outcome == "" and game.wanted.stars == 0,"reset")
+	for i in 8:
+		game.combat.select(Vector2(320,180)+80*Vector2.from_angle(i*PI/4-PI/2))
+		check(game.combat.slot == i,"radial sector")
+	game.combat.strike(game,Vector2.RIGHT)
+	check(game.wanted.stars > 0,"noise response")
+	check(not game.clear_path(Vector2(0,-19),Vector2(0,-42)),"buildings block sight")
+	game.daylight.seconds = 899.5
+	game.daylight.update(game,0.5)
+	check(game.daylight.sunset > 0.8,"sunset")
+	game.daylight.update(game,300)
+	check(game.daylight.night > 0.98 and game.daylight.seconds == 0,"20 minute wraparound")
+	check(game.daylight.lamps[0].visible and game.daylight.headlights[0].visible,"night lights")
 	game.free()
 	print("RetroDrive: %d checks, %d failed" % [count,errors])
 	quit(1 if errors else 0)

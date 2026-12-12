@@ -55,6 +55,8 @@ func synth(key: String) -> AudioStreamWAV:
 	return sample
 
 func play(key: String, db := -8.0) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	var player := players[channel]
 	player.stream = sounds[key]
 	player.volume_db = db
@@ -62,6 +64,8 @@ func play(key: String, db := -8.0) -> void:
 	channel = (channel+1)%players.size()
 
 func motor(active: bool, speed: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	if active and not engine.playing:
 		engine.play()
 	elif not active and engine.playing:

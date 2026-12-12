@@ -1,0 +1,87 @@
+extends RefCounted
+const Car := preload("res://simulation/car.gd")
+const NAMES := ["FISTS","BAT","KNIFE","PISTOL","REVOLVER","SHOTGUN","SMG","RIFLE"]
+const DELAYS := [0.34,0.58,0.29,0.31,0.54,0.79,0.11,0.18]
+const REACH := [1.8,2.4,1.95,18,20,12,17,26]
+const POWER := [6,13,10,10,22,30,6,13]
+var slot := 0
+var wheel := false
+var cooldown := 0.0
+var marker := 0.0
+var aiming := false
+
+func select(mouse: Vector2) -> void:
+	var dir := mouse-Vector2(320,180)
+	if dir.length() > 16:
+		slot = posmod(roundi((dir.angle()+PI/2)*4/PI),8)
+
+func update(game: Node,dt: float) -> void:
+	cooldown = maxf(0,cooldown-dt)
+	marker = maxf(0,marker-dt)
+	var pressed := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	aiming = not game.riding and (pressed or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
+	if not aiming:
+		return
+	var mouse: Vector2 = game.pixels.get_mouse_position()
+	var origin: Vector3 = game.camera.project_ray_origin(mouse)
+	var ray: Vector3 = game.camera.project_ray_normal(mouse)
+	var point := origin+ray*((1.02-origin.y)/ray.y)
+	var dir: Vector2 = game.pos.direction_to(Vector2(point.x,point.z))
+	game.facing = dir
+	if cooldown <= 0 and pressed:
+		strike(game,dir)
+
+func strike(game: Node,dir: Vector2) -> void:
+	cooldown = DELAYS[slot]
+	var target: Variant = null
+	var distance: float = REACH[slot]
+	for car: Car in game.cars:
+		if car.wreck or car.altitude > 2:
+			continue
+		var d: Vector2 = car.pos-game.pos
+		var along := d.dot(dir)
+		if along > 0 and along < distance and absf(d.cross(dir)) < car.radius+0.4:
+			distance = along
+			target = car
+	for group: Array in [game.traffic.walkers,game.wanted.units]:
+		for npc: Dictionary in group:
+			if npc.get("down",0) > 0 or not npc.get("out",true):
+				continue
+			var d: Vector2 = npc.pos-game.pos
+			if d.dot(dir) > 0 and d.dot(dir) < distance and absf(d.cross(dir)) < (1.03 if slot == 5 else 0.65):
+				distance = d.dot(dir)
+				target = npc
+	var end: Vector2 = game.pos+dir*distance
+	var obstruction: float = game.path_length(game.pos,end)
+	if obstruction+0.02 < distance:
+		end = game.pos+dir*obstruction
+		target = null
+	if slot >= 3:
+		trail(game,game.pos,end)
+		game.wanted.report(3)
+		game.shake = 1.5
+	else:
+		game.audio.play("impact",-16)
+		game.effects.puff(game.ground(end)+Vector3.UP,Color("fff0ba"),0.18)
+	if target == null:
+		return
+	marker = 0.17
+	if target is Car:
+		target.damage(POWER[slot])
+		game.wanted.report(5)
+	elif target.has("hp"):
+		target.hp -= 2 if POWER[slot] >= 13 else 1
+		game.wanted.report(32)
+	else:
+		target.down = 5.0
+		game.wanted.report(20)
+
+func trail(game: Node,a: Vector2,b: Vector2) -> void:
+	var start: Vector3 = game.ground(a)+Vector3.UP*1.06
+	var end: Vector3 = game.ground(b)+Vector3.UP*1.06
+	if start.distance_squared_to(end) < 0.002:
+		return
+	game.audio.play("pop")
+	game.effects.particle(game.effects.cube(Color("fff798")),start+start.direction_to(end)*0.85,Vector3.ZERO,0.085,false,Vector3.ONE*0.39)
+	var line: MeshInstance3D = game.effects.particle(game.effects.cube(Color("ffce67")),(start+end)/2,Vector3.ZERO,0.067,false,Vector3(0.065,0.065,start.distance_to(end)))
+	line.look_at(end)
