@@ -43,7 +43,7 @@
   "speedboat": {"size": [2.27, 5.73, 1.64, 29], "type": "boat", "accel": 1.03, "steer": 0.927, "spawn": [-104, -122], "style": 1},
   "airboat": {"size": [2.3, 5.86, 1.67, 30], "type": "boat", "accel": 1.06, "steer": 0.944, "spawn": [-632, 90], "style": 2},
   "coastguard": {"size": [2.25, 5.99, 1.71, 31], "type": "boat", "accel": 1.09, "steer": 0.961, "spawn": [-32, -122], "style": 3},
-  "submarine": {"size": [2.4, 5, 2.1, 16], "type": "boat", "accel": 1.12, "steer": 0.978, "spawn": [4, -122], "style": 4},
+  "submarine": {"size": [2.4, 5, 2.1, 16], "type": "boat", "accel": 1.12, "steer": 0.978, "spawn": [-4, -122], "style": 4},
   "yacht": {"size": [3.1, 8.4, 3, 20], "type": "boat", "accel": 1.15, "steer": 0.995, "spawn": [40, -122], "style": 5},
   "prop": {"size": [1.85, 8.0, 2.6, 48], "type": "plane", "accel": 1.0, "steer": 0.91, "spawn": [-35, -692], "style": 0},
   "cargoheli": {"size": [1.88, 8.13, 2.64, 49], "type": "heli", "accel": 1.03, "steer": 0.927, "spawn": [-20, -692], "style": 1},

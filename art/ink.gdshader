@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, fog_disabled;
 uniform sampler2D frame : hint_screen_texture, repeat_disable, filter_nearest;
 uniform sampler2D z_buffer : hint_depth_texture, repeat_disable, filter_nearest;
+uniform float range_z = 179.9;
 uniform float dive = 0.0;
 uniform bool monochrome = false;
 void vertex() {
@@ -17,7 +18,7 @@ void fragment() {
 		textureLod(z_buffer,uv+vec2(px.x,0.),0.).r,
 		textureLod(z_buffer,uv-vec2(px.x,0.),0.).r,
 		textureLod(z_buffer,uv+vec2(0.,px.y),0.).r,
-		textureLod(z_buffer,uv-vec2(0.,px.y),0.).r)) * 179.9;
+		textureLod(z_buffer,uv-vec2(0.,px.y),0.).r)) * range_z;
 	float edge = max(max(gap.x, gap.y),max(gap.z, gap.w));
 	vec2 normal_change = gap.xz + gap.yw;
 	float crease = step(0.115, max(normal_change.x,normal_change.y));

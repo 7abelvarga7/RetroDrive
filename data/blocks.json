@@ -1,0 +1,15 @@
+{
+  "landmarks": {
+    "DOT'S DINER":[0,-23],"LOW TIDE":[-100,24],"STRIP MALL":[-29,-24],"TRAILERS":[-103,74],"MARINA":[0,-110],
+    "CENTRAL BANK":[544,-51],"MEGA MALL":[736,77],"STADIUM":[382,66],"OCEAN DRIVE":[792,126],"METRO CUSTOMS":[525,14],
+    "GLADES DOCK":[-632,64],"DIRT STRIP":[-576,-174],"CYPRESS LODGE":[-450,128],"AIRPORT":[50,-706],"FREIGHT YARD":[100,-512],
+    "FUEL PORT":[-232,-512],"RIDGE RALLY":[-78,-1100],"PRISON ISLAND":[457,-1100],"NORTH BRIDGE":[50,-109],"SKY LOUNGE":[608,-51]
+  },
+  "rules":[
+    {"kind":"suburb","origin":[-234,-1053],"repeat":[10,2],"step":[59,121],"palette":["bf7269","4f9178","f0c376"]},
+    {"kind":"beach","origin":[342,215],"repeat":[19,1],"step":[26,0],"palette":["ff795b","2ec9bd","ffd742"]},
+    {"kind":"yard","origin":[-201,-739],"repeat":[14,1],"step":[39,0],"palette":["576c8a","f98f68","47939c"]},
+    {"kind":"swamp","origin":[-811,0],"repeat":[60,1],"step":[8,0],"palette":["417344","83a335","ac8939"]},
+    {"kind":"city","origin":[352,-192],"repeat":[8,7],"step":[64,64],"palette":["f4948f","72c6ce","faf1c1","ad91ce"]}
+  ]
+}

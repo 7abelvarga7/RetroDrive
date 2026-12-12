@@ -50,6 +50,7 @@ static func deck(p: Vector2) -> float:
 	return 0
 
 # CPU descriptions are immutable while jobs are running.
+static var grammar: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/blocks.json"))
 var shapes := {}
 var trees := {}
 var obstacles: Array[Rect2] = []
@@ -88,6 +89,10 @@ func _init() -> void:
 	random.seed = 1991
 	for bridge: Rect2 in BRIDGES:
 		var vertical := bridge.size.y>bridge.size.x
+		if bridge.position.x==261:
+			road(Vector2(269.5,0),17,false,16)
+			road(Vector2(309,0),22,false,16)
+			continue
 		road(bridge.get_center(),maxf(bridge.size.x,bridge.size.y),vertical,minf(bridge.size.x,bridge.size.y))
 	for id in range(1,5):
 		var row := districts[id]
@@ -119,31 +124,29 @@ func _init() -> void:
 	_swamp()
 	_port()
 	_ridge()
+	_blocks()
+
+func _tower(p: Vector2,paint: Color,i: int,_j: int) -> void:
+	var h := random.randi_range(2,9)*3.0
+	if p in [Vector2(544,-64),Vector2(608,-64)]: h = 18
+	wall(p,26,h,22,paint)
+	box(p,h+1,21,2,17,paint.lightened(0.15))
+	box(p,h+2.5,12,1,10,GLASS)
+	for floor_no in int(h/3):
+		var y := 1.8+floor_no*3
+		for side in [-1,1]:
+			box(p+Vector2(0,side*11),y,24,1.65,0.1,GLASS)
+			box(p+Vector2(13*side,0),y,0.1,1.65,20,GLASS)
+			for k in 8:
+				if (k+i+floor_no*5)%3 == 0: continue
+				var glow := Color(1,0.8,0.43,0.62) if k%2 else Color(0.42,0.93,1,0.61)
+				box(p+Vector2(k*3-10.5,side*11.09),y,2.15,1.33,0.08,glow)
+				box(p+Vector2(13.09*side,k*2.5-8.75),y,0.08,1.33,1.8,glow)
+	for k in 3:
+		box(p+Vector2(0,11.8),3.1+k*0.32,24-k*2,0.2,1.8,LIT if k%2 else Color(0.23,1,0.93,0.07))
+	box(p+Vector2(0,11.36),1.45,4,2.9,0.28,GLASS)
 
 func _city() -> void:
-	var paints := [Color("f4948f"),Color("72c6ce"),Color("faf1c1"),Color("ad91ce")]
-	for i in 8:
-		for j in 7:
-			var p := Vector2(352+i*64,-192+j*64)
-			if j == 3: continue
-			var h := random.randi_range(2,9)*3.0
-			var paint: Color = paints[(i+3*j)%4]
-			wall(p,26,h,22,paint)
-			box(p,h+1,21,2,17,paint.lightened(0.15))
-			box(p,h+2.5,12,1,10,GLASS)
-			for floor_no in int(h/3):
-				var y := 1.8+floor_no*3
-				for side in [-1,1]:
-					box(p+Vector2(0,side*11),y,24,1.65,0.1,GLASS)
-					box(p+Vector2(13*side,0),y,0.1,1.65,20,GLASS)
-					for k in 8:
-						if (k+i+floor_no*5)%3 == 0: continue
-						var glow := Color(1,0.8,0.43,0.62) if k%2 else Color(0.42,0.93,1,0.61)
-						box(p+Vector2(k*3-10.5,side*11.09),y,2.15,1.33,0.08,glow)
-						box(p+Vector2(13.09*side,k*2.5-8.75),y,0.08,1.33,1.8,glow)
-			for k in 3:
-				box(p+Vector2(0,11.8),3.1+k*0.32,24-k*2,0.2,1.8,LIT if k%2 else Color(0.23,1,0.93,0.07))
-			box(p+Vector2(0,11.36),1.45,4,2.9,0.28,GLASS)
 	for i in 4:
 		var a: Vector2 = RAIL[i]
 		var b: Vector2 = RAIL[(i+1)%4]
@@ -234,3 +237,57 @@ func _ridge() -> void:
 			wall(Vector2(x,-1100+side*38),23,6,34,Color("958e88"))
 			for i in 6:
 				box(Vector2(x-9+i*3,-1100+side*20.9),3,1,2,0.2,GLASS)
+
+func _blocks() -> void:
+	for rule: Dictionary in grammar.rules:
+		for i in int(rule.repeat[0]):
+			for j in int(rule.repeat[1]):
+				var p := Vector2(rule.origin[0]+i*rule.step[0],rule.origin[1]+j*rule.step[1])
+				var color := Color(rule.palette[(i+j*3)%rule.palette.size()])
+				match rule.kind:
+					"suburb","yard":
+						if absf(wrapf(p.x-50,-64,64))<19: continue
+						for area in obstacles:
+							if area.grow(11).has_point(p):
+								p = Vector2.INF
+								break
+						if not p.is_finite(): continue
+						wall(p,15,4,10,color)
+						box(p,5,17,2,12,GLASS,Basis.IDENTITY,Vector2(0.93,0.26 if rule.kind=="suburb" else 0.95))
+						for x in [-5,0,5]:
+							box(p+Vector2(x,5),2,2,2.2,0.22,LEMON)
+					"beach":
+						box(p,1.3,0.13,2.6,0.13,GLASS)
+						box(p,2.6,4,0.8,4,color,Basis(Vector3.UP,i),Vector2(0.18,0.18))
+						box(p+Vector2(2,2),0.06,1.3,0.08,2.8,color)
+					"swamp":
+						p.y = river(p.x)+14
+						for k in 8:
+							box(p+Vector2(k*0.3,0),0.5,0.13,random.randf_range(0.7,1.7),0.11,color,Basis(Vector3.BACK,0.25*sin(k)))
+					"city":
+						if j!=3: _tower(p,color,i,j)
+	var stadium := Vector2(382,66)
+	for i in 24:
+		var angle := TAU*i/24
+		box(stadium+Vector2.from_angle(angle)*24,3.5,7,7,7,CONCRETE,Basis(Vector3.UP,-angle))
+		box(stadium+Vector2.from_angle(angle)*24,7,7,0.7,7,TEAL,Basis(Vector3.UP,-angle))
+	box(stadium,0.1,30,0.1,35,Color("47a16a"))
+	for i in range(-12,13,4): box(stadium+Vector2(0,i),0.17,30,0.04,0.15,LEMON)
+	for p: Vector2 in [Vector2(544,-64),Vector2(608,-64)]:
+		box(p,22.1,23,0.4,19,GLASS)
+		for x in [-2,2]: box(p+Vector2(x,0),22.34,0.6,0.1,6,LEMON)
+		box(p,22.34,4,0.1,0.6,LEMON)
+		box(p+Vector2(8,0),23,5,0.24,4,LIT,Basis(Vector3.BACK,0.32))
+	for i in 8:
+		box(Vector2(723+4*i,77),2.6,1,5.2,1,TEAL)
+	box(Vector2(736,77),5.5,35,1,5,VIOLET)
+	for x in [536,540,544,548,552]:
+		box(Vector2(x,-52),3,1,6,1,CONCRETE)
+	box(Vector2(544,-52),6.4,21,1,3,LEMON)
+	for z in [-7,7]: wall(Vector2(655,z),46,5,1,GLASS)
+	box(Vector2(655,0),5.3,46,0.7,15,CONCRETE)
+	for x in range(634,679,5): box(Vector2(x,0),4.86,0.4,0.12,11,LIT)
+
+static func elevation(p: Vector2,vertical: bool) -> float:
+	if vertical: return deck(p)
+	return 0

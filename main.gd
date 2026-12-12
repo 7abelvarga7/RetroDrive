@@ -48,6 +48,7 @@ var shake := 0.0
 var foliage_focus := Vector3.INF
 var knocked_down := 0.0
 const regions := preload("res://world/regions.gd")
+var layers := preload("res://world/layers.gd").new()
 var stream := preload("res://world/stream.gd").new()
 var sandbox := preload("res://simulation/sandbox.gd").new()
 var motor_pool := preload("res://simulation/motor_pool.gd").new()
@@ -75,6 +76,8 @@ func _ready() -> void:
 	missions.setup(self)
 	motor_pool.setup(self)
 	sandbox.setup(self)
+	scene.add_child(layers)
+	layers.setup(self)
 	hud.setup(self)
 	stream.focus(pos,true)
 	People.pose(player,pos,facing,0,0)
@@ -192,6 +195,7 @@ func end_run(result: String) -> void:
 
 func restart() -> void:
 	stream.aboard = false
+	layers.roof = Vector2.INF
 	if riding:
 		leave()
 	if outcome == "BOOKED" and wanted.stars >= 3:
@@ -213,6 +217,7 @@ static func ground(at: Vector2) -> Vector3:
 
 func follow(dt: float) -> void:
 	var target := ground(pos)+Vector3.UP*(8.5 if stream.aboard else 0.0)
+	if layers.roof.is_finite(): target.y = 22
 	if riding:
 		target += ground(riding.velocity)*0.32+Vector3.UP*riding.altitude*0.54
 	focus = focus.lerp(target,1-exp(-dt*8))
@@ -224,9 +229,10 @@ func follow(dt: float) -> void:
 	var basis := camera.transform.basis
 	var view := basis.inverse()*focus
 	shake = move_toward(shake,0,15*dt)
-	view.x = roundf(view.x/STEP+randf_range(-shake,shake))*STEP
-	view.y = roundf(view.y/STEP+randf_range(-shake,shake))*STEP
-	camera.position = basis*(view+Vector3(0,0,88))
+	var step := 1.0/layers.zoom
+	view.x = roundf(view.x/step+randf_range(-shake,shake))*step
+	view.y = roundf(view.y/step+randf_range(-shake,shake))*step
+	camera.position = basis*(view+Vector3(0,0,340 if layers.tall else 88))
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and not event.echo:
@@ -315,7 +321,7 @@ func interact() -> void:
 	if sandbox.prison:
 		sandbox.prison_action(self)
 		return
-	if stream.transit(self): return
+	if layers.access(self) or stream.transit(self): return
 	if knocked_down > 0 or missions.interact(self):
 		return
 	if riding:
@@ -382,6 +388,7 @@ func _physics_process(dt: float) -> void:
 	if missions.message != "" or (story and story.choosing): return
 	daylight.update(self,dt)
 	stream.update(self,dt)
+	layers.update(self,dt)
 	weather.update(self,dt)
 	motor_pool.update(self,dt)
 	sandbox.update(self,dt)
@@ -408,9 +415,17 @@ func _physics_process(dt: float) -> void:
 			facing = walk
 		if sandbox.crouch: speed *= 0.52
 		if sandbox.coffee>0: speed *= 1.34
-		sandbox.move(self,walk,speed,dt)
-		_on_foot_contacts()
+		if layers.roof.is_finite():
+			pos += walk*speed*dt
+			if absf(pos.x-layers.roof.x)>11 or absf(pos.y-layers.roof.y)>9:
+				layers.roof = Vector2.INF
+				motor_pool.air_time = 5.5
+				motor_pool.canopy.show()
+		else:
+			sandbox.move(self,walk,speed,dt)
+			_on_foot_contacts()
 		People.pose(player,pos,facing,walk.length()*speed,clock,combat.aiming,knocked_down > 0.0)
+		if layers.roof.is_finite(): player.position.y += 22.4
 		player.position.y += maxf(0,motor_pool.air_time*4)
 		if sandbox.swim: player.position.y -= 0.96+0.08*sin(clock*6)
 		elif sandbox.crouch: player.position.y -= 0.36
@@ -454,8 +469,8 @@ func _physics_process(dt: float) -> void:
 	_collisions()
 	for car in simulating:
 		car.sync()
-		if car.altitude<=0 and absf(car.forward().y)>0.66:
-			car.position.y += regions.deck(car.pos)
+		if car.altitude<=0:
+			car.position.y += regions.elevation(car.pos,absf(car.forward().y)>0.66)
 	if riding:
 		pos = riding.pos
 	audio.motor(outcome == "" and riding != null,riding.velocity.length() if riding else 0)
@@ -505,6 +520,7 @@ func _collisions() -> void:
 				break
 			if (a.pilot.is_empty() and b.pilot.is_empty()) or b.altitude > 1.5 or a.pos.distance_squared_to(b.pos) > 70:
 				continue
+			if absf(a.position.y-b.position.y)>2.3: continue
 			var normal := Vector2.ZERO
 			var overlap := 0.0
 			for ai in [-1,0,1]:
@@ -544,3 +560,9 @@ func _collisions() -> void:
 
 func _by_x(a: Car,b: Car) -> bool:
 	return a.pos.x < b.pos.x
+
+func _exit_tree() -> void:
+	# Release instance references while the 4.3 dummy renderer still owns mesh storage.
+	if DisplayServer.get_name()=="headless":
+		for node: MeshInstance3D in scene.find_children("*","MeshInstance3D",true,false):
+			node.mesh = null

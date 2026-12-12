@@ -20,6 +20,7 @@ void vertex() {
 
 void fragment() {
 	// Only street geometry receives focus. Preserve the pavement and vehicle below it.
+	if (grid.x>630. && grid.x<680. && abs(grid.y)<8. && world_height>4. && screen_delta.z>0. && length(screen_delta.xy)<6.) discard;
 	if (world_height > 0.42 && screen_delta.z > 0.8 && dot(screen_delta.xy,screen_delta.xy) < 6.25 &&
 			mod(floor(FRAGCOORD.x)+floor(FRAGCOORD.y),2.) < 1.) {
 		discard;

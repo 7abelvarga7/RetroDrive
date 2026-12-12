@@ -334,7 +334,9 @@ func move(g: Node,walk: Vector2,speed: float,dt: float) -> void:
 	var next: Vector2 = g.pos+walk*speed*dt
 	swim = not g.Island.land(g.pos) and g.motor_pool.air_time<=0
 	if swim: next = g.pos+walk*minf(speed,3.1)*dt
-	if g.Island.land(next):
+	if g.motor_pool.air_time>0:
+		g.pos = next
+	elif g.Island.land(next):
 		g.pos = g.island.resolve(next,0.32,g.pos)
 	else:
 		g.pos = next.clamp(Vector2(-935,-1455),Vector2(935,410))

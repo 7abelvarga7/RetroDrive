@@ -18,6 +18,8 @@ func run() -> void:
 	game.missions = Game.Missions.new()
 	root.add_child(game)
 	game.set_physics_process(false)
+	check(game.regions.grammar.landmarks.size()==20 and game.regions.grammar.rules.size()==5,"district blocks")
+	check(game.regions.elevation(Vector2(576,0),true)==6 and game.regions.elevation(Vector2(576,0),false)==0,"two-level junction")
 	check(game.regions.districts.size()==5,"five regions")
 	check(game.regions.cell(Vector2(-1,128)) == Vector2i(-1,1),"signed grid")
 	for p in [Vector2(578,0),Vector2(-610,0),Vector2(50,-512),Vector2(50,-1100),Vector2(0,0)]:
