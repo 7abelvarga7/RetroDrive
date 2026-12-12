@@ -15,7 +15,7 @@ func run() -> void:
 	var game: Game = Scene.instantiate()
 	root.add_child(game)
 	game.set_physics_process(false)
-	print("Graphics adapter ",RenderingServer.get_video_adapter_name()," / ",RenderingServer.get_current_rendering_method())
+	print("Graphics adapter ",RenderingServer.get_video_adapter_name()," / ",ProjectSettings.get_setting("rendering/renderer/rendering_method"))
 	for view in ["diner","dialogue","wheel","map","sunset","marina","night"]:
 		game.missions.message = ""
 		game.combat.wheel = false
