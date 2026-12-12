@@ -117,3 +117,6 @@ func tick(dt: float) -> void:
 func sync() -> void:
 	position = Vector3(pos.x,0.08+altitude+spring,pos.y)
 	rotation = Vector3(spring*0.45,heading,tilt)
+
+func sleeping() -> bool:
+	return wreck or (pilot.is_empty() and velocity == Vector2.ZERO and health > 48 and cooldown <= 0.0 and absf(bounce)+absf(spring) < 0.001)

@@ -22,6 +22,6 @@ void fragment() {
 	ALBEDO = c;
 }
 void light() {
-	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * (LIGHT_IS_DIRECTIONAL ?
+	DIFFUSE_LIGHT += LIGHT_COLOR * (LIGHT_IS_DIRECTIONAL ?
 		mix(vec3(0.6,0.52,0.78),vec3(1.0),ATTENUATION)/PI : vec3(ATTENUATION));
 }

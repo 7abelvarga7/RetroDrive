@@ -34,6 +34,7 @@ var people := People.new()
 var effects := Effects.new()
 var audio := Sound.new()
 var cars: Array[Car] = []
+var simulating: Array[Car] = []
 var player: Sprite3D
 var pos := Vector2.ZERO
 var facing := Vector2.DOWN
@@ -294,7 +295,11 @@ func _physics_process(dt: float) -> void:
 		pos = island.resolve(pos+walk*speed*dt,0.32,pos) if walk != Vector2.ZERO else pos
 		People.pose(player,pos,facing,walk.length()*speed,clock,combat.aiming)
 	traffic.update(self,dt)
+	simulating.clear()
 	for car in cars:
+		if car.sleeping():
+			continue
+		simulating.append(car)
 		var before := car.pos
 		car.tick(dt)
 		if car.altitude < 1.5 and car.kind != "seaplane" and car.pos != before:
@@ -312,7 +317,7 @@ func _physics_process(dt: float) -> void:
 						audio.play("impact")
 						shake = 2.5
 	_collisions()
-	for car in cars:
+	for car in simulating:
 		car.sync()
 	if riding:
 		pos = riding.pos
@@ -321,12 +326,17 @@ func _physics_process(dt: float) -> void:
 	follow(dt)
 
 func _collisions() -> void:
-	for i in cars.size():
-		var a := cars[i]
+	# Sweep along the highway. Keep stable spawn order for gameplay and the scene tree.
+	var sorted: Array[Car] = cars.duplicate()
+	sorted.sort_custom(_by_x)
+	for i in sorted.size():
+		var a := sorted[i]
 		if a.altitude > 1.5:
 			continue
-		for j in range(i+1,cars.size()):
-			var b := cars[j]
+		for j in range(i+1,sorted.size()):
+			var b := sorted[j]
+			if b.pos.x-a.pos.x > 8.4:
+				break
 			if (a.pilot.is_empty() and b.pilot.is_empty()) or b.altitude > 1.5 or a.pos.distance_squared_to(b.pos) > 70:
 				continue
 			var normal := Vector2.ZERO
@@ -343,6 +353,10 @@ func _collisions() -> void:
 				continue
 			a.pos += normal*overlap*0.51
 			b.pos -= normal*overlap*0.51
+			if a.pilot.is_empty():
+				a.sync()
+			if b.pilot.is_empty():
+				b.sync()
 			var impact := -(a.velocity-b.velocity).dot(normal)
 			if impact > 0:
 				a.velocity += normal*impact*0.68
@@ -357,3 +371,13 @@ func _collisions() -> void:
 				if pos.distance_to(a.pos) < 26:
 					shake = minf(impact*0.15,3)
 					audio.play("impact")
+
+
+func _by_x(a: Car,b: Car) -> bool:
+	return a.pos.x < b.pos.x
+
+func _exit_tree() -> void:
+	# Release transient mesh handles before the 4.3 dummy driver shuts down.
+	if DisplayServer.get_name() == "headless":
+		for child in scene.find_children("*","MeshInstance3D",true,false):
+			child.mesh = null

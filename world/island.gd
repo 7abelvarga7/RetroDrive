@@ -90,9 +90,6 @@ func build(mat: Material) -> void:
 	vegetation.bake(self)
 
 func _coastline() -> void:
-	var ocean := PlaneMesh.new()
-	ocean.size = Vector2(1300,1200)
-	water.mesh = ocean
 	water.position.y = -0.23
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
