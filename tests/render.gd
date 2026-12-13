@@ -272,7 +272,7 @@ func check_window_fill(game: Game) -> void:
 	for dimensions in [Vector2i(1918,998),Vector2i(1366,768),Vector2i(1920,1080)]:
 		root.size = dimensions
 		await RenderingServer.frame_post_draw
-		var extent := root.get_stretch_transform().get_scale()*Vector2(game.pixels.size)
+		var extent: Vector2 = game.get_screen_transform().get_scale()*Vector2(game.pixels.size)
 		print("Window ",root.size," content ",extent)
 		if not extent.is_equal_approx(Vector2(root.size)):
 			push_error("Window has unused borders")
