@@ -14,6 +14,11 @@ var vegetation: Foliage
 var rail := MeshInstance3D.new()
 var rail_progress := 0.0
 var rail_speed := 6.5
+var rail_dwell := 0.0
+var bogies: Array[MeshInstance3D] = []
+var doors: Array[MeshInstance3D] = []
+const WHEELBASE := 8.9
+const DWELL := 2.4
 var spare_cars: Array[Node] = []
 var aboard := false
 var reptiles: Array[MeshInstance3D] = []
@@ -210,11 +215,40 @@ func setup(game: Node) -> void:
 		m.box(Vector3(0,0.22,end*6.58),Vector3(2.51,1.22,0.5),Regions.GLASS,Basis.IDENTITY,Vector2(0.89,0.58))
 		for side: float in [-1,1]:
 			m.box(Vector3(side*0.82,-0.43,end*6.74),Vector3(0.44,0.21,0.23),Regions.LIT if end<0 else Color(1,0.94,0.68,0.22))
-			m.box(Vector3(side*1.328,0.31,end*3.6),Vector3(0.11,1.86,1.35),Regions.TEAL)
-			m.box(Vector3(side*1.39,0.4,end*3.6),Vector3(0.04,0.84,0.92),Regions.GLASS)
+			m.box(Vector3(side*1.351,0.03,end*3.6),Vector3(0.04,2.03,1.48),Color("192441"))
+			m.box(Vector3(side*1.391,1.04,end*3.6),Vector3(0.11,0.09,1.31),Regions.LEMON)
+			m.box(Vector3(side*1.38,-1.01,end*3.6),Vector3(0.19,0.10,1.49),Regions.TEAL)
+			m.box(Vector3(side*1.34,0.58,end*1.72),Vector3(0.035,0.26,2.11),Color("38658a"))
 		m.box(Vector3(0,1.37,end*3),Vector3(1.73,0.24,2.15),Color("8195a7"))
 	rail.mesh = m.build(surface)
 	add_child(rail)
+	# Each door leaf shares its mesh and motion with the other three
+	# corresponding leaves. The coach remains a single rigid body.
+	for direction: float in [-1,1]:
+		m = Geometry.new()
+		for side: float in [-1,1]:
+			for end: float in [-1,1]:
+				var z := end*3.6+direction*0.352
+				m.box(Vector3(side*1.413,0.025,z),Vector3(0.076,1.94,0.684),Regions.TEAL)
+				m.box(Vector3(side*1.46,0.39,z),Vector3(0.029,0.85,0.48),Regions.GLASS)
+				m.box(Vector3(side*1.464,-0.5,z),Vector3(0.031,0.18,0.62),Regions.LEMON)
+		var leaf := MeshInstance3D.new()
+		leaf.mesh = m.build(surface)
+		rail.add_child(leaf)
+		doors.append(leaf)
+	m = Geometry.new()
+	m.box(Vector3.ZERO,Vector3(1.88,0.29,1.77),Regions.GLASS)
+	for side: float in [-1,1]:
+		m.box(Vector3(side*0.775,-0.18,0),Vector3(0.34,0.41,1.52),Color("29314a"))
+		for end: float in [-1,1]:
+			m.box(Vector3(side*0.94,-0.11,end*0.46),Vector3(0.17,0.30,0.34),Color("627492"))
+	var chassis := m.build(surface)
+	for i in 2:
+		var bogie := MeshInstance3D.new()
+		bogie.mesh = chassis
+		rail.add_child(bogie)
+		bogies.append(bogie)
+	_train_pose()
 	m = Geometry.new()
 	m.box(Vector3.ZERO,Vector3(0.92,0.5,2.7),Color("3b6339"),Basis.IDENTITY,Vector2(0.72,0.63))
 	m.box(Vector3(0,0,1.42),Vector3(0.64,0.35,1.18),Color("507735"))
@@ -309,6 +343,9 @@ func transit(game: Node) -> bool:
 		var station: Vector2 = Regions.RAIL[i]
 		if station.distance_to(game.pos)<6:
 			rail_progress = Regions.station_distance(i)
+			rail_dwell = DWELL
+			rail_speed = 0
+			_train_pose()
 			aboard = true
 			game.player.hide()
 			return true
@@ -327,18 +364,8 @@ func update(game: Node,dt: float) -> void:
 		next_traffic = 0.48
 		_frontages(game)
 		_coastal_traffic(game)
-	var to_stop := INF
-	for i in 4:
-		to_stop = minf(to_stop,absf(wrapf(rail_progress-Regions.station_distance(i),-Regions.LAP*0.5,Regions.LAP*0.5)))
-	rail_speed = move_toward(rail_speed,lerpf(6.5,19,smoothstep(4,36,to_stop)),dt*6.8)
-	rail_progress = fposmod(rail_progress+dt*rail_speed,Regions.LAP)
-	# A rigid coach rides on two bogies. Their chord eases yaw through arc joins.
-	var front := Regions.track(rail_progress+4.45).origin
-	var back := Regions.track(rail_progress-4.45).origin
-	var centerline := (front+back)*0.5
-	rail.position = Vector3(centerline.x,9.72,centerline.y)
-	rail.rotation.y = atan2(front.x-back.x,front.y-back.y)
-	if aboard: game.pos = centerline
+	_advance_train(dt)
+	if aboard: game.pos = Vector2(rail.position.x,rail.position.z)
 	for i in reptiles.size():
 		var x: float = -795+i*83+sin(game.clock*0.64+i)*17
 		var pos := Vector2(x,Regions.river(x)+sin(game.clock+i)*7)
@@ -348,6 +375,48 @@ func update(game: Node,dt: float) -> void:
 		if not game.riding and game.pos.distance_to(pos)<2 and game.knocked_down<=0:
 			game.hurt(12)
 			game.knocked_down = 1.0
+
+func _advance_train(dt: float) -> void:
+	if rail_dwell>0.0:
+		rail_dwell = maxf(0,rail_dwell-dt)
+	elif dt>0:
+		var remaining := Regions.LAP
+		var station := 0.0
+		for i in Regions.RAIL.size():
+			var at := Regions.station_distance(i)
+			var distance := fposmod(at-rail_progress,Regions.LAP)
+			if distance>0.0 and distance<remaining:
+				station = at
+				remaining = distance
+		# Approach each platform on a braking curve, then pull away from
+		# rest. Integrating the mean velocity avoids a final lurch.
+		var target := minf(19.0,sqrt(2.0*3.6*remaining))
+		var speed := move_toward(rail_speed,target,dt*(4.0 if target<rail_speed else 3.0))
+		var distance := (rail_speed+speed)*0.5*dt
+		if distance>=remaining:
+			rail_progress = station
+			rail_speed = 0.0
+			rail_dwell = DWELL
+		else:
+			rail_progress = fposmod(rail_progress+distance,Regions.LAP)
+			rail_speed = speed
+	_train_pose()
+
+func _train_pose() -> void:
+	# The running gear pivots independently on the guideway. The cabin
+	# follows the chord, so it eases into and out of every bend.
+	var front := Regions.track(rail_progress+WHEELBASE*0.5)
+	var back := Regions.track(rail_progress-WHEELBASE*0.5)
+	var centerline := (front.origin+back.origin)*0.5
+	var axis := front.origin-back.origin
+	rail.position = Vector3(centerline.x,9.94,centerline.y)
+	rail.rotation.y = atan2(axis.x,axis.y)
+	var openness := smoothstep(0.10,0.57,minf(rail_dwell,DWELL-rail_dwell))
+	for i in 2:
+		var track := front if i==0 else back
+		bogies[i].position = rail.transform.inverse()*Vector3(track.origin.x,8.52,track.origin.y)
+		bogies[i].rotation.y = atan2(track.x.x,track.x.y)-rail.rotation.y
+		doors[i].position.z = (-0.62 if i==0 else 0.62)*openness
 
 func _market(game: Node) -> void:
 	var c: Vector2 = Regions.Terrain.towns[town_name]

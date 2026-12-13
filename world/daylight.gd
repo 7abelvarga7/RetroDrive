@@ -12,8 +12,14 @@ var lamps: Array[OmniLight3D] = []
 var headlights: Array[SpotLight3D] = []
 var refresh := 0.0
 var selected: Array[Vector3] = []
+var lamp_grid := {}
+const LIGHT_CELL := 40.0
 
 func setup(game: Node) -> void:
+	for point: Vector3 in game.island.lamps:
+		var cell := Vector2i((Vector2(point.x,point.z)/LIGHT_CELL).floor())
+		if not lamp_grid.has(cell): lamp_grid[cell] = []
+		lamp_grid[cell].append(point)
 	water.shader = preload("res://art/ocean.gdshader")
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -75,9 +81,11 @@ func update(game: Node,dt: float) -> void:
 		var near: Array[Vector3] = []
 		var focus := Vector3(game.pos.x,0,game.pos.y)
 		if night > 0.08:
-			for p: Vector3 in game.island.lamps:
-				if p.distance_squared_to(focus) < 1350:
-					near.append(p)
+			var cell := Vector2i((game.pos/LIGHT_CELL).floor())
+			for x in range(cell.x-1,cell.x+2):
+				for z in range(cell.y-1,cell.y+2):
+					for p: Vector3 in lamp_grid.get(Vector2i(x,z),[]):
+						if p.distance_squared_to(focus)<1350: near.append(p)
 			near.sort_custom(func(a: Vector3,b: Vector3) -> bool: return a.distance_squared_to(focus) < b.distance_squared_to(focus))
 		selected.clear()
 		for p in near:
@@ -96,7 +104,9 @@ func update(game: Node,dt: float) -> void:
 			var point: Vector3 = waiting.pop_front()
 			lamp.position = point
 			var pier := absf(point.x)<167 and point.z< -94 and point.z> -137
-			lamp.light_color = Color("63ffcc") if pier else (Color("ff82af") if point.y < 3.9 else Color("ffe295"))
+			var tone := Color("63ffcc") if pier else (Color("ff82af") if point.y < 3.9 else Color("ffe295"))
+			lamp.light_color = game.regions.neighborhoods.entry_colors.get(point,tone)
+			lamp.omni_range = 6.2 if game.regions.neighborhoods.entry_colors.has(point) else 10.5
 			lamp.visible = true
 		if lamp.visible:
 			lamp.light_energy = move_toward(lamp.light_energy,2.25*night,dt*9)

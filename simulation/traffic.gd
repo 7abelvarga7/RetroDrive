@@ -13,6 +13,7 @@ var dining: Array[Car] = []
 var routes: Array[PackedVector2Array] = []
 var sidewalks := {}
 var walkers: Array[Dictionary] = []
+var crossing_now := PackedVector2Array()
 var rng := RandomNumberGenerator.new()
 
 # Cut each intersection corner with a quadratic Bezier arc tangent to both lanes.
@@ -293,6 +294,7 @@ func _pass(game: Node,npc: Dictionary,dir: Vector2) -> Vector2:
 
 func _arrive(npc: Dictionary) -> void:
 	var previous: Vector2 = npc.last
+	npc.erase("crossing")
 	npc.last = npc.next
 	if npc.has("route"):
 		npc.index = (npc.index+1)%npc.route.size()
@@ -314,6 +316,40 @@ func _arrive(npc: Dictionary) -> void:
 		if choices.size()>1: choices.erase(previous)
 		npc.next = choices[npc.rhythm.randi()%choices.size()]
 
+func _street_speed(car: Car,speed: float) -> float:
+	var limit := junctions.cap(car,speed)
+	if limit<=0: return 0
+	var forward := car.forward()
+	# A walker already in the road retains priority through a signal
+	# change. This also covers the unsignalled outer corners.
+	for person: Vector2 in crossing_now:
+		var diff := person-car.pos
+		if diff.length_squared()>400 or absf(diff.cross(forward))>car.radius+0.83: continue
+		var ahead := diff.dot(forward)
+		if ahead>0:
+			var gap := maxf(0,ahead-car.radius-car.half_axis-1.28)
+			limit = minf(limit,sqrt(18*gap))
+	return limit
+
+func _reaction(npc: Dictionary,car: Car) -> bool:
+	var diff: Vector2 = npc.pos-car.pos
+	if diff.length_squared()>70 or car.velocity.length_squared()<8: return false
+	if absf(car.position.y-npc.sprite.position.y)>1.6: return false
+	var direction := car.velocity.normalized()
+	if diff.dot(direction)<=0 or absf(diff.cross(direction))>car.radius+0.49: return false
+	# Use the nearest point of the chassis, not a bus-length circle.
+	var axis := car.forward()
+	var on_body := axis*clampf(diff.dot(axis),-car.half_axis,car.half_axis)
+	var hit := diff.distance_to(on_body)<car.radius+0.23
+	if npc.fear<=0:
+		npc.escape = direction.orthogonal()*(1 if diff.dot(direction.orthogonal())>0 else -1)
+		npc.fear = 0.8
+	# A continuing threat must not restart the cower animation every tick.
+	if hit or diff.dot(direction)-car.half_axis-car.radius<car.velocity.length()*0.48:
+		npc.fear = minf(npc.fear,0.59)
+	if hit: npc.down = 4.5
+	return hit
+
 func update(game: Node,dt: float) -> void:
 	junctions.tick(game.clock)
 	if not game.riding and game.health<100 and game.health>0 and game.wanted.stars==0 and game.pos.distance_squared_to(Vector2(252,-575))<42:
@@ -327,6 +363,10 @@ func update(game: Node,dt: float) -> void:
 		if actor.ttl<=0 and actor.pos.distance_squared_to(game.pos)>1800 and actor!=game.sandbox.witness:
 			recycle(actor.sprite)
 			walkers.remove_at(i)
+	crossing_now.clear()
+	for walker in walkers:
+		if walker.get("crossing",false) and not walker.get("off_shift",false):
+			crossing_now.append(walker.pos)
 	index_cars(game.cars)
 	for car: Car in game.cars:
 		if car.pilot == "ferry":
@@ -338,7 +378,7 @@ func update(game: Node,dt: float) -> void:
 		elif car.pilot=="coast":
 			steer(car,dt,game.cars,junctions.cap(car,14.0),false,near_cars(car.pos))
 		elif car.pilot=="line":
-			steer(car,dt,game.cars,junctions.cap(car,junctions.bus_speed(car,dt)),true,near_cars(car.pos))
+			steer(car,dt,game.cars,_street_speed(car,junctions.bus_speed(car,dt)),true,near_cars(car.pos))
 		elif car.pilot=="response":
 			steer(car,dt,game.cars,junctions.cap(car,10.5),true,near_cars(car.pos))
 		elif car.pilot == "diner":
@@ -351,7 +391,7 @@ func update(game: Node,dt: float) -> void:
 			elif game.sandbox.red and absf(car.pos.y)<8 and absf(absf(wrapf(car.pos.x,-50,50))-40)<1.5:
 				car.velocity = Vector2.ZERO
 			else:
-				steer(car,dt,game.cars,junctions.cap(car,10.2),true,near_cars(car.pos))
+				steer(car,dt,game.cars,_street_speed(car,10.2),true,near_cars(car.pos))
 	for npc: Dictionary in walkers:
 		var sprite: Sprite3D = npc.sprite
 		var distance: float = npc.pos.distance_squared_to(game.pos)
@@ -364,19 +404,9 @@ func update(game: Node,dt: float) -> void:
 		npc.fear = maxf(0,npc.fear-dt)
 		if sprite.visible and npc.down <= 0:
 			for car in near_cars(npc.pos):
-				if absf(car.position.y-npc.sprite.position.y) > 1.6 or car.velocity.length_squared() < 8:
-					continue
-				var diff: Vector2 = npc.pos-car.pos
-				if diff.length_squared() > 70:
-					continue
-				var f := car.velocity.normalized()
-				if absf(diff.cross(f)) < 1.65 and diff.dot(f) > 0:
-					npc.fear = 0.8
-					npc.escape = f.orthogonal()*(1 if diff.dot(f.orthogonal()) > 0 else -1)
-					if diff.length() < car.half_axis+car.radius+0.2:
-						npc.down = 4.5
-						if car == game.riding:
-							game.hit_pedestrian()
+				if _reaction(npc,car):
+					if car==game.riding: game.hit_pedestrian()
+					break
 		if fearful and npc.pos.distance_squared_to(game.pos) < 36:
 			npc.fear = 1.25
 			npc.escape = game.pos.direction_to(npc.pos)
@@ -421,8 +451,12 @@ func update(game: Node,dt: float) -> void:
 		elif not npc.has("destination") and npc.pause>0 and npc.fear<=0 and speed<0.1:
 			dir = npc.look
 			action = npc.activity
-		if npc.down<=0 and npc.fear<=0 and not npc.has("patrol") and not npc.has("destination") and not npc.has("seat") and npc.last.distance_to(npc.next)<=20:
-			speed = 0 if junctions.wait_to_cross(npc) else maxf(speed,2.45)
+		if npc.down<=0 and npc.fear<=0 and not npc.has("patrol") and not npc.has("destination") and not npc.has("seat") and not npc.has("ttl") and junctions.crossing_leg(npc.last,npc.next):
+			if junctions.wait_to_cross(npc):
+				speed = 0
+			else:
+				npc.crossing = true
+				speed = maxf(speed,2.45)
 			action = ""
 		if sprite.visible: sprite.set_meta("gesture",action)
 		var before: Vector2 = npc.pos

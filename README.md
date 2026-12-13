@@ -57,9 +57,9 @@ Press **M** to see the entire island chain. A cyan line follows the road network
 ## City routes and scenery
 
 - Press **M** then **Space** for the Key Lento map. The orange lines show two bus circuits. Select a gold stop and press **F** or D-pad up while on foot to travel. The same stops appear at high atlas zoom. Pursuits and active jobs restrict travel.
-- Buses dwell at six stops. The traffic lights share a 38-second cycle with a pedestrian crossing interval. The train follows the rail curve using front and rear wheel positions.
+- Buses dwell at six stops. The traffic lights share a 38-second cycle with a pedestrian crossing interval. The monorail slows at all four stations and opens its doors while stopped. Its front and rear bogies pivot independently on curves.
 - Look for the two stepped promenades on the south beach, service courts behind the shops and the raised hairpins north of Pinecrest. The hospital entrance restores health while on foot with no wanted stars. The new paramedic and brush trucks support the existing rescue jobs.
-- Breakable bins, bags, wooden fences, barriers and beach furniture leave the collision grid on impact. Debris, pedestrians and unclaimed traffic reuse scene nodes. Foliage uses sharp-edged cutouts. Opaque pixels conceal actors at every camera distance.
+- Breakable bins, bags, wooden fences, barriers and beach furniture leave the collision grid on impact. Debris, pedestrians and unclaimed traffic reuse scene nodes. Regional trees and shrubs share a nearest-filtered atlas and one foliage batch per cell. Opaque leaves conceal actors at every camera distance.
 
 ## The Weight of No Chains
 

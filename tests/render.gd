@@ -172,7 +172,11 @@ func occlusion(game: Game) -> void:
 	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	game.scene.add_child(wall)
 	wall.transform = Transform3D(game.camera.basis,game.ground(game.pos)+game.camera.basis.z*8)
-	for cover: String in ["open","wall","banyan"]:
+	var regional := MultiMeshInstance3D.new()
+	regional.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	game.scene.add_child(regional)
+	var test_cell := Vector2i(9000,9000)
+	for cover: String in ["open","wall","banyan","regional"]:
 		var covered := cover!="open"
 		if cover=="banyan":
 			# Put a dense part of the actual crown in front of both actors.
@@ -180,7 +184,9 @@ func occlusion(game: Game) -> void:
 			wall.mesh = game.island.vegetation.mesh_for("banyan")
 			wall.position -= game.camera.basis.y*7.5
 			wall.scale = Vector3.ONE*60
-		wall.visible = covered
+		if cover=="regional":
+			regional.multimesh = game.island.vegetation.region_batch(test_cell,{"banyan":[wall.transform]})
+		wall.visible = covered and cover!="regional"
 		car.hide()
 		game.player.hide()
 		var background := await _center_frame(game)
@@ -198,7 +204,9 @@ func occlusion(game: Game) -> void:
 	game.cars.erase(car)
 	car.free()
 	wall.free()
-	print("Occlusion compared player and car against open, wall and banyan backgrounds")
+	regional.free()
+	game.island.vegetation.unregister(test_cell)
+	print("Occlusion compared player and car against open, wall, banyan and streamed atlas backgrounds")
 
 func story_views() -> void:
 	var game: Game = Scene.instantiate()

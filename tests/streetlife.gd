@@ -9,6 +9,9 @@ func verify(g: Game,check: Callable) -> void:
 	_traffic(g,check)
 	_streets(g,check)
 	_buildings(g,check)
+	_lamps(g,check)
+	_crowds(g,check)
+	_train(g,check)
 
 func _cast(g: Game,check: Callable) -> void:
 	var hero := g.People.rig_for(g.player)
@@ -179,3 +182,111 @@ func _buildings(g: Game,check: Callable) -> void:
 				if p.distance_to(p.clamp(wall.position,wall.end))+0.001<Foliage.setback(kind,xf.basis.x.length()): safe = false
 			count+=1
 	check.call(count>50 and safe,"upright trees and clearance from roofs")
+
+func _lamps(g: Game,check: Callable) -> void:
+	# A lamp in the air can pass the overall bounding-box test. Check the
+	# surface immediately behind each lens, including the wing and spare.
+	for kind: String in g.fleet.registry:
+		var spec: Dictionary = g.fleet.registry[kind]
+		if not spec.has("model") or spec.type=="boat": continue
+		var faces := g.fleet.model(kind,1).get_faces()
+		for rear in [false,true]:
+			var light := g.fleet.lens(kind,rear)
+			var ray := Vector3.BACK*(-1 if rear else 1)
+			var seated := false
+			for j in range(0,faces.size(),3):
+				if Geometry3D.segment_intersects_triangle(light+ray*0.055,light-ray*0.118,faces[j],faces[j+1],faces[j+2])!=null:
+					seated = true
+					break
+			check.call(seated,"lamp connects to actual body "+kind+(" rear" if rear else " front"))
+	var layout := g.regions.neighborhoods
+	var aligned := true
+	var colors := {}
+	var count := 0
+	for rows: Array in layout.parcels.values():
+		for parcel: Array in rows:
+			if parcel[1] not in ["garage","shop","hotel"]: continue
+			var frame: Transform2D = parcel[0]
+			var key := Facade.address(frame.origin)
+			var style := Facade.facade_style(key,parcel[2])
+			var lamp := frame*Vector2(Facade.entry_x(parcel[1],key,style),5.47)
+			var point := Vector3(lamp.x,2.38,lamp.y)
+			if not layout.entry_colors.has(point): aligned = false
+			else: colors[layout.entry_colors[point]] = true
+			var cell := Vector2i((lamp/g.daylight.LIGHT_CELL).floor())
+			if point not in g.daylight.lamp_grid.get(cell,[]): aligned = false
+			count+=1
+	check.call(aligned and count>350 and colors.size()>=5,"varied lamp colors at actual shop entrances")
+
+func _crowds(g: Game,check: Callable) -> void:
+	var ai := g.traffic
+	ai.index_cars(g.cars)
+	var valid := true
+	for actor in g.cars:
+		var local := ai.near_cars(actor.pos)
+		for car in g.cars:
+			if actor.pos.distance_squared_to(car.pos)<=324 and car not in local: valid = false
+	check.call(valid,"nearby traffic includes every candidate across grid edges")
+	var signals := ai.junctions
+	check.call(not signals.approach(Vector2(50,60),Vector2.UP) and signals.approach(Vector2(50,60),Vector2.DOWN),"T signal faces approaching traffic")
+	check.call(not signals.crossing_leg(Vector2(44,65.85),Vector2(56,65.85)) and signals.crossing_leg(Vector2(44,54.15),Vector2(56,54.15)),"outside kerb stays on sidewalk")
+	var crossing := {"last":Vector2(44,-9.5),"next":Vector2(44,9.5),"pos":Vector2(44,-9.39),"crossing":true}
+	var time := signals.time
+	signals.tick(29.1)
+	check.call(not signals.wait_to_cross(crossing),"finish crossing after release interval")
+	signals.tick(time)
+	var bus := Game.Car.new()
+	bus.setup(g.fleet,"metro",Vector2.ZERO,0,1)
+	bus.velocity = Vector2.DOWN*6
+	var npc := {"sprite":g.player,"pos":Vector2(0,7.9),"fear":0.0,"down":0.0}
+	bus.position.y = g.player.position.y
+	ai._reaction(npc,bus)
+	npc.fear = 0.5
+	ai._reaction(npc,bus)
+	check.call(npc.fear<=0.6 and npc.down==0,"approaching traffic cannot lock a pedestrian in a cower")
+	ai.crossing_now.append(Vector2(0,5.5))
+	check.call(ai._street_speed(bus,10.0)==0,"yield to walker in front of bus")
+	ai.crossing_now.clear()
+	bus.mesh = null
+	bus.free()
+	var species := {}
+	for tile: Color in g.island.vegetation.tiles.values(): species[tile] = true
+	var grouped := true
+	for node: Node in g.stream.active.values():
+		if node.get_child_count()>2: grouped = false
+	check.call(grouped and species.size()==Foliage.HEIGHTS.size(),"one vegetation batch per cell with a distinct tile per species")
+
+func _train(g: Game,check: Callable) -> void:
+	var stream := g.stream
+	var prior := Vector3(stream.rail_progress,stream.rail_speed,stream.rail_dwell)
+	stream.rail_progress = 0
+	stream.rail_speed = 6.5
+	stream.rail_dwell = 0
+	stream._train_pose()
+	var stops := {}
+	var smooth := true
+	var attached := true
+	var open := false
+	for frame in 5400:
+		var previous := stream.rail.transform
+		var speed := stream.rail_speed
+		stream._advance_train(1.0/60)
+		if previous.origin.distance_to(stream.rail.position)>0.32 or previous.basis.z.angle_to(stream.rail.basis.z)>0.018 or absf(speed-stream.rail_speed)>0.26:
+			smooth = false
+		if stream.rail_dwell>0:
+			stops[stream.rail_progress] = true
+			if stream.rail_speed!=0: smooth = false
+		if stream.doors[1].position.z>0.01:
+			if stream.rail_speed>0: smooth = false
+			open = true
+		if frame%7==0:
+			for i in 2:
+				var track := g.regions.track(stream.rail_progress+(4.45 if i==0 else -4.45))
+				var bogie := stream.rail.transform*stream.bogies[i].transform
+				if Vector2(bogie.origin.x,bogie.origin.z).distance_to(track.origin)>0.002 or Vector2(bogie.basis.z.x,bogie.basis.z.z).dot(track.x)<0.9999: attached = false
+	check.call(smooth and stops.size()==4 and open,"one lap with four station stops and no door motion in transit")
+	check.call(attached,"both train bogies track the guideway independently")
+	stream.rail_progress = prior.x
+	stream.rail_speed = prior.y
+	stream.rail_dwell = prior.z
+	stream._train_pose()

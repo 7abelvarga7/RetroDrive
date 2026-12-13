@@ -32,6 +32,21 @@ static func wash(base: Color,key: int) -> Color:
 static func facade_style(key: int,serial: int) -> int:
 	return posmod(key/17+serial*3,8)
 
+# Generate both the facade mesh and the street light from a single address.
+static func address(at: Vector2) -> int:
+	return posmod(hash(Vector2i(at.round())),999983)
+
+static func entry_x(kind: String,key: int,variant: int) -> float:
+	var side := -1.0 if key%2 else 1.0
+	if kind=="garage": return 0.0 if variant%3==0 else -3.92*side
+	if kind in ["shop","hotel"]: return side*[0.0,2.62,3.92,1.35][variant%4]
+	return -1.25+side*(0.34+0.54*(variant%4))
+
+static func entry_light(kind: String,key: int,variant: int) -> Color:
+	if kind not in ["shop","hotel","garage"]: return Color("ffcf87")
+	var tint: Color = TRIM[(key/7+variant)%TRIM.size()]
+	return tint.lerp(CREAM,0.38)
+
 var plants: Array
 
 func _pos(x: float,y: float,z: float) -> Vector3:
@@ -53,7 +68,7 @@ func bake(geo: Geometry,poses: Array,parcel: Array) -> void:
 	frame = parcel[0]
 	rot = Basis(Vector3.UP,-frame.get_rotation())
 	var kind: String = parcel[1]
-	seed_id = posmod(hash(Vector2i(frame.origin.round())),999983)
+	seed_id = address(frame.origin)
 	biome = parcel[3]
 	var highway: bool = parcel[4]
 	style = facade_style(seed_id,parcel[2])
@@ -115,7 +130,7 @@ func _home(kind: String,paint: Color,roof: Color) -> void:
 	var stilt := kind=="stilt"
 	var rustic := kind=="lodge" or stilt
 	if rustic: paint = paint.lerp(wash(Color("ba724e"),seed_id),0.58)
-	var door := -1.25+mirror*(0.34+0.54*(style%4))
+	var door := entry_x(kind,seed_id,style)
 	var porch := minf(3.05+(seed_id/31)%5*0.52,2*(4.45-absf(door+1.25)))
 	var base := 1.1 if stilt else 0.29
 	_pave(5.8,5,3.47,11.52,0.042,Color("b59d86") if rustic else WALK)
@@ -150,6 +165,7 @@ func _home(kind: String,paint: Color,roof: Color) -> void:
 	_box(door,base+1.18,4.58,1.26,2.36,0.22,roof.darkened(0.24))
 	_box(door,base+1.74,4.71,0.84,0.73,0.06,LIGHT)
 	_box(door+0.43,base+1.15,4.73,0.12,0.12,0.12,CREAM)
+	_box(door,base+2.39,4.75,0.56,0.16,0.22,LIGHT)
 	var eave := base+3.12
 	_box(-1.25,eave,0,10.4,0.23,9.85,CREAM)
 	if style in [2,5,7]:
@@ -188,8 +204,7 @@ func _store(kind: String,paint: Color,accent: Color) -> void:
 	var floors := 1+seed_id%3 if kind=="hotel" else 0
 	var h := 3.84+floors*3.06+0.16*(seed_id%4)
 	var stone: Color = STONE[(seed_id/41)%STONE.size()]
-	var entrance: float = mirror*[0.0,2.62,3.92,1.35][style%4]
-	if garage: entrance = 0.0 if style%3==0 else -3.92*mirror
+	var entrance := entry_x(kind,seed_id,style)
 	_pave(0,7.22,12.8,6.56,0.046,Color("a69b91") if not garage else Color("87818a"))
 	for x in [-5.85,-1.95,1.95,5.85]: _pave(x,8.0,0.11,4.69,0.055,CREAM)
 	_box(0,h/2,0,12,h,9,paint)
@@ -246,6 +261,7 @@ func _store(kind: String,paint: Color,accent: Color) -> void:
 	_box(entrance,1.28,4.67,1.66,2.55,0.26,INK)
 	_box(entrance,1.61,4.82,1.47,1.64,0.06,Color("54929e"))
 	_box(entrance+0.52,1.21,4.91,0.084,0.49,0.09,CREAM)
+	_box(entrance,2.48,4.87,1.31,0.123,0.18,Color(entry_light(kind,seed_id,style),0.30))
 	if not garage:
 		if style%3==0:
 			for i in 13: _box(i*0.91-5.46,2.78,5.12,0.91,0.32,1.4,CREAM if i%2 else accent)

@@ -237,6 +237,12 @@ func _roads() -> void:
 				paving(x+side*5.84,z,2.4,46,0.034,Color("e7d4ae"))
 			for i in 7:
 				paving(x,z-18+i*6,0.14,3,0.054,YELLOW)
+		# Crosswalks follow the same three arms as the sidewalk graph.
+		for end: int in [-1,1]:
+			for i in 9:
+				if absi(x)<150: paving(x-4+i,end*54.15,0.45,1.44,0.058,CREAM)
+				for side: int in [-1,1]:
+					if absi(x+side*6)<150: paving(x+side*6,end*60-4+i,1.42,0.45,0.058,CREAM)
 		for z in [-9,9]:
 			for i in 9:
 				paving(x-4+i,z,0.48,1.56,0.058,CREAM)

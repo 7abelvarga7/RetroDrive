@@ -32,6 +32,7 @@ func canopy_clear(p: Vector2,margin: float) -> bool:
 
 
 var lighting: Array[Vector3] = []
+var entry_colors := {}
 var plan: Streets
 var count := 0
 var roadside := 0
@@ -170,9 +171,13 @@ func _lot(p: Vector2,out: Vector2,half: float,serial: int,highway: bool) -> void
 		if shop or serial%2:
 			var lamp := frame*Vector2(-6.92,11.8)
 			lighting.append(Vector3(lamp.x,4.25,lamp.y))
-	if shop:
-		var bulb := c+front*5.7
-		lighting.append(Vector3(bulb.x,3.5,bulb.y))
+	var address := Facade.address(c)
+	if shop or address%3==0:
+		var variant := Facade.facade_style(address,serial)
+		var bulb := frame*Vector2(Facade.entry_x(kind,address,variant),5.47)
+		var point := Vector3(bulb.x,2.38 if shop else 2.7,bulb.y)
+		lighting.append(point)
+		entry_colors[point] = Facade.entry_light(kind,address,variant)
 	if serial%4!=0:
 		var bay: Vector2 = frame*(Vector2(3.9,7.7) if shop else Vector2(5.75,3.4))
 		var cell := _key(bay)

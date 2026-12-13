@@ -18,7 +18,7 @@ static func bend(p: Vector2) -> bool:
 static func approach(p: Vector2,incoming: Vector2) -> bool:
 	# The two outer lanes turn together. On a T the missing arm has no signal.
 	if bend(p): return false
-	return absf(p.x)>150 or absf(p.y)!=60 or incoming.y*p.y<=0
+	return absf(p.x)>150 or absf(p.y)!=60 or incoming.y*p.y>=0
 var time := 0.0
 var state := -1
 
@@ -118,10 +118,15 @@ func cap(car: Node,speed: float) -> float:
 		return minf(speed,sqrt(15*maxf(0,gap)))
 	return speed
 
+static func crossing_leg(a: Vector2,b: Vector2) -> bool:
+	# The short links around the outside of a bend or a T stay on the
+	# pavement. Only the inner arms actually cross the carriageway.
+	if a.distance_squared_to(b)>400: return false
+	return absf(a.x)<=150 if a.x==b.x else absf(a.y)<=60
+
 func wait_to_cross(npc: Dictionary) -> bool:
-	if npc.has("destination") or npc.has("patrol") or npc.has("seat"): return false
-	var leg: Vector2 = npc.next-npc.last
-	if leg.length()>20 or npc.pos.distance_to(npc.last)>0.36: return false
+	if npc.has("destination") or npc.has("patrol") or npc.has("seat") or npc.get("crossing",false): return false
+	if not crossing_leg(npc.last,npc.next) or npc.pos.distance_to(npc.last)>0.36: return false
 	# Only release a new crossing with enough clearance for the slowest walker.
 	var phase := fposmod(time,CYCLE)
 	return phase<27 or phase>28.95
