@@ -133,11 +133,11 @@ static func beam_range(island: Node,origin: Vector2,dir: Vector2) -> float:
 func align_headlights(game: Node) -> void:
 	var drivers: Array[Car] = []
 	if night > 0.08:
-		if game.riding and not game.riding.wreck and not game.riding.flying:
+		if game.riding and game.riding.visible and not game.riding.wreck and not game.riding.flying and game.riding.category!="boat":
 			drivers.append(game.riding)
 		var nearby: Array[Car] = []
 		for car: Car in game.cars:
-			if car!=game.riding and not car.wreck and not car.flying and not car.pilot.is_empty() and car.visible and car.pos.distance_squared_to(game.pos)<1600:
+			if car!=game.riding and not car.pilot.is_empty() and not car.wreck and not car.flying and car.category!="boat" and car.visible and car.pos.distance_squared_to(game.pos)<1600:
 				nearby.append(car)
 		nearby.sort_custom(func(a: Car,b: Car) -> bool: return a.pos.distance_squared_to(game.pos)<b.pos.distance_squared_to(game.pos))
 		for car in nearby:

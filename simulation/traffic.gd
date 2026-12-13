@@ -122,6 +122,42 @@ func eject(game: Node,car: Car) -> void:
 	car.door_open = false
 	car.dwell = 0.0
 
+# The longest steering lookahead is 18 m. Rebuild once after streaming,
+# before cars move. Keep distant cars available for long predictive bypasses.
+const BLOCK := 20.0
+var blocks := {}
+var neighbours := {}
+var local_pool: Array[Array] = []
+var pool_used := 0
+
+func _bucket() -> Array[Car]:
+	if pool_used == local_pool.size():
+		var bucket: Array[Car] = []
+		local_pool.append(bucket)
+	pool_used += 1
+	return local_pool[pool_used-1]
+
+func index_cars(cars: Array[Car]) -> void:
+	for i in pool_used: local_pool[i].clear()
+	pool_used = 0
+	blocks.clear()
+	neighbours.clear()
+	for car in cars:
+		var cell := Vector2i((car.pos/BLOCK).floor())
+		if not blocks.has(cell): blocks[cell] = _bucket()
+		blocks[cell].append(car)
+
+func near_cars(pos: Vector2) -> Array[Car]:
+	var cell := Vector2i((pos/BLOCK).floor())
+	if neighbours.has(cell): return neighbours[cell]
+	var around := _bucket()
+	for x in range(cell.x-1,cell.x+2):
+		for y in range(cell.y-1,cell.y+2):
+			var key := Vector2i(x,y)
+			if blocks.has(key): around.append_array(blocks[key])
+	neighbours[cell] = around
+	return around
+
 static func _bypass(car: Car,obstacle: Car,cars: Array[Car]) -> Vector2:
 	var f := car.forward()
 	for side in [f.orthogonal(),-f.orthogonal()]:
@@ -136,7 +172,7 @@ static func _bypass(car: Car,obstacle: Car,cars: Array[Car]) -> Vector2:
 		if clear: return car.pos.direction_to(pass_at+f*0.4)
 	return Vector2.ZERO
 
-static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, loop := true) -> void:
+static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, loop := true, nearby: Array[Car] = []) -> void:
 	var obeying_stop := target_speed<0.5
 	var path := car.path
 	if path.is_empty() or car.wreck or car.health <= 0:
@@ -158,7 +194,8 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 	var f := car.forward()
 	# Scripted chases intentionally close the gap for contact beats.
 	var ambient := car.pilot in ["traffic","coast","line","response"]
-	for other in cars:
+	var candidates := cars if nearby.is_empty() else nearby
+	for other in candidates:
 		if other == car or other.altitude > 1.5 or absf(other.position.y-car.position.y)>2.3:
 			continue
 		var d := other.pos-car.pos
@@ -290,6 +327,7 @@ func update(game: Node,dt: float) -> void:
 		if actor.ttl<=0 and actor.pos.distance_squared_to(game.pos)>1800 and actor!=game.sandbox.witness:
 			recycle(actor.sprite)
 			walkers.remove_at(i)
+	index_cars(game.cars)
 	for car: Car in game.cars:
 		if car.pilot == "ferry":
 			if absf(car.pos.x)>245:
@@ -298,13 +336,13 @@ func update(game: Node,dt: float) -> void:
 			if car.pos.distance_squared_to(game.pos)<900 and fmod(game.clock,0.15)<dt:
 				game.effects.puff(car.position-car.transform.basis.z*3,Color("d5ffff"),0.46)
 		elif car.pilot=="coast":
-			steer(car,dt,game.cars,junctions.cap(car,14.0),false)
+			steer(car,dt,game.cars,junctions.cap(car,14.0),false,near_cars(car.pos))
 		elif car.pilot=="line":
-			steer(car,dt,game.cars,junctions.cap(car,junctions.bus_speed(car,dt)))
+			steer(car,dt,game.cars,junctions.cap(car,junctions.bus_speed(car,dt)),true,near_cars(car.pos))
 		elif car.pilot=="response":
-			steer(car,dt,game.cars,junctions.cap(car,10.5))
+			steer(car,dt,game.cars,junctions.cap(car,10.5),true,near_cars(car.pos))
 		elif car.pilot == "diner":
-			steer(car,dt,game.cars,6.0,false)
+			steer(car,dt,game.cars,6.0,false,near_cars(car.pos))
 			if car.pos.distance_to(car.path[-1]) < 0.6:
 				car.pilot = ""
 		elif car.pilot == "traffic":
@@ -313,7 +351,7 @@ func update(game: Node,dt: float) -> void:
 			elif game.sandbox.red and absf(car.pos.y)<8 and absf(absf(wrapf(car.pos.x,-50,50))-40)<1.5:
 				car.velocity = Vector2.ZERO
 			else:
-				steer(car,dt,game.cars,junctions.cap(car,10.2))
+				steer(car,dt,game.cars,junctions.cap(car,10.2),true,near_cars(car.pos))
 	for npc: Dictionary in walkers:
 		var sprite: Sprite3D = npc.sprite
 		var distance: float = npc.pos.distance_squared_to(game.pos)
@@ -325,8 +363,8 @@ func update(game: Node,dt: float) -> void:
 		npc.down = maxf(0,npc.down-dt)
 		npc.fear = maxf(0,npc.fear-dt)
 		if sprite.visible and npc.down <= 0:
-			for car: Car in game.cars:
-				if car.position.y-npc.sprite.position.y > 1.6 or car.velocity.length_squared() < 8:
+			for car in near_cars(npc.pos):
+				if absf(car.position.y-npc.sprite.position.y) > 1.6 or car.velocity.length_squared() < 8:
 					continue
 				var diff: Vector2 = npc.pos-car.pos
 				if diff.length_squared() > 70:

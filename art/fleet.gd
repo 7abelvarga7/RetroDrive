@@ -232,25 +232,58 @@ func _plane(m: Geometry) -> void:
 
 # Positive Z in chassis space is the nose. Lens centres also drive the
 # near-field light and beam so a turn cannot separate them from the body.
-static func lens(kind: String) -> Vector3:
+# Half spacing, height and longitudinal lens face, measured after
+# normalization. The bumpers, wing and rear spare are not lamp positions.
+const LIGHTS := {
+	"interceptor":[Vector3(0.61,0.58,1.888),Vector3(0.61,0.69,-2.045)],
+	"patrol4":[Vector3(0.75,0.84,2.219),Vector3(0.88,0.95,-2.389)],
+	"medic":[Vector3(0.79,1.14,3.11),Vector3(0.92,0.85,-3.018)],
+	"brush":[Vector3(0.44,0.97,1.86),Vector3(0.50,0.74,-2.205)],
+	"parcel":[Vector3(0.78,0.94,2.625),Vector3(0.93,1.36,-2.455)],
+	"coral":[Vector3(0.59,0.65,2.06),Vector3(0.64,0.65,-2.055)],
+	"bayline":[Vector3(0.57,0.51,2.36),Vector3(0.61,0.55,-2.335)],
+	"dune":[Vector3(0.65,0.74,2.476),Vector3(0.73,0.78,-2.236)],
+	"sierra":[Vector3(0.67,0.71,2.284),Vector3(0.83,0.89,-2.055)],
+	"orbit":[Vector3(0.51,0.50,1.90),Vector3(0.58,0.63,-1.89)],
+	"lilac":[Vector3(0.48,0.45,1.61),Vector3(0.51,0.58,-1.58)],
+	"pearl":[Vector3(0.66,0.76,2.405),Vector3(0.78,0.58,-2.41)],
+	"arrow":[Vector3(0.61,0.61,1.999),Vector3(0.65,0.64,-2.241)],
+	"sable":[Vector3(0.66,0.55,3.115),Vector3(0.69,0.61,-3.115)],
+	"breeze":[Vector3(0.28,0.47,1.38),Vector3(0.33,0.41,-1.21)],
+	"lagoon":[Vector3(0,1.06,0.821),Vector3(0,0.58,-1.005)],
+	"rio":[Vector3(0,0.98,0.815),Vector3(0,0.96,-1.027)],
+	"monster":[Vector3(0.84,1.43,2.58),Vector3(0.84,1.43,-2.58)],
+	"buggy":[Vector3(0.52,0.81,1.54),Vector3(0.52,0.81,-1.54)],
+	"metro":[Vector3(0.79,0.78,4.44),Vector3(0.96,0.94,-4.44)]
+}
+
+static func lens(kind: String,rear := false) -> Vector3:
+	if kind=="sunliner": kind = "coral"
+	if kind=="surf": kind = "dune"
+	if LIGHTS.has(kind): return LIGHTS[kind][int(rear)]
 	var s: Array = SPECS[kind]
 	var l: float = s[1]
 	var w: float = s[0]
 	var h: float = s[2]
-	match kind:
-		"sable": return Vector3(0.66,0.55,3.115)
-		"sunliner","coral": return Vector3(0.59,0.65,2.06)
-		"breeze": return Vector3(0.28,0.47,1.38)
-		"lagoon": return Vector3(0,1.06,0.821)
-		"rio": return Vector3(0,0.98,0.81)
-		"monster": return Vector3(0.84,1.43,2.58)
-		"buggy": return Vector3(0.52,0.81,1.54)
-	if registry[kind].type=="bike": return Vector3(0,0.78,l*0.42+0.09)
-	if registry[kind].type=="quad": return Vector3(w*0.19,0.78,l*0.42+0.09)
+	if registry[kind].type in ["bike","quad"]:
+		if rear: return Vector3(0,0.69,-l*0.428-0.043)
+		return Vector3(0 if registry[kind].type=="bike" else w*0.19,0.764,l*0.42+0.09)
 	if Modern.SHAPE.has(kind):
 		var belt := h*(0.665 if kind in ["talon","altair","vela"] else 0.606)
-		return Vector3(w*0.306,belt*Modern.SHAPE[kind][5]-0.028,l*0.482)
-	return Vector3(w*0.32,minf(0.85,h*0.445),l*0.5+0.024)
+		if rear: return Vector3(w*0.28,belt*0.74,-l*0.502-0.04)
+		return Vector3(w*0.3175,belt*Modern.SHAPE[kind][5]-0.028,l*0.48)
+	if rear: return Vector3(w*0.34,0.56,-l*0.5-0.031)
+	return Vector3(w*0.34,minf(0.94,h*0.56)*0.79,l*0.5+0.041)
+
+static func beacon_mount(kind: String) -> Vector3:
+	match kind:
+		"interceptor": return Vector3(0.30,1.60,-0.31)
+		"patrol4": return Vector3(0.41,2.36,-0.30)
+		"medic": return Vector3(0.45,2.55,1.76)
+		"brush": return Vector3(0.25,2.38,0.30)
+		"rescue": return Vector3(0.32,1.70,-1.13)
+	var spec: Array = SPECS[kind]
+	return Vector3(0.38,minf(2.0,spec[2])+0.15,spec[1]*0.18 if registry[kind].type=="truck" else -0.1)
 
 func _offroad(m: Geometry,kind: String,c: Color,w: float,l: float,h: float) -> void:
 	var big := kind=="monster"

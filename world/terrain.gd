@@ -70,6 +70,7 @@ static func _static_init() -> void:
 		var p := Vector2(pair[0],pair[1])
 		towns[name] = p
 		_level(p,24)
+	var road_segments: Array[Array] = []
 	for row: Array in data.routes:
 		var path := _curve(row,false)
 		routes.append(path)
@@ -81,12 +82,15 @@ static func _static_init() -> void:
 			var key := Vector2i(((a+b)/256).floor())
 			if not sections.has(key): sections[key] = []
 			var segment := [routes.size()-1,i]
+			# Adjacent lookup cells share the same immutable deck geometry.
+			var span := [a,b,routes.size()-1,i]
+			road_segments.append(span)
 			sections[key].append(segment)
 			for x in range(floori((minf(a.x,b.x)-15)/32),floori((maxf(a.x,b.x)+15)/32)+1):
 				for y in range(floori((minf(a.y,b.y)-15)/32),floori((maxf(a.y,b.y)+15)/32)+1):
 					var k := Vector2i(x,y)
 					if not nearby.has(k): nearby[k] = []
-					nearby[k].append([a,b,routes.size()-1,i])
+					nearby[k].append(span)
 	relief = shore.duplicate()
 	_blur(relief,16)
 	foothills = grades.duplicate()
@@ -99,22 +103,21 @@ static func _static_init() -> void:
 	_grade_hills()
 	# Index exactly the two triangles used by _pave. An arch has one elevation
 	# across its width, even where the coastline changes abruptly underneath.
-	for rows: Array in nearby.values():
-		for row: Array in rows:
-			var a: Vector2 = row[0]
-			var b: Vector2 = row[1]
-			var h0 := deck(a)
-			var h1 := deck(b)
-			row.append(Vector2(h0,h1))
-			if maxf(h0,h1)<=0: continue
-			var path: PackedVector2Array = routes[row[2]]
-			var u := _edge(path,row[3]-1)*6.4
-			var v := _edge(path,row[3])*6.4
-			var tri := Transform2D(b-v-a+u,b+v-a+u,a-u)
-			var other := Transform2D(b+v-a+u,2*u,a-u)
-			if absf(tri.determinant())>0.0001 and absf(other.determinant())>0.0001:
-				row.append(tri.affine_inverse())
-				row.append(other.affine_inverse())
+	for row: Array in road_segments:
+		var a: Vector2 = row[0]
+		var b: Vector2 = row[1]
+		var h0 := deck(a)
+		var h1 := deck(b)
+		row.append(Vector2(h0,h1))
+		if maxf(h0,h1)<=0: continue
+		var path: PackedVector2Array = routes[row[2]]
+		var u := _edge(path,row[3]-1)*6.4
+		var v := _edge(path,row[3])*6.4
+		var tri := Transform2D(b-v-a+u,b+v-a+u,a-u)
+		var other := Transform2D(b+v-a+u,2*u,a-u)
+		if absf(tri.determinant())>0.0001 and absf(other.determinant())>0.0001:
+			row.append(tri.affine_inverse())
+			row.append(other.affine_inverse())
 	_launches()
 	_cartography()
 

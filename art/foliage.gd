@@ -35,6 +35,52 @@ func mesh_for(kind: String) -> QuadMesh:
 		meshes[kind] = quad
 	return meshes[kind]
 
+# One cutout atlas per world, one draw per streamed cell. Exact integer
+# enlargement preserves the 24, 48 and 96 pixel designs and their alpha masks.
+const TILE := 96
+const COLUMNS := 4
+var atlas_mesh: QuadMesh
+var tiles := {}
+
+func _atlas() -> QuadMesh:
+	if atlas_mesh: return atlas_mesh
+	var rows := ceili(float(HEIGHTS.size())/COLUMNS)
+	var image := Image.create(TILE*COLUMNS,TILE*rows,false,Image.FORMAT_RGBA8)
+	for kind: String in HEIGHTS:
+		var at := Vector2i(tiles.size()%COLUMNS,tiles.size()/COLUMNS)
+		var stamp := sprite(kind)
+		if stamp.get_width()!=TILE: stamp.resize(TILE,TILE,Image.INTERPOLATE_NEAREST)
+		image.blit_rect(stamp,Rect2i(0,0,TILE,TILE),at*TILE)
+		tiles[kind] = Color(float(at.x)/COLUMNS,float(at.y)/rows,0,1)
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://art/leaves.gdshader")
+	mat.set_shader_parameter("foliage",ImageTexture.create_from_image(image))
+	mat.set_shader_parameter("tile_size",Vector2(1.0/COLUMNS,1.0/rows))
+	atlas_mesh = QuadMesh.new()
+	atlas_mesh.material = mat
+	return atlas_mesh
+
+func region_batch(key: Vector2i,plants: Dictionary) -> MultiMesh:
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_custom_data = true
+	multi.mesh = _atlas()
+	var count := 0
+	for poses: Array in plants.values(): count += poses.size()
+	multi.instance_count = count
+	var i := 0
+	for kind: String in plants:
+		register(key,kind,plants[kind])
+		for pose: Transform3D in plants[kind]:
+			multi.set_instance_transform(i,pose)
+			multi.set_instance_custom_data(i,tiles[kind])
+			i += 1
+	return multi
+
+func set_wind(speed: float) -> void:
+	if atlas_mesh: atlas_mesh.material.set_shader_parameter("wind",speed)
+	for quad: QuadMesh in meshes.values(): quad.material.set_shader_parameter("wind",speed)
+
 func bake(root: Node3D) -> void:
 	for cell: Vector2i in groups:
 		for kind: String in groups[cell]:

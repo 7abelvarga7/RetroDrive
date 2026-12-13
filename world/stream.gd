@@ -282,20 +282,12 @@ func _install(key: Vector2i,geometry: Geometry,groups: Dictionary) -> void:
 	active[key] = node
 	var surface_node: MeshInstance3D = node.get_child(0)
 	if not geometry.indices.is_empty(): surface_node.mesh = geometry.build(surface)
-	var slot := 0
-	for kind: String in groups:
-		vegetation.register(key,kind,groups[kind])
-		slot += 1
-		if node.get_child_count()<=slot:
+	if not groups.is_empty():
+		if node.get_child_count()==1:
 			var batch := MultiMeshInstance3D.new()
 			batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 			node.add_child(batch)
-		var multi := MultiMesh.new()
-		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.mesh = vegetation.mesh_for(kind)
-		multi.instance_count = groups[kind].size()
-		for i in multi.instance_count: multi.set_instance_transform(i,groups[kind][i])
-		(node.get_child(slot) as MultiMeshInstance3D).multimesh = multi
+		(node.get_child(1) as MultiMeshInstance3D).multimesh = vegetation.region_batch(key,groups)
 
 func _exit_tree() -> void:
 	for job: Job in pending.values():

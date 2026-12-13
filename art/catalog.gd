@@ -150,12 +150,21 @@ func model(id: String,paint := Color.WHITE,lost := 0,single := -1,trim := "") ->
 		elif texture: color *= Color("f7f4f2")
 		if not batches.has(texture): batches[texture] = Batch.new()
 		batches[texture].add(part[1],xf,color)
-	if single<0 and trim in ["surf","sunliner"]:
+	if single<0 and trim in ["surf","sunliner","rio","pearl"]:
 		var detail := preload("res://art/geometry.gd").new()
 		var aqua := Color("2fc5ba")
 		var cream := Color("fff2c5")
 		var dark := Color("22263e")
-		if trim=="surf":
+		if trim=="rio":
+			# A compact headlamp mask and a red lens on the original dirt bike.
+			detail.box(Vector3(0,0.98,0.73),Vector3(0.31,0.29,0.12),dark)
+			detail.box(Vector3(0,0.98,0.794),Vector3(0.22,0.14,0.04),cream)
+			detail.box(Vector3(0,0.96,-0.945),Vector3(0.21,0.12,0.162),Color("ea3948"))
+		elif trim=="pearl":
+			for side in [-1,1]:
+				detail.box(Vector3(side*0.66,0.76,2.33),Vector3(0.41,0.23,0.11),dark)
+				detail.box(Vector3(side*0.66,0.76,2.38),Vector3(0.34,0.17,0.05),cream)
+		elif trim=="surf":
 			# Two strapped boards, staggered in the bed with kicked-up noses.
 			for side: int in [-1,1]:
 				var x := 0.31*side
@@ -176,7 +185,7 @@ func model(id: String,paint := Color.WHITE,lost := 0,single := -1,trim := "") ->
 				detail.box(Vector3(side*0.58,0.89,-1.83),Vector3(0.07,0.26,0.18),dark)
 			detail.box(Vector3(0,1.024,-1.83),Vector3(1.73,0.075,0.22),dark,Basis.IDENTITY,Vector2(0.96,0.87))
 			detail.box(Vector3(0,1.064,-1.87),Vector3(1.63,0.02,0.049),aqua)
-		# Both donor meshes use a single vertex-colour surface.
+		# Keep the detail in the donor’s vertex-colour surface.
 		var body: Batch = batches.values()[0]
 		body.add(detail.build(ink(null)).surface_get_arrays(0),Transform3D.IDENTITY,Color.WHITE)
 	var result := ArrayMesh.new()

@@ -1,4 +1,5 @@
 extends RefCounted
+const Car := preload("res://simulation/car.gd")
 var mode := 0
 var rain := 0.0
 var wind := Vector2.ZERO
@@ -77,21 +78,22 @@ func lamps(game: Node,t: float) -> void:
 	used = 0
 	beacon.visible = false
 	var nearest := 625.0
-	for car: Node in game.cars:
+	for car: Car in game.cars:
 		var d: float = car.pos.distance_squared_to(game.pos)
-		if d>1764 or car.wreck or car.flying: continue
+		if d>1764 or car.wreck or car.flying or not car.visible: continue
 		var spec: Dictionary = game.fleet.registry[car.kind]
 		var urgent: bool = car.kind in ["cruiser","swat"] or spec.get("beacon",false)
-		var top: float = spec["size"][2]
-		if urgent:
+		if urgent and not car.pilot.is_empty():
 			var pulse := sin(t*10.5+car.tint)
-			for side: float in [-1,1]:
+			var mount := Car.Fleet.beacon_mount(car.kind)
+			for side: float in ([1] if car.kind=="rescue" else [-1,1]):
 				var color := Color("ff2649") if side<0 else Color("329bff")
-				marker(car,Vector3(side*0.34,top-0.025,0),Vector3(0.59,0.15,0.26),color if pulse*side>0 else color.darkened(0.63))
+				var size := Vector3(0.16,0.14,0.16) if car.kind=="rescue" else Vector3(mount.x*1.87,0.17,0.27)
+				marker(car,Vector3(side*mount.x,mount.y,mount.z),size,color if pulse*side>0 else color.darkened(0.63))
 			if d<nearest:
 				nearest = d
 				beacon.visible = true
-				beacon.position = car.position+Vector3.UP*(top+0.36)
+				beacon.position = car.transform*Vector3(0,mount.y+0.28,mount.z)
 				beacon.light_energy = 3.4
 				beacon.light_color = Color("ff1646").lerp(Color("416fff"),smoothstep(-0.65,0.65,pulse))
 		if car.pilot=="" or car.category=="boat": continue
@@ -100,20 +102,23 @@ func lamps(game: Node,t: float) -> void:
 				marker(car,Vector3(-1.33,1.44,z),Vector3(0.068,1.93,0.69),Color("ffa850"))
 				marker(car,Vector3(-1.37,0.42,z),Vector3(0.28,0.12,0.86),Color("ffe5b6"))
 		if game.daylight.night>0.08:
-			var lens := preload("res://art/fleet.gd").lens(car.kind)
+			var lens := Car.Fleet.lens(car.kind)
 			for sign_x in ([0] if car.category=="bike" else [-1,1]):
 				marker(car,Vector3(sign_x*lens.x,lens.y,lens.z),Vector3(minf(0.31,0.16+car.radius*0.11),0.123,0.071),Color("fff2c9"))
 		var reverse: bool = car.velocity.dot(car.forward())< -0.5
 		if not reverse and not car.brakes and game.daylight.night<0.24: continue
-		if car.category=="bike":
-			marker(car,Vector3(0,0.67,-0.43*spec["size"][1]),Vector3(0.19,0.106,0.078),Color("ff342a"))
+		var tail := Car.Fleet.lens(car.kind,true)
+		var brake_color := Color("ff342a") if car.brakes else Color("ad2039")
+		if tail.x==0:
+			marker(car,tail,Vector3(0.19,0.087,0.06),brake_color)
 			continue
-		var tail: float = -car.half_axis-car.radius-0.019
+		var width := clampf(car.radius*0.24,0.11,0.29)
+		if car.kind in ["parcel","sierra","metro"]: width = 0.115
 		for side: float in [-1,1]:
-			var height := minf(0.84,top*0.48)
-			marker(car,Vector3(side*car.radius*0.67,height,tail),Vector3(0.29*car.radius,0.13,0.105),Color("ff342a") if car.brakes else Color("ad2039"))
+			var offset := Vector3(side*tail.x,tail.y,tail.z)
+			marker(car,offset,Vector3(width,0.115,0.052),brake_color)
 			if reverse:
-				marker(car,Vector3(side*car.radius*0.42,height,tail),Vector3(0.13,0.11,0.09),Color("fffad7"))
+				marker(car,offset-Vector3(side*(width*0.5+0.059),0,0),Vector3(0.11,0.096,0.045),Color("fffad7"))
 	leds.visible_instance_count = used
 
 func update(game: Node,dt: float) -> void:
@@ -129,8 +134,7 @@ func update(game: Node,dt: float) -> void:
 	mat.set_shader_parameter("clock",t)
 	game.daylight.water.set_shader_parameter("storm",rain)
 	game.daylight.water.set_shader_parameter("time_of_day",game.daylight.seconds+t*0.2)
-	for quad: QuadMesh in game.island.vegetation.meshes.values():
-		quad.material.set_shader_parameter("wind",wind.x)
+	game.island.vegetation.set_wind(wind.x)
 	var car: Node = game.riding
 	spray -= dt
 	if car == null: return

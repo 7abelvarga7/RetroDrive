@@ -40,6 +40,7 @@ var effects := Effects.new()
 var audio := Sound.new()
 var cars: Array[Car] = []
 var simulating: Array[Car] = []
+var sweep_order: Array[Vector2] = []
 var player: Sprite3D
 var pos := Vector2.ZERO
 var on_flyover := false
@@ -635,7 +636,9 @@ func _physics_process(dt: float) -> void:
 				var hit := -car.velocity.dot(n)
 				car.pos = corrected
 				if hit > 0:
-					car.velocity = car.velocity.slide(n)*0.78
+					# Keep glancing scrapes, but arrest direct impacts instead
+					# of steering a car around a narrow trunk under throttle.
+					car.velocity = Vector2.ZERO if hit>=0.84*car.velocity.length() else car.velocity.slide(n)*0.78
 				if hit > 5 and car.cooldown <= 0 and not (story and story.peaceful):
 					car.damage(hit*1.9)
 					for i in 5:
@@ -706,35 +709,39 @@ func _resolve_chassis(car: Car,previous: Vector2) -> Vector2:
 
 func _collisions() -> void:
 	# Sweep along the highway. Keep stable spawn order for gameplay and the scene tree.
-	var sorted: Array[Car] = cars.duplicate()
-	sorted.sort_custom(_by_x)
-	for i in sorted.size():
-		var a := sorted[i]
-		if a.altitude > 1.5:
-			continue
-		for j in range(i+1,sorted.size()):
-			var b := sorted[j]
-			if b.pos.x-a.pos.x > 9.1:
-				break
-			if (a.pilot.is_empty() and b.pilot.is_empty()) or b.altitude > 1.5 or a.pos.distance_squared_to(b.pos) > 82:
-				continue
+	# Native Vector2 sorting avoids repeated script callbacks. The second
+	# component is a deterministic tie breaker, including at road crossings.
+	sweep_order.clear()
+	for i in cars.size():
+		var car := cars[i]
+		if car.altitude<=1.5:
+			sweep_order.append(Vector2(car.pos.x-car.radius-car.half_axis,i))
+	sweep_order.sort()
+	for i in sweep_order.size():
+		var a := cars[int(sweep_order[i].y)]
+		var reach := a.radius+a.half_axis
+		for j in range(i+1,sweep_order.size()):
+			if sweep_order[j].x>a.pos.x+reach: break
+			var b := cars[int(sweep_order[j].y)]
+			if a.pilot.is_empty() and b.pilot.is_empty(): continue
+			var range_limit := reach+b.radius+b.half_axis
+			if a.pos.distance_squared_to(b.pos)>range_limit*range_limit: continue
 			if absf(a.position.y-b.position.y)>2.3: continue
-			var normal := Vector2.ZERO
-			var overlap := 0.0
+			# Continuous capsule spines close the gaps between discrete samples
+			# at bus flanks and on diagonal approaches.
 			var axis_a := a.forward()*a.half_axis
 			var axis_b := b.forward()*b.half_axis
-			var samples_a := 2 if a.half_axis>a.radius*1.8 and not a.flying else 1
-			var samples_b := 2 if b.half_axis>b.radius*1.8 and not b.flying else 1
-			for ai in range(-samples_a,samples_a+1):
-				var pa := a.pos+axis_a*(float(ai)/samples_a)
-				for bi in range(-samples_b,samples_b+1):
-					var diff := pa-b.pos-axis_b*(float(bi)/samples_b)
-					var depth := a.radius+b.radius-diff.length()
-					if depth > overlap:
-						overlap = depth
-						normal = diff.normalized() if diff != Vector2.ZERO else Vector2.RIGHT
+			var points := Geometry3D.get_closest_points_between_segments(
+				Vector3(a.pos.x-axis_a.x,0,a.pos.y-axis_a.y),Vector3(a.pos.x+axis_a.x,0,a.pos.y+axis_a.y),
+				Vector3(b.pos.x-axis_b.x,0,b.pos.y-axis_b.y),Vector3(b.pos.x+axis_b.x,0,b.pos.y+axis_b.y))
+			var difference := points[0]-points[1]
+			var overlap := a.radius+b.radius-difference.length()
 			if overlap <= 0:
 				continue
+			var normal := Vector2(difference.x,difference.z).normalized()
+			if difference.length_squared()<0.000001:
+				normal = b.pos.direction_to(a.pos)
+				if normal==Vector2.ZERO: normal = a.forward().orthogonal()
 			var prior_a := a.pos
 			var prior_b := b.pos
 			a.pos += normal*overlap*0.51
@@ -763,9 +770,6 @@ func _collisions() -> void:
 					shake = minf(impact*0.15,3)
 					audio.collision(impact)
 
-
-func _by_x(a: Car,b: Car) -> bool:
-	return a.pos.x < b.pos.x
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pad: pad.reset(self)
