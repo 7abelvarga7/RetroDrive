@@ -15,6 +15,7 @@ static var chart := Image.create(SIZE.x,SIZE.y,false,Image.FORMAT_RGB8)
 static var grades := Image.create(SIZE.x,SIZE.y,false,Image.FORMAT_R8)
 static var foothills: Image
 static var relief: Image
+static var slopes := PackedFloat32Array()
 static var routes: Array[PackedVector2Array] = []
 static var towns := {}
 static var sections := {}
@@ -83,13 +84,14 @@ static func _static_init() -> void:
 				for y in range(floori((minf(a.y,b.y)-15)/32),floori((maxf(a.y,b.y)+15)/32)+1):
 					var k := Vector2i(x,y)
 					if not nearby.has(k): nearby[k] = []
-					nearby[k].append([a,b])
+					nearby[k].append([a,b,routes.size()-1,i])
 	relief = shore.duplicate()
 	_blur(relief,16)
 	foothills = grades.duplicate()
 	_blur(foothills,32)
 	_blur(grades,8)
 	_blur(shore,4)
+	_grade_hills()
 	_cartography()
 
 static func _cartography() -> void:
@@ -158,11 +160,12 @@ static func _fill(points: PackedVector2Array,id: int) -> void:
 			shore.fill_rect(span,Color.WHITE if id else Color.BLACK)
 			chart.fill_rect(span,COLORS[id])
 
-static func road_distance(p: Vector2) -> float:
+static func road_distance(p: Vector2,omit_route := -1,segment := 0) -> float:
 	var best := 225.0
 	var key := Vector2i((p/32).floor())
 	if nearby.has(key):
 		for row: Array in nearby[key]:
+			if row[2]==omit_route and absi(row[3]-segment)<18: continue
 			best = minf(best,p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p,row[0],row[1])))
 	return sqrt(best)
 
@@ -182,9 +185,43 @@ static func zone(p: Vector2) -> int:
 	if absf(p.x)>=HALF.x-8 or absf(p.y)>=HALF.y-8: return 0
 	return zones.get_pixelv(Vector2i(((p+HALF)/STEP).round())).r8
 
+# Bound the rise from every road, lake and cove before streaming. Two distance
+# passes at 8 m spacing keep neighbouring cells and wheel contact in agreement.
+static func _grade_hills() -> void:
+	var w := SIZE.x/2
+	var h := SIZE.y/2
+	var rise := 4.72
+	slopes.resize(w*h)
+	var mask := zones.get_data()
+	for y in range(1,h-1):
+		for x in range(1,w-1):
+			var id := mask[y*4*w+x*2]
+			if not id: continue
+			var q := Vector2i(x*2,y*2)
+			if shore.get_pixelv(q).r<0.73: continue
+			var i := y*w+x
+			slopes[i] = minf(_raw_height(q,id),minf(slopes[i-1],slopes[i-w])+rise)
+	for i in range(w*(h-1)-1,w,-1):
+		if slopes[i]>rise:
+			slopes[i] = minf(slopes[i],minf(slopes[i+1],slopes[i+w])+rise)
+
 static func _vertex(q: Vector2i) -> float:
 	var id := zones.get_pixelv(q).r8
-	if not id: return SEA*2
+	# Interpolate a continuous waterline, instead of alternating triangles of
+	# constant sea floor and constant beach at the four-metre mask resolution.
+	var cover := shore.get_pixelv(q).r
+	if cover<0.73:
+		var edge_height := SEA*2.0*(1.0-smoothstep(0.27,0.73,cover))
+		if not id or edge_height<0: return edge_height
+	if not id: return 0.0
+	var w := SIZE.x/2
+	var i := (q.y/2)*w+q.x/2
+	if not q.x%2 and not q.y%2: return slopes[i]
+	if not q.y%2: return (slopes[i]+slopes[i+1])*0.5
+	if not q.x%2: return (slopes[i]+slopes[i+w])*0.5
+	return (slopes[i]+slopes[i+1]+slopes[i+w]+slopes[i+w+1])*0.25
+
+static func _raw_height(q: Vector2i,id: int) -> float:
 	var p := Vector2(q*STEP)-HALF
 	var edge := smoothstep(0.45,0.98,relief.get_pixelv(q).r)
 	var grade := 1.0-smoothstep(0.015,0.50,grades.get_pixelv(q).r)
@@ -197,15 +234,15 @@ static func _vertex(q: Vector2i) -> float:
 			# Forested ridges between the established rally roads.
 			var dx := absf(wrapf(p.x-50,-64,64))
 			var dz := absf(wrapf(p.y+1100,-64,64))
-			t = maxf(t,0.26*smoothstep(13,63,minf(dx,dz))*smoothstep(920,1010,-p.y))
+			t = maxf(t,0.13*smoothstep(27,63,minf(dx,dz))*smoothstep(920,1010,-p.y))
 	if t==0 or grade==0 or edge==0: return 0
 	var n := noise.get_noise_2dv(p*0.42)
-	var hills := (0.56+0.5*n+noise.get_noise_2dv(p*1.5)*0.09)
+	var hills := (0.59+0.45*n+noise.get_noise_2dv(p*0.94)*0.045)
 	var amplitude: float = [0,24,5,14,96,10][id]
 	var level := t*edge*amplitude*hills*hills
 	# Keep the graded shoulder drivable where the pass cuts into the ridge.
-	var pass_height := 1.0-smoothstep(0.0,0.29,foothills.get_pixelv(q).r)
-	return grade*lerpf(minf(level,6),level,pass_height*grade)
+	var pass_height := 1.0-smoothstep(0.0,0.38,foothills.get_pixelv(q).r)
+	return grade*lerpf(minf(level,3.2),level,pass_height*grade*grade)
 
 static func sample(p: Vector2) -> float:
 	if absf(p.x)>HALF.x-8 or absf(p.y)>HALF.y-8: return SEA*2
@@ -239,7 +276,7 @@ static func floor_level(p: Vector2) -> float:
 static func dry(p: Vector2) -> bool:
 	return sample(p)>=SEA
 
-static func bake(key: Vector2i,geo: Geometry,poses: Array) -> void:
+static func bake(key: Vector2i,geo: Geometry,poses: Array,streets: RefCounted = null) -> void:
 	var origin := key*32+SIZE/2
 	if origin.x<0 or origin.y<0 or origin.x+32>=SIZE.x or origin.y+32>=SIZE.y: return
 	# No land or roads are needed in cells wholly inside the original town.
@@ -252,7 +289,7 @@ static func bake(key: Vector2i,geo: Geometry,poses: Array) -> void:
 			var level := _vertex(q)
 			geo.points.append(Vector3(p.x,level,p.y))
 			var color := Color("f4d28e")
-			if level>=0:
+			if level>=0 and zones.get_pixelv(q).r8!=0:
 				var biome := zones.get_pixelv(q).r8
 				var beach := smoothstep(0.58,0.96,shore.get_pixelv(q).r)
 				var tint: Color = COLORS[biome]
@@ -278,57 +315,73 @@ static func bake(key: Vector2i,geo: Geometry,poses: Array) -> void:
 		geo.normals.resize(start)
 		geo.colors.resize(start)
 	else:
-		_grove(key,geo,poses)
+		_grove(key,poses)
 	if sections.has(key):
-		for pair: Array in sections[key]: _pave(geo,routes[pair[0]],pair[1],pair[0])
+		for pair: Array in sections[key]: _pave(geo,routes[pair[0]],pair[1],pair[0],streets)
 
-static func _grove(key: Vector2i,geo: Geometry,poses: Array) -> void:
+static func _grove(key: Vector2i,poses: Array) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 81667+key.x*113+key.y
-	for i in 172:
+	for i in 320:
 		var p := Vector2(key)*128+Vector2(rng.randf(),rng.randf())*128
 		var id := zone(p)
-		if id==0 or (id<5 and CORE[id].grow(6).has_point(p)): continue
-		if id==4 and p.x>400 and p.y>-1300: continue
-		if grades.get_pixelv(Vector2i((p+HALF)/STEP)).r>0.24 or road_distance(p)<8: continue
-		var level := sample(p)
-		if level<0: continue
-		var scale := rng.randf_range(0.5,1.65)
+		if id==0 or (id==4 and p.x>400 and p.y>-1300): continue
+		var urban: bool = id<5 and CORE[id].has_point(p)
+		if urban and i%3==0: continue
+		var edge := shore.get_pixelv(Vector2i(((p+HALF)/STEP).round())).r
 		var field := noise.get_noise_2dv(p*1.4)
-		if i<85 and field> -0.23 and level<48:
-			poses.append([p,scale,id])
-		elif i<128:
-			var rock := level>27 or field< -0.24
-			var color := Color("998e84") if rock else Color("5d953c")
-			if id==2: color = Color("a5b245")
-			geo.box(Vector3(p.x,level,p.y),Vector3(1.8,1.35,1.55)*scale,color,Basis(Vector3.UP,i),Vector2(0.48,0.54))
+		var kind := "grass"
+		if edge<0.77 and id in [1,5]:
+			kind = "umbrella" if i%4==0 else ("palm" if i%2 else "grass")
+		elif i%3==0:
+			kind = "bush"
+		elif i%3==1 and field> -0.42:
+			kind = tree_kind(id,i)
+		var scale := rng.randf_range(0.78,1.2) if urban else rng.randf_range(0.72,1.38)
+		poses.append([p,scale,kind])
+		if kind in ["bush","grass"]:
+			for j in 2:
+				poses.append([p+Vector2.from_angle(i+j*1.7)*(1.2+j*0.6),scale*0.81,"grass"])
+
+static func tree_kind(id: int,i: int) -> String:
+	if id==4: return "leaf" if i%5==0 else "pine"
+	if id==2: return "palm" if i%4==0 else "leaf"
+	if i%5==0: return "flame"
+	return "leaf" if i%2 else "palm"
 
 static func _edge(path: PackedVector2Array,i: int) -> Vector2:
 	return (path[mini(i+1,path.size()-1)]-path[maxi(0,i-1)]).normalized().orthogonal()
 
-static func _pave(geo: Geometry,path: PackedVector2Array,i: int,id: int) -> void:
+static func _pave(geo: Geometry,path: PackedVector2Array,i: int,id: int,streets: RefCounted) -> void:
 	var a := path[i-1]
 	var b := path[i]
 	var u := _edge(path,i-1)
 	var v := _edge(path,i)
 	var y := 0.072+id*0.004
-	var bridge := not dry(a)
+	var mid := (a+b)*0.5
+	var junction: bool = road_distance(mid,id,i)<9.0 or (streets!=null and streets.on_grid(mid,2.0))
+	var bridge := not dry(mid)
 	var rise := deck(a)
 	var end := deck(b)
 	var paint := Color("837a88") if bridge else Color("605b6a")
 	if id in [6,7] and not bridge: paint = Color("b58c65")
 	for row in [[-6.4,6.4,paint],[-5.66,-5.49,Color("fff1be")],[5.49,5.66,Color("fff1be")],[-0.10,0.10,Color("ffc759")]]:
-		if i%3==0 and row[0]==-0.10: continue
+		if row[0]!=-6.4:
+			if junction or (i%3==0 and row[0]==-0.10): continue
+			var stripe := mid+(u+v)*0.5*float(row[0])
+			if road_distance(stripe,id,i)<8 or (streets!=null and streets.on_grid(stripe,1.7)): continue
 		var h := y if row[0]==-6.4 else y+0.016
 		var c: Vector2 = a+u*row[0]
 		var d: Vector2 = b+v*row[0]
 		var e: Vector2 = b+v*row[1]
 		var f: Vector2 = a+u*row[1]
 		geo.face(Vector3(c.x,h+rise,c.y),Vector3(d.x,h+end,d.y),Vector3(e.x,h+end,e.y),Vector3(f.x,h+rise,f.y),row[2])
+	if junction: return
 	if bridge:
 		for sign_x: float in [-6.18,6.18]:
 			var c := a+u*sign_x
 			var d := b+v*sign_x
+			if road_distance((c+d)*0.5,id,i)<8: continue
 			geo.beam(Vector3(c.x,0.62+rise,c.y),Vector3(d.x,0.62+end,d.y),0.15,Color("d4c6ae"))
 			geo.beam(Vector3(c.x,rise-0.17,c.y),Vector3(d.x,end-0.17,d.y),0.4,Color("71687a"))
 			if i%3==0:
@@ -336,8 +389,6 @@ static func _pave(geo: Geometry,path: PackedVector2Array,i: int,id: int) -> void
 				geo.box(Vector3(c.x,rise+0.73,c.y),Vector3(0.26,0.14,0.26),Color(1,0.68,0.19,0.34))
 	elif i%5==0 and town(a,95).is_empty():
 		var verge := a+u*(7.5 if i%2==0 else -7.5)
+		if not dry(verge) or road_distance(verge)<7 or (streets!=null and streets.on_grid(verge,1)): return
 		geo.box(Vector3(verge.x,0.52,verge.y),Vector3(0.14,1.04,0.14),Color("fcf2da"))
 		geo.box(Vector3(verge.x,0.89,verge.y),Vector3(0.16,0.21,0.16),Color("ff765d"))
-		if i%15==0:
-			var at := verge+u*signf((verge-a).dot(u))*3.6
-			geo.box(Vector3(at.x,0.62,at.y),Vector3(2.4,1.4,1.8),Color("517941"),Basis(Vector3.UP,i),Vector2(0.53,0.36))

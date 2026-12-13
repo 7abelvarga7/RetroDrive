@@ -3,7 +3,7 @@ const INK := Color("28223b")
 var rng := RandomNumberGenerator.new()
 var meshes := {}
 var groups := {}
-const HEIGHTS := {"palm":6.6,"leaf":6.0,"flame":5.6,"bush":1.3,"grass":0.47,"umbrella":2.8}
+const HEIGHTS := {"pine":7.4,"palm":6.6,"leaf":6.0,"flame":5.6,"bush":1.3,"grass":0.47,"umbrella":2.8}
 
 func plant(kind: String, p: Vector2, size := 1.0) -> void:
 	var cell := Vector2i((p/38).floor())
@@ -19,20 +19,23 @@ func set_focus(at: Vector3) -> void:
 	for kind: String in meshes:
 		meshes[kind].material.set_shader_parameter("focus",at)
 
+func mesh_for(kind: String) -> QuadMesh:
+	if not meshes.has(kind):
+		var quad := QuadMesh.new()
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://art/leaves.gdshader")
+		mat.set_shader_parameter("foliage",ImageTexture.create_from_image(sprite(kind)))
+		quad.material = mat
+		meshes[kind] = quad
+	return meshes[kind]
+
 func bake(root: Node3D) -> void:
 	for cell: Vector2i in groups:
 		for kind: String in groups[cell]:
-			if not meshes.has(kind):
-				var quad := QuadMesh.new()
-				var mat := ShaderMaterial.new()
-				mat.shader = preload("res://art/leaves.gdshader")
-				mat.set_shader_parameter("foliage",ImageTexture.create_from_image(sprite(kind)))
-				quad.material = mat
-				meshes[kind] = quad
 			var poses: Array = groups[cell][kind]
 			var multi := MultiMesh.new()
 			multi.transform_format = MultiMesh.TRANSFORM_3D
-			multi.mesh = meshes[kind]
+			multi.mesh = mesh_for(kind)
 			multi.instance_count = poses.size()
 			for i in poses.size():
 				multi.set_instance_transform(i,poses[i])
@@ -53,11 +56,24 @@ func line(img: Image, a: Vector2, b: Vector2, r: int, color: Color) -> void:
 		oval(img,a.lerp(b,float(i)/maxi(1,steps)),r,r,color)
 
 func sprite(kind: String) -> Image:
-	var dim := 96 if kind in ["flame","leaf","palm"] else (48 if kind == "umbrella" else 24)
+	var dim := 96 if kind in ["flame","leaf","palm","pine"] else (48 if kind == "umbrella" else 24)
 	var im := Image.create(dim,dim,false,Image.FORMAT_RGBA8)
 	rng.seed = 914
 	var greens := [Color("21514d"),Color("367254"),Color("68a44e"),Color("a5c95e"),Color("d2df72")]
-	if kind == "umbrella":
+	if kind == "pine":
+		# Layered boughs with dark undersides, sunlit needles and a bare lower trunk.
+		im.fill_rect(Rect2i(45,57,6,39),Color("603b39"))
+		im.fill_rect(Rect2i(46,58,2,38),Color("cb8754"))
+		for layer in range(6,-1,-1):
+			var width := 10+layer*3
+			var top := 5+layer*8
+			for x in range(-width,width+1):
+				var y := top+roundi(17*absf(float(x)/width))+rng.randi_range(-2,1)
+				im.fill_rect(Rect2i(48+x,y,1,rng.randi_range(6,10)),Color("143e45"))
+				im.fill_rect(Rect2i(48+x,y,1,rng.randi_range(4,6)),Color("276355") if x<0 else Color("34805b"))
+				if x%4 or layer<2:
+					im.fill_rect(Rect2i(48+x,y,1,rng.randi_range(1,3)),Color("639f55") if x<0 else Color("a1c95b"))
+	elif kind == "umbrella":
 		line(im,Vector2(24,18),Vector2(24,47),1,Color("8a4b45"))
 		for y in range(4,28):
 			for x in range(2,46):

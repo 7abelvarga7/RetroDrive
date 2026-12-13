@@ -12,7 +12,9 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
 }
 float rand_cell(vec2 p) {
-	return fract(sin(dot(p,vec2(48.17,156.32))) * 17456.98);
+	vec3 h = fract(vec3(mod(p,1021.).xyx)*vec3(0.1031,0.1137,0.0973));
+	h += dot(h,h.yzx+31.32);
+	return fract((h.x+h.y)*h.z);
 }
 void fragment() {
 	vec2 p = vec2(world.x-world.z,world.x+world.z);
@@ -46,7 +48,9 @@ void fragment() {
 	}
 	float foam = (1.-smoothstep(0.35,1.4,abs(d-0.86-0.5*sin(p.x+time_of_day*2.))))*step(0.33,r);
 	sea += vec3(0.42,0.54,0.5)*foam*(1.-0.65*night);
-	sea += storm*(0.10*sin(tile.y*2.1+time_of_day*4.)-0.06);
+	float rain = rand_cell(floor(p*vec2(1.3,5.))+floor(time_of_day*6.));
+	sea *= 1.-storm*0.12;
+	sea += vec3(0.04,0.10,0.12)*(storm*step(0.981,rain)+night*smoothstep(0.,0.52,shoal)*0.62);
 	sea = mix(sea,vec3(0.1,0.38,0.41)+vec3(0.06)*r,smoothstep(0.,4.,depth_offset));
 	ALBEDO = sea + shimmer * mix(vec3(0.26+sunset*0.36,0.26+sunset*0.31,0.2),vec3(0.04,0.12,0.16),night);
 }

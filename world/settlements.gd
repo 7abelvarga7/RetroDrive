@@ -16,14 +16,11 @@ func layout(r: RefCounted) -> void:
 		var id := Terrain.zone(c)
 		bays[name] = []
 		# A market square and a perimeter bus route. Exposed corners sit on pilings.
-		for n in [-RING,0,RING]:
-			r.road(c+Vector2(0,n),122,false,10,id==2)
-			r.road(c+Vector2(n,0),122,true,10)
 		for x in [-40,-17,17,40]:
 			for z in [-40,-17,17,40]:
 				serial += 1
 				var p := c+Vector2(x,z)
-				if Terrain.road_distance(p)<13 or not Terrain.dry(p): continue
+				if Terrain.road_distance(p)<14.99 or not Terrain.dry(p): continue
 				if bays[name].size()<2 and (abs(z)==17 or abs(x)==17):
 					_parking(r,p,name,serial)
 					continue
@@ -102,7 +99,7 @@ func _house(r: RefCounted,p: Vector2,id: int,i: int) -> void:
 		if Terrain.road_distance(tree)<7 or not Terrain.dry(tree): continue
 		var key: Vector2i = r.cell(tree)
 		if not r.trees.has(key): r.trees[key] = []
-		r.trees[key].append([tree,1.13,id])
+		r.trees[key].append([tree,1.13,Terrain.tree_kind(id,i)])
 
 func _beacon(r: RefCounted,p: Vector2,i: int,id: int) -> void:
 	r.box(p,0.024,17,0.04,17,Color("e4c590"))

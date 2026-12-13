@@ -15,6 +15,8 @@ const CONCRETE := Color("dbccc0")
 const VIOLET := Color("925895")
 static var districts: Array[Dictionary] = read_data()
 
+static var streets := preload("res://world/streets.gd").new(districts,BRIDGES,PRISON)
+
 static func read_data() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for id: String in IDS:
@@ -41,8 +43,7 @@ static func channel(p: Vector2) -> bool:
 static func land(p: Vector2) -> bool:
 	for rect: Rect2 in BRIDGES:
 		if rect.has_point(p): return true
-	if p.x>=-832 and p.x<=-320 and absf(p.y)<224 and absf(wrapf(p.x+576,-64,64))<6: return true
-	return Terrain.dry(p) or Terrain.road_distance(p)<6.3 or Terrain.street(p)
+	return Terrain.dry(p) or Terrain.road_distance(p)<6.4 or streets.on_grid(p)
 
 static func underpass(p: Vector2) -> bool:
 	if channel(p): return true
@@ -75,45 +76,9 @@ func wall(p: Vector2,w: float,h: float,d: float,color: Color) -> void:
 	box(p,h*0.5,w,h,d,color)
 	obstacles.append(Rect2(p-Vector2(w,d)*0.5,Vector2(w,d)))
 
-func road(p: Vector2,length: float,vertical: bool,width := 12.0,dirt := false) -> void:
-	var axis := Vector2.DOWN if vertical else Vector2.RIGHT
-	var span := Vector2(width,8) if vertical else Vector2(8,width)
-	var count := roundi(length/8)
-	for j in count:
-		var at := p+axis*((j+0.5)*length/count-length/2)
-		var size := span+axis*(length/count-8)
-		box(at,0.008 if vertical else 0.002,size.x,0.072,size.y,Color("b28358") if dirt else ROAD)
-		if not dirt:
-			box(at,0.056 if vertical else 0.051,0.15 if vertical else 4,0.006,4 if vertical else 0.15,LEMON)
-		if j%5 == 0:
-			var pole := at+axis.orthogonal()*(width/2+0.6)
-			box(pole,2.2,0.14,4.4,0.14,GLASS)
-			box(pole,4.36,0.65,0.22,0.65,Color(1,0.87,0.5,0.18))
-			lamps.append(Vector3(pole.x,4.3,pole.y))
-
 func _init() -> void:
 	random.seed = 1991
-	for bridge: Rect2 in BRIDGES:
-		var vertical := bridge.size.y>bridge.size.x
-		if bridge.position.x==261:
-			road(Vector2(269.5,0),17,false,16)
-			road(Vector2(309,0),22,false,16)
-			continue
-		road(bridge.get_center(),maxf(bridge.size.x,bridge.size.y),vertical,minf(bridge.size.x,bridge.size.y))
-	for id in range(1,5):
-		var row := districts[id]
-		var c: Vector2 = row.center
-		var r: Vector2 = row.extent
-		for n in [-128,0,128]:
-			road(c+Vector2(0,n),r.x*2,false,16 if n==0 else 12,id==4 or id==2)
-			road(c+Vector2(n,0),r.y*2,true,12,id==4)
-		for i in 330:
-			var p := c+Vector2(random.randf_range(15,r.x-8)*(-1 if i%2 else 1),random.randf_range(15,r.y-8)*(-1 if i%3 else 1))
-			if not land(p) or absf(wrapf(p.x-c.x,-64,64))<12 or absf(wrapf(p.y-c.y,-64,64))<12: continue
-			if id == 3 or id == 1 and i%4: continue
-			var key := cell(p)
-			if not trees.has(key): trees[key] = []
-			trees[key].append([p,random.randf_range(0.65,1.45),id])
+	lamps.append_array(streets.lamps)
 	_city()
 	_swamp()
 	_port()
@@ -149,7 +114,8 @@ func _city() -> void:
 		var mid := (a+b)*0.5
 		box(mid,8,absf(v.x)+1,0.65,absf(v.y)+1,CONCRETE)
 		for j in range(0,int(v.length()),22):
-			box(a+v.normalized()*j,4,0.7,8,0.7,GLASS)
+			var support := a+v.normalized()*j
+			if not streets.on_grid(support,0.7): box(support,4,0.7,8,0.7,GLASS)
 		box(a,7.8,8,0.5,8,TEAL)
 	for z in range(-88,88,4):
 		var a := deck(Vector2(576,z))
@@ -162,7 +128,7 @@ func _swamp() -> void:
 	for i in 10:
 		var p := Vector2(-790+i*48,0)
 		p.y = river(p.x)-26
-		if absf(wrapf(p.x+576,-64,64))<14: continue
+		if streets.on_grid(p,7) or Terrain.road_distance(p)<13: continue
 		for x in [-4,4]:
 			for z in [-3,3]:
 				box(p+Vector2(x,z),1,0.35,2,0.35,Color("613d39"))
@@ -171,19 +137,11 @@ func _swamp() -> void:
 		box(p,6,12,1.3,10,TEAL,Basis.IDENTITY,Vector2(0.83,0.23))
 		box(p+Vector2(0,4),3.6,4,1,0.18,LEMON)
 		box(p+Vector2(0,11),0.1,3,0.24,10,Color("c4966e"))
-	road(Vector2(-576,-174),380,false,19)
-	for x in range(-744,-400,12):
-		box(Vector2(x,-183),0.18,0.4,0.24,0.4,LIT)
 
 func _port() -> void:
-	for z in [-706,-330]:
-		road(Vector2(50,z),600,false,28)
-		for x in range(-240,350,10):
-			for side in [-13,13]:
-				box(Vector2(x,z+side),0.21,0.5,0.24,0.5,LIT)
 	for i in 7:
 		if i == 3: continue
-		var p := Vector2(-205+i*85,-660)
+		var p := Vector2(-205+i*85,-664)
 		wall(p,42,9,32,Color("668aa6"))
 		box(p,10,44,2,35,CONCRETE,Basis.IDENTITY,Vector2(0.8,0.93))
 		box(p+Vector2(0,-16),4,32,8,0.24,GLASS)
@@ -211,7 +169,6 @@ func _ridge() -> void:
 		box(p,0.81,8.2,0.28,5,Color("ee9541"),Basis(Vector3.BACK,0.21))
 		for x in [-2,0,2]:
 			box(p+Vector2(x,0),0.96+x*0.21,0.55,0.1,5.05,LEMON,Basis(Vector3.BACK,0.21))
-	road(PRISON.get_center(),160,false)
 	for side in [-1,1]:
 		wall(Vector2(528,-1100+side*75),130,6,2,GLASS)
 		wall(Vector2(590,-1100+side*37),2,6,76,GLASS)
@@ -233,7 +190,7 @@ func _blocks() -> void:
 				var color := Color(rule.palette[(i+j*3)%rule.palette.size()])
 				match rule.kind:
 					"suburb","yard":
-						if absf(wrapf(p.x-50,-64,64))<19: continue
+						if streets.on_grid(p,10) or Terrain.road_distance(p)<14: continue
 						for area in obstacles:
 							if area.grow(11).has_point(p):
 								p = Vector2.INF
@@ -244,11 +201,13 @@ func _blocks() -> void:
 						for x in [-5,0,5]:
 							box(p+Vector2(x,5),2,2,2.2,0.22,LEMON)
 					"beach":
+						if streets.on_grid(p,3) or Terrain.road_distance(p)<10 or not Terrain.dry(p): continue
 						box(p,1.3,0.13,2.6,0.13,GLASS)
 						box(p,2.6,4,0.8,4,color,Basis(Vector3.UP,i),Vector2(0.18,0.18))
 						box(p+Vector2(2,2),0.06,1.3,0.08,2.8,color)
 					"swamp":
 						p.y = river(p.x)+14
+						if streets.on_grid(p,3): continue
 						for k in 8:
 							box(p+Vector2(k*0.3,0),0.5,0.13,random.randf_range(0.7,1.7),0.11,color,Basis(Vector3.BACK,0.25*sin(k)))
 					"city":

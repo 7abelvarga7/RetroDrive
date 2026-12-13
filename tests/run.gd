@@ -36,6 +36,7 @@ func run() -> void:
 		check((peak==6 and not tunnel) if side==-1 else (peak==0 and tunnel),"stacked traffic splines")
 	check(game.regions.districts.size()==5,"five regions")
 	check_coast(game)
+	check_streets(game)
 	check(game.regions.cell(Vector2(-1,128)) == Vector2i(-1,1),"signed grid")
 	for p in [Vector2(578,0),Vector2(-610,0),Vector2(50,-512),Vector2(50,-1100),Vector2(0,0)]:
 		game.stream.focus(p,true)
@@ -847,3 +848,43 @@ func test_highways(g: Game) -> void:
 	g.pos = stop
 	g.stream.update(g,1)
 	print("Market buildings ",v.buildings,", boat launches ",v.landings.size())
+
+func check_streets(game: Game) -> void:
+	const t := Game.Terrain
+	var plan := game.regions.streets
+	var clear := true
+	for p: Vector3 in plan.lamps:
+		var at := Vector2(p.x,p.z)
+		if t.road_distance(at)<7.2 or plan.on_grid(at,-0.6): clear = false
+	check(clear,"streetlights stay outside crossing lanes")
+	check(plan.on_grid(Vector2(50,-716)) and plan.on_grid(Vector2(50,-808)),"runway shoulder and causeway included in road mask")
+	check(not plan.on_grid(Vector2(-832,70)),"no phantom bridge at the Glades boundary")
+	var separate := false
+	var peak := 0.0
+	for path: PackedVector2Array in t.routes:
+		for i in range(4,path.size(),11):
+			var p := path[i]
+			if t.road_distance(p,t.routes.find(path),i)>10: separate = true
+			for side: float in [-1,1]:
+				var v := t._edge(path,i)*side
+				for d in range(12,65,8):
+					var at := p+v*d
+					peak = maxf(peak,absf(t.height(at)-t.height(at+v*4)))
+	check(separate,"junction test excludes the current stretch")
+	check(peak<6.0,"no abrupt walls beside the causeways")
+	for p: Vector2 in [Vector2(50,-512),Vector2(44,-1425),Vector2(-597,-1494),Vector2(870,-2567),Vector2(1884,0)]:
+		game.stream.focus(p,true)
+		var count := 0
+		var bad := 0
+		for node: Node3D in game.stream.active.values():
+			for slot in range(1,node.get_child_count()):
+				var mm: MultiMesh = node.get_child(slot).multimesh
+				if mm==null: continue
+				for i in mm.instance_count:
+					var pose := mm.get_instance_transform(i)
+					var foot := pose.origin-pose.basis.y*0.5
+					var at := Vector2(foot.x,foot.z)
+					if plan.on_grid(at,1.3) or t.road_distance(at)<7.7: bad+=1
+					count+=1
+		check(count>100 and bad==0,"regional planting and lane clearance "+str(p))
+	game.stream.focus(game.pos,true)

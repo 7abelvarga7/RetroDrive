@@ -122,15 +122,8 @@ func _draw() -> void:
 		if atlas: draw_set_transform(WORLD_CENTER-pan*SCALE*zoom,0,Vector2.ONE*SCALE*zoom)
 		else: draw_set_transform(size/2-game.pos.rotated(PI/4)*0.85,PI/4,Vector2.ONE*0.85)
 		draw_texture_rect(chart,Rect2(-Terrain.HALF-Vector2(2,2),Terrain.HALF*2),false)
-		for row: Dictionary in game.regions.districts.slice(1):
-			for n in [-128,0,128]:
-				draw_rect(Rect2(row.bounds.position.x,row.center.y+n-6,row.bounds.size.x,12),Color("5b5266"))
-				draw_rect(Rect2(row.center.x+n-6,row.bounds.position.y,12,row.bounds.size.y),Color("5b5266"))
-		for p: Vector2 in Terrain.towns.values():
-			if not large and p.distance_squared_to(game.pos)>180*180: continue
-			for offset in [-55,0,55]:
-				draw_rect(Rect2(p+Vector2(-61,offset-5),Vector2(122,10)),Color("62566a"))
-				draw_rect(Rect2(p+Vector2(offset-5,-61),Vector2(10,122)),Color("62566a"))
+		for road: Rect2 in game.regions.streets.roads:
+			if atlas or road.grow(74).has_point(game.pos): draw_rect(road,Color("5b5266"))
 		for bridge: Rect2 in game.regions.BRIDGES: draw_rect(bridge,Color("696275"))
 		draw_rect(Rect2(448,-1106,160,12),Color("65586a"))
 		draw_texture(terrain,-CENTER)

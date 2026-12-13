@@ -32,15 +32,19 @@ void fragment() {
 		ALBEDO *= 0.35+night;
 	}
 	if (grid.x>312.0 && glow>0.8) glow *= 0.8+0.2*sin(clock*4.0+floor(grid.y));
-	if (storm>0.02 && world_height>0.025 && world_height<0.051 && COLOR.r<0.65) {
-		vec2 tile = floor(grid*vec2(4.,8.));
-		float wet = step(0.3, sin(tile.x*0.11)+cos(tile.y*0.16)+sin((tile.y-tile.x)*0.08));
-		vec3 reflection = mix(vec3(0.31,0.42,0.62), vec3(1.,0.45,0.3), sunset);
-		reflection = mix(reflection,vec3(0.19,0.11,0.38),night);
-		reflection += vec3(0.62,0.4,0.21)*step(0.93,sin(tile.x*0.5+sin(tile.y*0.4+clock)))*night;
-		ALBEDO = mix(ALBEDO,reflection,storm*wet*0.74);
+	// Keep the rain glaze continuous. Only tiny patches catch a brighter reflection.
+	float sheen = 0.0;
+	if (storm>0.02 && world_height>0.025 && world_height<0.14 && COLOR.r<0.65 && NORMAL.y>0.2) {
+		vec2 tile = floor(grid*vec2(3.,6.));
+		vec2 patch_uv = tile*vec2(0.055,0.026);
+		float wet = smoothstep(0.15,2.5,sin(patch_uv.x)+cos(patch_uv.y)+sin(dot(patch_uv,vec2(-0.78,1.38))));
+		vec3 sky = mix(vec3(0.40,0.54,0.70),vec3(1.,0.54,0.34),sunset);
+		sky = mix(sky,vec3(0.32,0.37,0.62),night);
+		float bead = step(0.987,fract(dot(mod(tile,173.),vec2(0.7549,0.5698))+floor(clock*5.)*0.137));
+		ALBEDO = mix(ALBEDO,sky,storm*(0.07+wet*0.16));
+		sheen = storm*wet*(0.016+bead*0.083);
 	}
-	EMISSION = ALBEDO * glow * (0.37 + night * 1.64);
+	EMISSION = ALBEDO * glow * (0.37 + night * 1.64) + vec3(0.58,0.74,1.)*sheen;
 }
 
 void light() {

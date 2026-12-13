@@ -204,6 +204,19 @@ func regional_views() -> void:
 		await capture(game,view)
 	game.leave()
 	game.wanted.clear(game)
+	var streets := {"port_arrival":Vector2(50,-384),"freight":Vector2(50,-512),
+		"ridge_town":Vector2(44,-1425),"skyline_pass":Vector2(-597,-1494),
+		"coast_east":Game.Terrain.routes[0][160],"dolphin_bay":Vector2(3234,-172)}
+	for view: String in streets:
+		game.pos = streets[view]
+		game.daylight.seconds = 1140 if view=="port_arrival" else 650
+		game.weather.mode = 2 if view=="port_arrival" else 0
+		game.weather.rain = 1 if view=="port_arrival" else 0
+		game.weather.update(game,0.1)
+		game.stream.focus(game.pos,true)
+		game.stream.update(game,0.6)
+		game.People.pose(game.player,game.pos,Vector2.DOWN,2,1)
+		await capture(game,view)
 	game.pos = Vector2(-72,151)
 	game.People.pose(game.player,game.pos,Vector2.DOWN,2,1)
 	game.player.position.y -= 0.96

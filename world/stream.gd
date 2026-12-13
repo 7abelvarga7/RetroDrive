@@ -9,8 +9,8 @@ var wanted := {}
 var radius := 1
 var center := Vector2i.MAX
 var surface: Material
-var pine: Mesh
-var leaves: Mesh
+const Foliage := preload("res://art/foliage.gd")
+var vegetation: Foliage
 var rail := MeshInstance3D.new()
 var rail_progress := 0.0
 var aboard := false
@@ -70,23 +70,19 @@ class Job:
 	var poses := []
 	var task: int
 	func prepare() -> void:
-		Regions.Terrain.bake(key,geometry,poses)
+		Regions.Terrain.bake(key,geometry,poses,Regions.streets)
+		Regions.streets.bake(key,geometry,poses)
 		for part: Array in parts:
 			geometry.box(part[0],part[1],part[2],part[3],part[4])
 
 func setup(game: Node) -> void:
 	surface = game.street_material
-	leaves = game.island.vegetation.meshes.palm
+	vegetation = game.island.vegetation
 	for r: Rect2 in regions.obstacles:
 		var c := r.get_center()
 		game.island.solid(c.x,c.y,r.size.x,r.size.y)
 	game.island.lamps.append_array(regions.lamps)
 	var m := Geometry.new()
-	m.box(Vector3.UP*2,Vector3(0.6,4,0.6),Color("804c44"))
-	for i in 3:
-		m.box(Vector3.UP*(3+i*1.6),Vector3(5-i,4,5-i),Color("205954").lightened(i*0.09),Basis(Vector3.UP,i),Vector2(0.08,0.08))
-	pine = m.build(surface)
-	m = Geometry.new()
 	m.box(Vector3.ZERO,Vector3(2.6,2.6,13),Regions.CONCRETE)
 	m.box(Vector3.UP*0.3,Vector3(2.66,1.1,13.2),Regions.GLASS)
 	m.box(Vector3.DOWN*0.54,Vector3(2.69,0.35,13.24),Regions.LIT)
@@ -123,7 +119,8 @@ func focus(p: Vector2,sync := false,window := 1) -> void:
 				var surface_node := old.get_child(0) as MeshInstance3D
 				var old_mesh := surface_node.mesh
 				if old_mesh: surface_node.mesh = null
-				(old.get_child(1) as MultiMeshInstance3D).multimesh = null
+				for i in range(1,old.get_child_count()):
+					(old.get_child(i) as MultiMeshInstance3D).multimesh = null
 				pool.append(old)
 				active.erase(key)
 		for key: Vector2i in key_groups:
@@ -151,7 +148,6 @@ func _install(key: Vector2i,geometry: Geometry,poses: Array) -> void:
 		node = Node3D.new()
 		add_child(node)
 		node.add_child(MeshInstance3D.new())
-		node.add_child(MultiMeshInstance3D.new())
 	else:
 		node = pool.pop_back()
 	node.show()
@@ -159,20 +155,32 @@ func _install(key: Vector2i,geometry: Geometry,poses: Array) -> void:
 	var surface_node: MeshInstance3D = node.get_child(0)
 	if not geometry.indices.is_empty(): surface_node.mesh = geometry.build(surface)
 	poses.append_array(regions.trees.get(key,[]))
-	if poses.is_empty(): return
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = pine if poses[0][2] == 4 else leaves
-	multi.instance_count = poses.size()
-	for i in poses.size():
-		var p: Vector2 = poses[i][0]
-		var origin := Vector3(p.x,Regions.Terrain.height(p),p.y)
-		var basis := Basis.IDENTITY.scaled(Vector3.ONE*float(poses[i][1]))
-		if multi.mesh == leaves:
-			basis = Basis.from_euler(Vector3(-0.61548,PI/4,0))*basis.scaled(Vector3.ONE*7)
-			origin += basis.y*0.5
-		multi.set_instance_transform(i,Transform3D(basis,origin))
-	(node.get_child(1) as MultiMeshInstance3D).multimesh = multi
+	var groups := {}
+	for row: Array in poses:
+		var p: Vector2 = row[0]
+		var kind: String = row[2]
+		var margin := 2.8 if kind in ["pine","palm","leaf","flame"] else 1.4
+		if Regions.streets.on_grid(p,margin) or Regions.Terrain.road_distance(p)<6.4+margin: continue
+		var y := Regions.Terrain.sample(p)
+		if y< -0.035: continue
+		var height: float = Foliage.HEIGHTS[kind]*row[1]
+		var basis := Basis.from_euler(Vector3(-0.61548,PI/4,0)).scaled(Vector3.ONE*height)
+		var origin := Vector3(p.x,y+0.06,p.y)+basis.y*0.5
+		if not groups.has(kind): groups[kind] = []
+		groups[kind].append(Transform3D(basis,origin))
+	var slot := 0
+	for kind: String in groups:
+		slot += 1
+		if node.get_child_count()<=slot:
+			var batch := MultiMeshInstance3D.new()
+			batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+			node.add_child(batch)
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = vegetation.mesh_for(kind)
+		multi.instance_count = groups[kind].size()
+		for i in multi.instance_count: multi.set_instance_transform(i,groups[kind][i])
+		(node.get_child(slot) as MultiMeshInstance3D).multimesh = multi
 
 func _exit_tree() -> void:
 	for job: Job in pending.values():
