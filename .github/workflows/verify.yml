@@ -1,11 +1,14 @@
 name: Godot verification
 on: [push, workflow_dispatch]
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,3 +35,42 @@ jobs:
         run: |
           timeout 180 xvfb-run -a godot --audio-driver Dummy --path . -s tests/render.gd 2>&1 | tee .godot/graphics.log
           if grep -E 'ERROR|SHADER ERROR' .godot/graphics.log; then exit 1; fi
+      - name: Install Windows x64 export template
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          curl -fLsS --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o .godot/tools/templates.tpz
+          template_dir="$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p "$template_dir"
+          unzip -p .godot/tools/templates.tpz templates/windows_release_x86_64.exe > "$template_dir/windows_release_x86_64.exe"
+          test -s "$template_dir/windows_release_x86_64.exe"
+      - name: Export and check standalone LEONIDA.exe
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          godot --headless --path . --editor --import 2>&1 | tee .godot/import.log
+          godot --headless --path . --export-release Windows "$PWD/.godot/LEONIDA.exe" 2>&1 | tee .godot/export.log
+          if grep -E 'ERROR|SCRIPT ERROR' .godot/import.log .godot/export.log; then exit 1; fi
+          test -s .godot/LEONIDA.exe
+          test ! -e .godot/LEONIDA.pck
+          file .godot/LEONIDA.exe | grep -E 'PE32\+.*x86-64'
+          sha256sum .godot/LEONIDA.exe
+      - name: Publish the verified executable as a GitHub release
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]; then
+            echo "A newer main commit exists; not publishing this older build."
+            exit 0
+          fi
+          tag="build-$GITHUB_SHA"
+          digest="$(sha256sum .godot/LEONIDA.exe | cut -d' ' -f1)"
+          notes="Windows x64 standalone export from source commit $GITHUB_SHA (Godot 4.3 stable). Startup, gameplay and software rendering checks passed. SHA-256: $digest. Hardware performance has not been independently validated by CI."
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$tag" .godot/LEONIDA.exe --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes "$notes" --latest
+          else
+            gh release create "$tag" .godot/LEONIDA.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LEONIDA Windows build - ${GITHUB_SHA:0:7}" --notes "$notes" --latest
+          fi
