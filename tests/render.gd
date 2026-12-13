@@ -17,6 +17,7 @@ func run() -> void:
 	game.missions = Game.Missions.new()
 	root.add_child(game)
 	game.set_physics_process(false)
+	await check_window_fill(game)
 	print("Graphics adapter ",RenderingServer.get_video_adapter_name()," / ",ProjectSettings.get_setting("rendering/renderer/rendering_method"))
 	for view in ["diner","dialogue","wheel","map","sunset","marina","night","park","highway","approach","pursuit","freeze"]:
 		game.missions.message = ""
@@ -260,3 +261,25 @@ func regional_views() -> void:
 	await capture(game,"profile")
 	print("Peak engine allocations bytes ",OS.get_static_memory_peak_usage())
 	game.free()
+
+func check_window_fill(game: Game) -> void:
+	var toggle := InputEventKey.new()
+	toggle.keycode = KEY_F11
+	toggle.pressed = true
+	game.settings.active = true
+	game._input(toggle)
+	await process_frame
+	for dimensions in [Vector2i(1918,998),Vector2i(1366,768),Vector2i(1920,1080)]:
+		root.size = dimensions
+		await RenderingServer.frame_post_draw
+		var extent := root.get_stretch_transform().get_scale()*Vector2(game.pixels.size)
+		print("Window ",root.size," content ",extent)
+		if not extent.is_equal_approx(Vector2(root.size)):
+			push_error("Window has unused borders")
+			failed = true
+	game._input(toggle)
+	game.settings.active = false
+	await process_frame
+	if root.mode!=Window.MODE_FULLSCREEN:
+		push_error("F11 failed in pause menu")
+		failed = true

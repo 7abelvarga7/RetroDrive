@@ -269,6 +269,14 @@ func objective() -> String:
 
 func _input(event: InputEvent) -> void:
 	if settings.running: return
+	if event is InputEventKey and event.keycode == KEY_F11:
+		if event.pressed and not event.echo:
+			var window := get_window()
+			if window.mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN]:
+				window.mode = Window.MODE_WINDOWED
+			else:
+				window.mode = Window.MODE_FULLSCREEN
+		return
 	if hud.map.large and event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
 		hud.map.scroll_map(event.relative)
 		return
@@ -304,7 +312,7 @@ func _input(event: InputEvent) -> void:
 		if story and story.choosing:
 			if event.pressed: story.choose(self,event.keycode)
 			return
-		if story and story.peaceful and event.keycode != KEY_F11:
+		if story and story.peaceful:
 			return
 		if event.keycode == KEY_F3 and event.pressed:
 			hud.profiler = not hud.profiler
@@ -358,9 +366,6 @@ func _input(event: InputEvent) -> void:
 		if event.keycode >= KEY_1 and event.keycode <= KEY_9:
 			combat.page = 0
 			combat.slot = event.keycode - KEY_1
-		if event.keycode == KEY_F11:
-			var window := get_window()
-			window.mode = Window.MODE_WINDOWED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 		if life.inside!="":
 			if event.keycode==KEY_F: life.counter(self)
 			if event.keycode==KEY_E: life.exit_room(self)

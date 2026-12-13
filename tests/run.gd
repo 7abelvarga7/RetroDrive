@@ -43,7 +43,9 @@ func run() -> void:
 	check(game.stream.get_child_count()<=16,"cell node recycling")
 	check(game.pixels.size == Vector2i(640,360),"native resolution")
 	check(game.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and Engine.max_fps == 60,"nearest and cap")
-	check(ProjectSettings.get_setting("display/window/stretch/scale_mode") == "integer","integer scaling")
+	check(ProjectSettings.get_setting("display/window/size/mode")==Window.MODE_FULLSCREEN,"start fullscreen")
+	check(root.content_scale_stretch==Window.CONTENT_SCALE_STRETCH_FRACTIONAL,"fit between integer multiples")
+	check(root.content_scale_aspect==Window.CONTENT_SCALE_ASPECT_IGNORE,"fill the entire client area")
 	game.focus = Vector3(1.003,0,2.432)
 	game.follow(0)
 	var snapped := game.camera.transform.basis.inverse()*game.camera.position/Game.STEP
