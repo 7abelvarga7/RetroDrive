@@ -65,7 +65,8 @@ func update(game: Node,dt: float) -> void:
 			lamps[i].visible = i < near.size()
 			if i < near.size():
 				lamps[i].position = near[i]
-				lamps[i].light_color = Color("63ffcc") if near[i].z < -94 else (Color("ff82af") if near[i].y < 3.9 else Color("ffe295"))
+				var pier := absf(near[i].x)<167 and near[i].z< -94 and near[i].z> -137
+				lamps[i].light_color = Color("63ffcc") if pier else (Color("ff82af") if near[i].y < 3.9 else Color("ffe295"))
 				lamps[i].light_energy = 2.25*night
 	var drivers: Array[Car] = []
 	if night > 0.08:

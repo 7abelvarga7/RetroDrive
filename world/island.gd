@@ -29,6 +29,7 @@ var sign_meshes: Dictionary = {}
 var sign_material: Material
 var solids: Array[Rect2] = []
 var cells := {}
+var oriented := {}
 var parking: Array[Dictionary] = []
 var lamps: Array[Vector3] = []
 var vegetation := Trees.new()
@@ -48,7 +49,10 @@ func paving(x: float,z: float,w: float,d: float,y: float,col: Color) -> void:
 	batch(x,z).face(Vector3(x-w/2,y,z+d/2),Vector3(x+w/2,y,z+d/2),Vector3(x+w/2,y,z-d/2),Vector3(x-w/2,y,z-d/2),col)
 
 func solid(x: float,z: float,w: float,d: float) -> void:
-	var rect := Rect2(x-w/2,z-d/2,w,d)
+	add_wall(Rect2(x-w/2,z-d/2,w,d))
+
+func add_wall(rect: Rect2,local: Array = []) -> void:
+	if not local.is_empty(): oriented[rect] = local
 	solids.append(rect)
 	var start := Vector2i((rect.position/16).floor())
 	var end := Vector2i((rect.end/16).floor())
@@ -85,6 +89,12 @@ func resolve(p: Vector2, radius: float, previous: Vector2) -> Vector2:
 	if cells.has(key):
 		for rect: Rect2 in cells[key]:
 			var delta := p - p.clamp(rect.position,rect.end)
+			if oriented.has(rect):
+				var record: Array = oriented[rect]
+				var xf: Transform2D = record[0]
+				var bounds: Rect2 = record[1]
+				var q := xf*p
+				delta = xf.basis_xform_inv(q-q.clamp(bounds.position,bounds.end))
 			if delta.length_squared() < radius*radius:
 				if delta == Vector2.ZERO:
 					return previous

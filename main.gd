@@ -173,16 +173,31 @@ func explode(source: Car) -> void:
 func path_length(a: Vector2,b: Vector2) -> float:
 	var length := a.distance_to(b)
 	var span := Rect2(a,b-a).abs().grow(0.001)
-	for rect: Rect2 in island.solids:
+	# Segment samples are at most one spatial bucket apart. Island indexes
+	# solids in each touched bucket plus its immediate neighbours.
+	var candidates := {}
+	var steps := maxi(1,ceili(length/16.0))
+	for j in steps+1:
+		var key := Vector2i((a.lerp(b,float(j)/steps)/16).floor())
+		for box: Rect2 in island.cells.get(key,[]): candidates[box] = true
+	for rect: Rect2 in candidates:
 		if not rect.intersects(span):
 			continue
-		var start := rect.position
-		var finish := rect.end
+		var source := a
+		var target := b
+		var bounds := rect
+		if island.oriented.has(rect):
+			var local: Array = island.oriented[rect]
+			source = local[0]*a
+			target = local[0]*b
+			bounds = local[1]
+		var start := bounds.position
+		var finish := bounds.end
 		var corners := [start,Vector2(finish.x,start.y),finish,Vector2(start.x,finish.y)]
 		for edge in 4:
-			var hit: Variant = Geometry2D.segment_intersects_segment(a,b,corners[edge],corners[(edge+1)%4])
+			var hit: Variant = Geometry2D.segment_intersects_segment(source,target,corners[edge],corners[(edge+1)%4])
 			if hit != null:
-				length = minf(length,a.distance_to(hit))
+				length = minf(length,source.distance_to(hit))
 	return length
 
 func clear_path(a: Vector2,b: Vector2) -> bool:
@@ -421,6 +436,7 @@ func interact() -> void:
 		return
 	riding = nearest()
 	if riding:
+		stream.claim(riding)
 		sandbox.lose_id(self)
 		if riding.category=="exotic" and not sandbox.unlocked and sandbox.disguise!="VALET JACKET":
 			wanted.report(23)

@@ -109,6 +109,11 @@ func bake(key: Vector2i,g: Geometry,poses: Array) -> void:
 		var color := Color("b38a65") if trail else (Color("706d7b") if runway else ASPHALT)
 		_paint(g,p,t,y,length,half*2,color)
 		if pole.is_finite(): lamp(g,pole,(p-pole).normalized())
+		if not bridge and not runway and type!="market" and j%7==5:
+			var post := p-side*(half+2.92)
+			var next := post+t*length*7.0
+			if _clear(post) and _clear(next) and roads[id].grow(4).has_point(next):
+				_utility(g,post,next,side)
 		if crossing: continue
 		var stop := not runway and (on_grid(p+t*length,1.8,id) or on_grid(p-t*length,1.8,id))
 		if stop and not bridge:
@@ -156,3 +161,19 @@ func bake(key: Vector2i,g: Geometry,poses: Array) -> void:
 					g.box(hydrant,Vector3(0.33,0.92,0.33),Color("e94c44"))
 					g.box(hydrant,Vector3(0.64,0.21,0.35),Color("c53943"))
 					g.box(hydrant+Vector3.UP*0.47,Vector3(0.4,0.12,0.4),CREAM)
+
+func _clear(p: Vector2) -> bool:
+	return not on_grid(p,0.6) and Terrain.dry(p) and Terrain.road_distance(p)>7.1
+
+func _utility(g: Geometry,p: Vector2,q: Vector2,side: Vector2) -> void:
+	var u := Vector3(side.x,0,side.y)
+	var a := Vector3(p.x,5.66,p.y)
+	var b := Vector3(q.x,5.66,q.y)
+	for end in [a,b]:
+		g.box(end-Vector3.UP*2.71,Vector3(0.22,5.9,0.22),Color("794b44"))
+		g.beam(end-u*0.76,end+u*0.76,0.12,Color("cb9259"))
+	for offset: float in [-0.56,0.56]:
+		var start := a+u*offset
+		var middle := (a+b)*0.5+u*offset-Vector3.UP*0.67
+		g.beam(start,middle,0.07,INK)
+		g.beam(middle,b+u*offset,0.07,INK)

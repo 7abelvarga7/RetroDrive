@@ -56,6 +56,7 @@ static func deck(p: Vector2) -> float:
 
 # CPU descriptions are immutable while jobs are running.
 static var grammar: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/blocks.json"))
+static var neighborhoods := preload("res://world/neighborhoods.gd").new()
 var navigator := preload("res://world/navigation.gd").new()
 var villages := preload("res://world/settlements.gd").new()
 var shapes := {}
@@ -85,6 +86,8 @@ func _init() -> void:
 	_ridge()
 	_blocks()
 	villages.layout(self)
+	if neighborhoods.count==0: neighborhoods.layout(self)
+	lamps.append_array(neighborhoods.lighting)
 
 func _tower(p: Vector2,paint: Color,i: int,_j: int) -> void:
 	var h := random.randi_range(2,9)*3.0
@@ -145,21 +148,48 @@ func _port() -> void:
 		wall(p,42,9,32,Color("668aa6"))
 		box(p,10,44,2,35,CONCRETE,Basis.IDENTITY,Vector2(0.8,0.93))
 		box(p+Vector2(0,-16),4,32,8,0.24,GLASS)
+		for x in [-18,18]:
+			box(p+Vector2(x,-16.3),4.2,1.2,8.4,0.4,LEMON)
+			box(p+Vector2(x,-16.68),7.5,1.2,0.44,0.45,LIT)
+		for x in range(-14,15,4):
+			box(p+Vector2(x,16.1),5.7,3.15,1.66,0.18,GLASS)
+			box(p+Vector2(x,-16.2),4,0.14,8,0.18,CONCRETE)
+		for x in [-12,0,12]: box(p+Vector2(x,0),10.7,2.2,1,21,Color("92deeb"))
 	for x in [-218,-163,-116,-32,94,140,212,290]:
 		for z in [-603,-567,-477,-430]:
 			var p := Vector2(x,z)
+			# Keep the turning aisle clear, with a separate outlined loading pad.
+			box(p+Vector2(8,0),0.006,25,0.032,23,Color("898590"))
+			for dx in [-3,19]:
+				box(p+Vector2(dx,0),0.028,0.18,0.01,21,LEMON)
+				for dz in [-9,9]:
+					box(p+Vector2(dx,dz),0.54,0.29,1.08,0.29,LEMON)
+					box(p+Vector2(dx,dz),0.71,0.31,0.21,0.31,GLASS)
+			var light := p+Vector2(-3,-9)
+			box(light,2.92,0.15,5.84,0.15,GLASS)
+			box(light,5.82,1.6,0.27,0.56,Color(1,0.79,0.4,0.2))
+			lamps.append(Vector3(light.x,5.7,light.y))
 			for j in 5:
 				var at := p+Vector2(j*4,0)
-				wall(at,3.2,5.6,14,[TEAL,VIOLET,Color("e9614b"),GLASS][random.randi()%4])
-				for yd in [1,3,5]:
-					box(at,yd,3.24,0.15,14.1,CONCRETE)
-	for z in range(-636,-388,45):
+				var color: Color = [TEAL,VIOLET,Color("e9614b"),GLASS][random.randi()%4]
+				var h := 2.8 if (x+z+j)%3==0 else 5.6
+				wall(at,3.2,h,14,color)
+				for yd in [0.17,h-0.17,h*0.5]:
+					box(at,yd,3.29,0.11,14.09,color.lightened(0.24))
+				for dx in [-1.14,0,1.14]:
+					box(at+Vector2(dx,0),h*0.5,0.09,h-0.2,14.18,CONCRETE)
+				box(at+Vector2(0.56,0),h-0.66,0.7,0.47,14.25,LEMON)
+				for dz in range(-6,7,2):
+					box(at+Vector2(0,dz),h*0.5,3.27,h+0.055,0.14,color.darkened(0.19))
+	for z in range(-617,-388,45):
+		if streets.on_grid(Vector2(-248,z),7): continue
 		var p := Vector2(344,z)
-		box(p,9,2,18,2,LEMON)
+		wall(p,2,18,2,LEMON)
 		box(p,18,44,1,1,LEMON)
 		box(p+Vector2(15,0),14,0.14,8,0.14,GLASS)
 		box(p+Vector2(15,0),9,5,3,3,LIT)
 		var tank := Vector2(-248,z)
+		obstacles.append(Rect2(tank-Vector2.ONE*5.6,Vector2.ONE*11.2))
 		for j in 5:
 			box(tank,4,12,8,4,CONCRETE,Basis(Vector3.UP,j*PI/5))
 		box(tank,6,12.1,0.5,5,LIT)
@@ -211,7 +241,7 @@ func _blocks() -> void:
 						for k in 8:
 							box(p+Vector2(k*0.3,0),0.5,0.13,random.randf_range(0.7,1.7),0.11,color,Basis(Vector3.BACK,0.25*sin(k)))
 					"city":
-						if j==3: continue
+						if j==3 or p.distance_to(Vector2(382,66))<40: continue
 						if absf(p.y)==128: p.y += signf(p.y)*26
 						_tower(p,color,i,j)
 	# Vehicle courts and covered forecourts between the two central avenues.

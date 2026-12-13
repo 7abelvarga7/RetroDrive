@@ -22,6 +22,8 @@ var ramp := -1
 var moored: Node
 var highway: Array[Node] = []
 var next_traffic := 0.0
+var parked := {}
+var neighbours := {}
 var visitors: Array[Node] = []
 var pedestrians: Array[Dictionary] = []
 
@@ -72,6 +74,7 @@ class Job:
 	func prepare() -> void:
 		Regions.Terrain.bake(key,geometry,poses,Regions.streets)
 		Regions.streets.bake(key,geometry,poses)
+		Regions.neighborhoods.bake(key,geometry,poses)
 		for part: Array in parts:
 			geometry.box(part[0],part[1],part[2],part[3],part[4])
 
@@ -81,6 +84,8 @@ func setup(game: Node) -> void:
 	for r: Rect2 in regions.obstacles:
 		var c := r.get_center()
 		game.island.solid(c.x,c.y,r.size.x,r.size.y)
+	for rect: Rect2 in Regions.neighborhoods.walls:
+		game.island.add_wall(rect,Regions.neighborhoods.walls[rect])
 	game.island.lamps.append_array(regions.lamps)
 	var m := Geometry.new()
 	m.box(Vector3.ZERO,Vector3(2.6,2.6,13),Regions.CONCRETE)
@@ -161,6 +166,7 @@ func _install(key: Vector2i,geometry: Geometry,poses: Array) -> void:
 		var kind: String = row[2]
 		var margin := 2.8 if kind in ["pine","palm","leaf","flame"] else 1.4
 		if Regions.streets.on_grid(p,margin) or Regions.Terrain.road_distance(p)<6.4+margin: continue
+		if row.size()<4 and Regions.neighborhoods.occupied(p,margin*0.58): continue
 		var y := Regions.Terrain.sample(p)
 		if y< -0.035: continue
 		var height: float = Foliage.HEIGHTS[kind]*row[1]
@@ -217,6 +223,7 @@ func update(game: Node,dt: float) -> void:
 	next_traffic -= dt
 	if next_traffic<=0:
 		next_traffic = 0.48
+		_frontages(game)
 		_coastal_traffic(game)
 	rail_progress = fposmod(rail_progress+dt*19,776)
 	var distance := rail_progress
@@ -341,3 +348,56 @@ func _coastal_traffic(game: Node) -> void:
 		actor.path = lane
 		actor.velocity = dir.normalized()*12
 		highway.append(actor)
+
+# Parked stock belongs to the neighbourhood only until it is used.
+func claim(car: Node) -> void:
+	var bay: Variant = parked.find_key(car)
+	if bay!=null: parked.erase(bay)
+
+func _frontages(game: Node) -> void:
+	var focus: Vector2 = game.pos
+	for at: Vector2 in parked.keys():
+		var car: Node = parked[at]
+		if not is_instance_valid(car) or car==game.riding or car==game.motor_pool.hitch or car.pilot!="":
+			parked.erase(at)
+		elif focus.distance_squared_to(car.pos)>115*115:
+			_release(game,car)
+			parked.erase(at)
+	for at: Vector2 in neighbours.keys():
+		if focus.distance_squared_to(at)>95*95:
+			var npc: Dictionary = neighbours[at]
+			game.traffic.walkers.erase(npc)
+			npc.sprite.queue_free()
+			neighbours.erase(at)
+	if parked.size()>=12 and neighbours.size()>=8: return
+	var candidates: Array = []
+	for key: Vector2i in active:
+		for row: Array in Regions.neighborhoods.parking.get(key,[]):
+			if focus.distance_squared_to(row[0])<80*80: candidates.append(row)
+	candidates.sort_custom(func(a: Array,b: Array) -> bool: return focus.distance_squared_to(a[0])<focus.distance_squared_to(b[0]))
+	for row: Array in candidates:
+		var p: Vector2 = row[0]
+		var serial: int = row[2]
+		if neighbours.size()<8 and not neighbours.has(p) and serial%3:
+			var dir := Vector2(sin(row[1]),cos(row[1]))
+			var walk := dir.orthogonal()
+			var at: Vector2 = row[4]
+			var end := at+walk*8.5
+			if game.island.resolve(at,0.32,Vector2.INF)==at and game.island.resolve(end,0.32,Vector2.INF)==end:
+				var sprite: Sprite3D = game.people.spawn(serial%35+1)
+				game.scene.add_child(sprite)
+				var npc := {"pos":at,"last":at,"next":end,"patrol":true,"sprite":sprite,"speed":1.2,"fear":0.0,"down":0.0}
+				game.traffic.walkers.append(npc)
+				neighbours[p] = npc
+				geometry_pose(game,npc)
+		if parked.size()>=12 or parked.has(p) or p.distance_squared_to(focus)<25: continue
+		var clear := true
+		for car: Node in game.cars:
+			if car.pos.distance_squared_to(p)<18:
+				clear = false
+				break
+		if not clear: continue
+		var model: String = ["sedan","compact","suv","taxi","pickup","van","lowrider"][serial%7]
+		if row[3]==3: model = "van" if serial%3 else "pickup"
+		if row[3]==4: model = "offroad" if serial%2 else "pickup"
+		parked[p] = game.spawn(model,p,row[1],(serial/7)%6)

@@ -117,6 +117,9 @@ func capture(game: Game,view: String) -> void:
 	print(view," palette=",colors.size()," calls=",draws)
 	DirAccess.make_dir_recursive_absolute("res://.godot/captures")
 	img.save_png("res://.godot/captures/"+view+".png")
+	if OS.has_environment("GITHUB_ACTIONS") and view in ["freight","skyline_pass","ridge_town","coast_east","port_arrival"]:
+		var data := Marshalls.raw_to_base64(img.save_jpg_to_buffer(0.84))
+		for i in range(0,data.length(),6000): print("Preview-",view," ",data.substr(i,6000))
 
 func story_views() -> void:
 	var game: Game = Scene.instantiate()
@@ -215,6 +218,8 @@ func regional_views() -> void:
 		game.weather.update(game,0.1)
 		game.stream.focus(game.pos,true)
 		game.stream.update(game,0.6)
+		game.camera.size = 36
+		game.layers.zoom = 10
 		game.People.pose(game.player,game.pos,Vector2.DOWN,2,1)
 		await capture(game,view)
 	game.pos = Vector2(-72,151)

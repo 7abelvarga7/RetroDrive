@@ -37,6 +37,7 @@ func run() -> void:
 	check(game.regions.districts.size()==5,"five regions")
 	check_coast(game)
 	check_streets(game)
+	check_frontages(game)
 	check(game.regions.cell(Vector2(-1,128)) == Vector2i(-1,1),"signed grid")
 	for p in [Vector2(578,0),Vector2(-610,0),Vector2(50,-512),Vector2(50,-1100),Vector2(0,0)]:
 		game.stream.focus(p,true)
@@ -888,3 +889,44 @@ func check_streets(game: Game) -> void:
 					count+=1
 		check(count>100 and bad==0,"regional planting and lane clearance "+str(p))
 	game.stream.focus(game.pos,true)
+
+func check_frontages(game: Game) -> void:
+	var layout := game.regions.neighborhoods
+	var count := [0,0,0,0,0,0]
+	var parking := 0
+	var safe := true
+	var collision := true
+	for list: Array in layout.parcels.values():
+		for row: Array in list:
+			var frame: Transform2D = row[0]
+			count[row[3]]+=1
+			for dx: float in [-6,6]:
+				for dz: float in [-4.5,4.5]:
+					var at := frame*Vector2(dx,dz)
+					if not Game.Terrain.dry(at) or layout.plan.on_grid(at,1) or Game.Terrain.road_distance(at)<7.4: safe = false
+			if game.island.resolve(frame.origin,0.35,Vector2.INF)!=Vector2.INF: collision = false
+			if row[4] and game.path_length(frame*Vector2(0,8),frame.origin)>3.51: collision = false
+	for list: Array in layout.parking.values():
+		for row: Array in list:
+			parking+=1
+			var dir := Vector2(sin(row[1]),cos(row[1]))
+			for dist: float in [-1.43,0,1.43]:
+				var p: Vector2 = row[0]+dir*dist
+				if game.island.resolve(p,0.95,Vector2.INF)!=p: safe = false
+	for id in range(1,6): check(count[id]>125,"district frontage density "+str(id))
+	check(layout.count>1600 and layout.roadside>900 and parking>1000,"inhabited route coverage")
+	check(safe and collision,"parcel corners, parked vehicles and rotated collision")
+	var start := game.pos
+	game.pos = Vector2(50,-512)
+	game.stream.focus(game.pos,true)
+	game.stream._frontages(game)
+	var vehicles := game.stream.parked.size()
+	var walkers := game.stream.neighbours.size()
+	check(vehicles>0 and vehicles<=12 and walkers>0 and walkers<=8,"local car and pedestrian budgets")
+	game.stream._frontages(game)
+	check(vehicles==game.stream.parked.size() and walkers==game.stream.neighbours.size(),"no duplicate bay occupants")
+	game.pos = start
+	game.stream.focus(start,true)
+	game.stream._frontages(game)
+	check(game.stream.parked.is_empty() and game.stream.neighbours.is_empty(),"release regional parking and sidewalk patrols")
+	print("New parcels ",count," including ",layout.roadside," highway sites and ",parking," bays")

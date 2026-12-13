@@ -31,7 +31,13 @@ func setup(parent: Node) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var img := Image.create(552,306,false,Image.FORMAT_RGBA8)
 	img.fill(Color.TRANSPARENT)
-	chart = ImageTexture.create_from_image(Terrain.chart)
+	var region_chart: Image = Terrain.chart.duplicate()
+	for rect: Rect2 in game.island.solids:
+		if Rect2(-272,-165,544,300).has_point(rect.get_center()): continue
+		var start := Vector2i(((rect.position+Terrain.HALF)/Terrain.STEP).round())
+		var span := Vector2i((rect.size/Terrain.STEP).round()).max(Vector2i.ONE)
+		region_chart.fill_rect(Rect2i(start,span),Color("be7862"))
+	chart = ImageTexture.create_from_image(region_chart)
 	for x in range(-204,204):
 		var z := roundi(Island.coast(x))
 		var height := z+roundi(Island.south(x))
