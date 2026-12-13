@@ -1,0 +1,5 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://addons/psx_character_creator/models/man_beard_moustache_model.glb" id="1"]
+
+[node name="man_beard_moustache" instance=ExtResource("1")]
