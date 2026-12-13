@@ -1,0 +1,31 @@
+PSX Character Creator Free - Rigged Modular Character Sampler: changes, newest first
+
+1.4.1 (25 Nov 2026)
+- The bodies: shoulders round down from the neck under the upper arms' domes, feet with a heel out
+  behind the ankle and a blunt, rounded toe, ears shaped as a shell round a hollow, the nose wider
+  at the nostrils; women's busts rounded from the side and slightly parted. The clothes and shoes
+  over them follow.
+- Legs one surface from hip to ankle; clothes that end at the waist bend with it, those over the
+  thighs go with them.
+
+1.4.0 (24 Nov 2026)
+- The bodies: feet with a rounded heel and toe, shoulders that slope down over rounded upper arms,
+  smooth elbows, the nose and ears set into the head, and the underwear level at the crotch.
+- The cap's peak grows from the crown; short hair comes down behind the ears; sunglasses wrap
+  round the face.
+- The jacket reaches the hips, its collar turned down; the tank top is white and ribbed; jeans are
+  paler down the front and stitched; the skirt closes up to the waist.
+- Trousers fall straight from the knee; the boots' legs stand clear of them; shoes and trainers
+  have rounded toes.
+- New store images, showing the pack as it now is.
+
+1.3.2 (16 Nov 2026)
+- The Skirt flares out toward the hem; the Boots and Trainers have a sole standing out at their
+  edge.
+- New store images, showing the pack as it now is.
+
+1.3.1 (15 Nov 2026)
+- The demo: the wall stays behind the character wherever the camera turns, past the reach of its
+  fall; the arrow keys work the creator (up and down the slot, left and right what it wears), and
+  Help explains the creator's own keys and buttons.
+- New store images: the sheets have no black left in them.
