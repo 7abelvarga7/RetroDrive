@@ -16,6 +16,7 @@ var rail_progress := 0.0
 var aboard := false
 var reptiles: Array[MeshInstance3D] = []
 var key_groups := {}
+var landmarks := preload("res://world/landmarks.gd").new()
 var district_id := 0
 var town_name := ""
 var ramp := -1
@@ -26,7 +27,8 @@ var parked := {}
 var vacant_until := {}
 var parking_time := 0.0
 const PUBLIC_CARS := ["solace","sedan","kite","altair","compact","cascade","pickup","strata",
-	"vela","taxi","ion","summit","suv","talon","mistral","regent","lowrider","pulse","van","wagon"]
+	"vela","taxi","ion","summit","suv","talon","mistral","regent","lowrider","pulse","van","wagon",
+	"coral","bayline","sierra","orbit","dune","arrow","lilac","pearl","lagoon","sable","rio","breeze"]
 
 var neighbours := {}
 var visitors: Array[Node] = []
@@ -60,7 +62,7 @@ func populate(game: Node,id: int) -> void:
 			var start := c+Vector2(i*26-94,10*side)
 			var end := start+Vector2(20,0)
 			if not _walk_clear(game,start,end): continue
-			var sprite: Sprite3D = game.people.spawn(i+3)
+			var sprite: Sprite3D = game.people.civilian(i+3)
 			game.scene.add_child(sprite)
 			var npc := {"pos":start,"sprite":sprite,"last":start,"next":end,"patrol":true,"fear":0.0,"down":0.0,"speed":1.6}
 			geometry_pose(game,npc)
@@ -75,6 +77,7 @@ class Job:
 	var parts: Array
 	var geometry := Geometry.new()
 	var key: Vector2i
+	var plots: Array
 	var trees: Array
 	var groups := {}
 	var task: int
@@ -115,6 +118,12 @@ class Job:
 			var margin := 2.8 if kind in ["pine","palm","leaf","flame"] else 1.4
 			if Regions.streets.on_grid(p,margin) or Regions.Terrain.road_distance(p)<6.4+margin: continue
 			if row.size()<4 and Regions.neighborhoods.occupied(p,margin*0.58): continue
+			var inside := false
+			for plot: Rect2 in plots:
+				if plot.grow(margin*0.7).has_point(p):
+					inside = true
+					break
+			if inside: continue
 			var y := Regions.Terrain.sample(p)
 			if y< -0.035: continue
 			if kind in Foliage.TREES:
@@ -149,6 +158,7 @@ func setup(game: Node) -> void:
 	for rect: Rect2 in Regions.neighborhoods.walls:
 		game.island.add_wall(rect,Regions.neighborhoods.walls[rect])
 	game.island.lamps.append_array(regions.lamps)
+	landmarks.build(game)
 	var m := Geometry.new()
 	m.box(Vector3.ZERO,Vector3(2.6,2.6,13),Regions.CONCRETE)
 	m.box(Vector3.UP*0.3,Vector3(2.66,1.1,13.2),Regions.GLASS)
@@ -206,6 +216,7 @@ func focus(p: Vector2,sync := false,window := 1) -> void:
 			var job := Job.new()
 			job.key = key
 			job.parts = regions.shapes.get(key,[])
+			job.plots = landmarks.footprints
 			job.trees = regions.trees.get(key,[])
 			job.task = WorkerThreadPool.add_task(job.prepare)
 			pending[key] = job
@@ -338,7 +349,7 @@ func _market(game: Node) -> void:
 				var a := c+t*(j%6*17-50)+t.orthogonal()*(offset+side*6.32)
 				var b := a+t*12
 				if not _walk_clear(game,a,b): continue
-				var sprite: Sprite3D = game.people.spawn(j+5)
+				var sprite: Sprite3D = game.people.civilian(j+5,"visitor")
 				game.scene.add_child(sprite)
 				var npc := {"pos":a,"sprite":sprite,"last":a,"next":b,"patrol":true,"fear":0.0,"down":0.0,"speed":1.45}
 				game.traffic.walkers.append(npc)
@@ -479,7 +490,7 @@ func _frontages(game: Node) -> void:
 			var at: Vector2 = row[4]
 			var end := at+walk*8.5
 			if _walk_clear(game,at,end):
-				var sprite: Sprite3D = game.people.spawn(serial%35+1)
+				var sprite: Sprite3D = game.people.civilian(serial%35+1)
 				game.scene.add_child(sprite)
 				var npc := {"pos":at,"last":at,"next":end,"patrol":true,"sprite":sprite,"speed":1.2,"fear":0.0,"down":0.0}
 				game.traffic.walkers.append(npc)

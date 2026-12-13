@@ -23,6 +23,7 @@ const RED := Color("ff353d")
 const BLUE := Color("36a6ff")
 const GOLD := Color("ffb532")
 const PARTS := ["bumper","hood","door_l","door_r"]
+var catalog := preload("res://art/catalog.gd").new()
 var cache := {}
 var material := ShaderMaterial.new()
 
@@ -53,6 +54,11 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 	var l: float = s[1]
 	var h: float = s[2]
 	var c := paint(kind,index)
+	if registry[kind].has("model"):
+		var mesh := catalog.model(registry[kind].model,c,lost,single)
+		if mesh.get_surface_count()>0:
+			cache[key] = mesh
+			return mesh
 	var patch := kind == "pickup" and index == 10
 	var category: String = registry[kind].type
 	var style: int = registry[kind].get("style",0)

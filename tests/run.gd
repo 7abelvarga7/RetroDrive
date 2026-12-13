@@ -18,6 +18,7 @@ func run() -> void:
 	game.missions = Game.Missions.new()
 	root.add_child(game)
 	game.set_physics_process(false)
+	preload("res://tests/assets.gd").new().verify(game,check)
 	check(game.regions.grammar.landmarks.size()==20 and game.regions.grammar.rules.size()==5,"district blocks")
 	check(game.regions.elevation(Vector2(576,0),true)==6 and game.regions.elevation(Vector2(576,0),false)==0,"two-level junction")
 	for side in [-1,1]:

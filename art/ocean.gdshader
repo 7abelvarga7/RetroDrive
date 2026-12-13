@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform sampler2D horizon : filter_nearest, repeat_enable;
 render_mode unshaded, cull_disabled;
 uniform float storm;
 uniform sampler2D coastmap : filter_linear, repeat_disable;
@@ -52,5 +53,9 @@ void fragment() {
 	sea *= 1.-storm*0.12;
 	sea += vec3(0.04,0.10,0.12)*(storm*smoothstep(0.89,1.,rain)+night*smoothstep(0.,0.52,shoal)*0.62);
 	sea = mix(sea,vec3(0.1,0.38,0.41)+vec3(0.06)*r,smoothstep(0.,4.,depth_offset));
+	// The overhead camera sees sky mostly as broken reflections on the sea.
+	vec3 reflection = texture(horizon,vec2(p.x*0.001+0.008*r,0.36+0.06*sin(p.y*0.02)+0.025*r)).rgb;
+	reflection = min(reflection,vec3(1.))*mix(vec3(1.),vec3(1.,0.54,0.39),sunset);
+	sea = mix(sea,reflection,0.115*(1.-night)*(1.-storm*0.75));
 	ALBEDO = sea + shimmer * mix(vec3(0.26+sunset*0.36,0.26+sunset*0.31,0.2),vec3(0.04,0.12,0.16),night);
 }

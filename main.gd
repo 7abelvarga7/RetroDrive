@@ -61,6 +61,25 @@ var campaign := preload("res://simulation/campaign.gd").new()
 var street_material := ShaderMaterial.new()
 
 func _ready() -> void:
+	# A direct command-line run from source can precede the editor's first
+	# asset scan. Exports already carry the compiled resources in the PCK.
+	if OS.has_feature("editor") and not Engine.is_editor_hint() and not DirAccess.dir_exists_absolute("res://.godot/imported"):
+		var root := ProjectSettings.globalize_path("res://")
+		var status := OS.execute(OS.get_executable_path(),["--headless","--path",root,"--editor","--import"])
+		if status!=0:
+			push_error("Initial Leonida asset import failed (%d)"%status)
+			get_tree().quit(1)
+			return
+		# This running process predates the new UID cache. Populate the
+		# external material references before loading freshly imported scenes.
+		for name in DirAccess.get_files_at("res://assets/models/textures"):
+			if not name.ends_with(".import"): continue
+			var path := "res://assets/models/textures/"+name
+			var sidecar := ConfigFile.new()
+			if sidecar.load(path)!=OK: continue
+			var uid := ResourceUID.text_to_id(sidecar.get_value("remap","uid",""))
+			if uid>=0 and not ResourceUID.has_id(uid):
+				ResourceUID.add_id(uid,path.trim_suffix(".import"))
 	Input.joy_connection_changed.connect(_connection_changed)
 	Language.load_setting()
 	get_window().title = "LEONIDA: THE WEIGHT OF NO CHAINS"
@@ -73,6 +92,7 @@ func _ready() -> void:
 	scene.add_child(effects)
 	add_child(audio)
 	_setup_camera()
+	people.catalog = fleet.catalog
 	_build()
 	daylight.setup(self)
 	weather.setup(self)
@@ -404,6 +424,7 @@ func route_input(event: InputEvent) -> void:
 		if stream.aboard:
 			if event.keycode==KEY_E: stream.transit(self)
 			return
+		if event.keycode == KEY_J and riding: audio.road.honk(self)
 		if event.keycode == KEY_G: motor_pool.open(self)
 		if event.keycode == KEY_F: motor_pool.action(self)
 		if event.keycode == KEY_E: interact()
@@ -453,7 +474,7 @@ func interact() -> void:
 		riding.pilot = "player"
 		player.visible = false
 		pos = riding.pos
-		audio.play("ring",-15)
+		if riding.flying or riding.category=="boat": audio.play("ring",-15)
 
 func leave() -> void:
 	var offset := riding.forward().orthogonal()*(riding.radius+0.65)
@@ -536,9 +557,6 @@ func _physics_process(dt: float) -> void:
 		return
 	var input := _motion(riding!=null)
 	if riding:
-		if braking() and not riding.flying and riding.velocity.length() > 7 and riding.skid_sound <= 0:
-			riding.skid_sound = 0.32
-			audio.play("skid",-21)
 		var skill := 3 if riding.flying else 0
 		var bonus := float(life.heroes[life.current].skills[skill])*0.001
 		if skill==0 and life.current==0: bonus += 0.05
@@ -603,7 +621,8 @@ func _physics_process(dt: float) -> void:
 							leave()
 							knocked_down = 1.3
 							hurt(18)
-						audio.play("impact")
+						if car.flying or car.category=="boat": audio.play("impact")
+						else: audio.road.crash(hit)
 						shake = 2.5
 	_collisions()
 	for car in simulating:
@@ -615,7 +634,7 @@ func _physics_process(dt: float) -> void:
 		pos = riding.pos
 	# Attach each cone to the current physics pose, including the collision response.
 	daylight.update(self,dt)
-	audio.motor(outcome == "" and riding != null,riding.velocity.length() if riding else 0,("jet" if riding.kind=="jet" else riding.category) if riding else "motor")
+	audio.update_vehicle(self,dt,-input.y)
 	effects.update(dt)
 	follow(dt)
 
@@ -706,7 +725,7 @@ func _collisions() -> void:
 						car.damage(impact*1.8)
 				if pos.distance_to(a.pos) < 26:
 					shake = minf(impact*0.15,3)
-					audio.play("impact")
+					audio.road.crash(impact)
 
 
 func _by_x(a: Car,b: Car) -> bool:

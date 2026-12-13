@@ -65,7 +65,7 @@ func populate(game: Node) -> void:
 			var index := i*9
 			var start := path[index-1].lerp(path[index],0.22+0.14*k)
 			var dir := start.direction_to(path[index])
-			var car: Car = game.spawn(["sedan","ion","kite","taxi","pickup","cascade","mistral","altair","strata","regent","compact","pulse","suv","solace","vela","ambulance","summit","garbage","talon","van"][(k*4+i)%20],start,atan2(dir.x,dir.y),i+k)
+			var car: Car = game.spawn(["bayline","ion","coral","taxi","dune","cascade","orbit","altair","strata","regent","lilac","pulse","sierra","arrow","vela","ambulance","summit","garbage","talon","van"][(k*4+i)%20],start,atan2(dir.x,dir.y),i+k)
 			car.path = path
 			car.cursor = index
 			car.pilot = "traffic"
@@ -73,10 +73,17 @@ func populate(game: Node) -> void:
 	for i in 40:
 		var a: Vector2 = nodes[(i*7)%nodes.size()]
 		var b: Vector2 = sidewalks[a][rng.randi()%sidewalks[a].size()]
-		var sprite: Sprite3D = game.people.spawn(i+1)
+		var sprite: Sprite3D = game.people.civilian(i+1,"visitor" if i<5 else ("beach" if i<12 else "street"))
 		game.scene.add_child(sprite)
 		var p := a.lerp(b,rng.randf())
 		walkers.append({"sprite":sprite,"pos":p,"last":a,"next":b,"fear":0.0,"down":0.0,"speed":rng.randf_range(1.1,2.1)})
+		sprite.visible = p.distance_squared_to(game.pos)<1800
+		if i in [12,13]:
+			var seat := Vector2(-95 if i==12 else 105,25.05)
+			walkers.back().pos = seat
+			walkers.back().seat = true
+			sprite.set_meta("gesture","sit")
+			p = seat
 		People.pose(sprite,p,b-a,1.0,0.0)
 
 static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, loop := true) -> void:
@@ -123,6 +130,7 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 	var delta := wrapf(atan2(dir.x,dir.y)-car.heading,-PI,PI)
 	if absf(delta) > 0.19:
 		target_speed = minf(target_speed,5.2)
+	car.blocked_time = car.blocked_time+dt if ambient and target_speed<0.45 and car.velocity.length()<0.6 else 0.0
 	car.stuck = car.stuck+dt if (not ambient or target_speed>0.5) and car.velocity.length()<0.42 else 0.0
 	if car.stuck > 3.0 and loop:
 		car.cursor = (car.cursor+1)%path.size()
@@ -183,8 +191,30 @@ func update(game: Node,dt: float) -> void:
 		if npc.fear > 0:
 			dir = npc.escape
 			speed = 5.4
+		var action := ""
+		if npc.down>0 or npc.fear>0: npc.erase("seat")
 		if npc.down > 0:
 			speed = 0
+			action = "hit" if npc.down>4.25 else "death"
+			if npc.down>4.5: action = "hit"
+			if npc.down>4.18 and npc.has("escape"):
+				npc.pos = game.island.resolve(npc.pos+npc.escape*dt*2.4,0.24,npc.pos)
+		elif npc.fear > 0.61 and npc.fear<0.81:
+			action = "cower"
+			speed = 0
+		elif npc.has("seat"):
+			speed = 0
+			dir = Vector2.UP
+			action = "sit"
+		elif npc.fear<=0 and npc.has("destination") and npc.pos.distance_to(npc.next)<0.25:
+			action = "wave" if int(game.clock+sprite.get_instance_id()%9)%12<2 else "talk"
+		elif npc.fear<=0 and not npc.has("destination") and sprite.has_meta("role"):
+			# A short greeting on a sidewalk, never on a crossing.
+			var phase := fmod(game.clock+float(sprite.get_meta("variant"))*3.8,34.0)
+			if phase<1.6 and absf(npc.pos.y)>9 and absf(wrapf(npc.pos.x,-50,50))<37:
+				speed = 0
+				action = "wave" if sprite.get_meta("role")=="visitor" else "idle"
+		if sprite.visible: sprite.set_meta("gesture",action)
 		npc.pos = game.island.resolve(npc.pos+dir*speed*dt,0.24,npc.pos)
 		if npc.pos.distance_to(npc.next) < 0.25:
 			if npc.has("patrol"):

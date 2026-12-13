@@ -2,6 +2,7 @@ extends Node
 var sounds := {}
 var players: Array[AudioStreamPlayer] = []
 var channel := 0
+var road := preload("res://art/vehicle_audio.gd").new()
 var engine := AudioStreamPlayer.new()
 var radio := AudioStreamPlayer.new()
 var station := 0
@@ -14,6 +15,7 @@ const NEWS := ["TALK 88  /  NOW CHARGING FOR THE FREEWAY","WEATHER  /  SUNNY WIT
 
 
 func _ready() -> void:
+	add_child(road)
 	add_child(radio)
 	radio.volume_db = -17
 	if DisplayServer.get_name()=="headless":
@@ -88,7 +90,18 @@ func play(key: String, db := -8.0, pitch_scale := 1.0) -> void:
 	player.play()
 	channel = (channel+1)%players.size()
 
+func update_vehicle(game: Node,dt: float,pedal: float) -> void:
+	if game.outcome!="":
+		motor(false,0)
+		return
+	road.update(game,dt,pedal)
+	var car: Node = game.riding
+	if car and (car.flying or car.category=="boat"):
+		motor(true,car.velocity.length(),"jet" if car.kind=="jet" else car.category)
+	elif engine.playing: engine.stop()
+
 func motor(active: bool, speed: float,kind := "motor") -> void:
+	if not active: road.silence()
 	if DisplayServer.get_name() == "headless":
 		return
 	if active and profile!=kind:

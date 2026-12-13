@@ -302,7 +302,7 @@ func _shops() -> void:
 	parking.append({"kind":"seaplane","p":PLANE,"angle":0.0,"tint":0})
 
 func _park(x: float,z: float,angle: float) -> void:
-	var options := ["compact","solace","offroad","kite","pickup","taxi","suv","altair","vela","ion","tow","regent","pulse","talon","summit","cascade","mistral","strata"]
+	var options := ["compact","solace","offroad","kite","pickup","taxi","suv","altair","vela","ion","tow","regent","pulse","talon","summit","cascade","mistral","strata","bayline","lilac","orbit","coral","dune","sierra","arrow"]
 	parking.append({"kind":options[rng.randi()%options.size()],"p":Vector2(x,z),"angle":angle,"tint":rng.randi()%8})
 
 func _store(x: float,z: float,w: float,title: String,paint: Color) -> void:

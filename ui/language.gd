@@ -18,5 +18,9 @@ static func cycle(step: int) -> void:
 	if config.save(settings_path) != OK:
 		push_warning("Could not save the language preference.")
 
+static var vehicles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/vehicles.json"))
+
 static func get_text(source: String) -> String:
+	if vehicles.has(source) and vehicles[source].has("en"):
+		return vehicles[source].hu if selected==1 else vehicles[source].en
 	return Hungarian.TEXT.get(source, source) if selected == 1 else source

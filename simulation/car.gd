@@ -39,6 +39,8 @@ var path := PackedVector2Array()
 var cursor := 0
 var cooldown := 0.0
 var stuck := 0.0
+var blocked_time := 0.0
+var collider: AnimatableBody3D
 
 func setup(bank: Fleet, model: String, at: Vector2, angle: float, paint: int) -> void:
 	fleet = bank
@@ -63,6 +65,19 @@ func setup(bank: Fleet, model: String, at: Vector2, angle: float, paint: int) ->
 	radius = spec[0]*0.49
 	half_axis = spec[1]*0.5-radius
 	speed_limit = spec[3]
+	if collider:
+		collider.free()
+		collider = null
+	if Fleet.registry[kind].has("model"):
+		collider = AnimatableBody3D.new()
+		collider.sync_to_physics = false
+		var shape := CollisionShape3D.new()
+		var body := BoxShape3D.new()
+		body.size = Vector3(spec[0]*0.97,spec[2],spec[1]*0.99)
+		shape.shape = body
+		shape.position.y = spec[2]*0.5
+		collider.add_child(shape)
+		add_child(collider)
 	mesh = fleet.model(kind,tint)
 	sync()
 

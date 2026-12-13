@@ -65,7 +65,7 @@ func _spawn(game: Node) -> void:
 	var kind := "swat" if stars >= 4 else "cruiser"
 	var car: Car = game.spawn(kind,road,0,0)
 	car.pilot = "patrol"
-	var actor: Sprite3D = game.people.spawn(99)
+	var actor: Sprite3D = game.people.civilian(99,"police")
 	game.scene.add_child(actor)
 	actor.visible = false
 	units.append({"car":car,"actor":actor,"pos":road,"out":false,"delay":1.05,"hp":4 if stars>=4 else 2,"route":0.0,"goal":road})
@@ -124,6 +124,7 @@ func update(game: Node,dt: float) -> void:
 		var shoot: bool = stars >= 3 and d < 13 and not airborne and game.clear_path(u.pos,game.pos)
 		var speed := 0.0 if shoot else 4.2+stars*0.37
 		u.pos = game.island.resolve(u.pos+dir*speed*dt,0.32,u.pos)
+		u.actor.set_meta("gesture","attack" if not shoot and d<1.45 and not game.riding else "")
 		People.pose(u.actor,u.pos,dir,speed,game.clock,shoot)
 		u.delay -= dt
 		if shoot and u.delay <= 0:

@@ -2,7 +2,7 @@
 
 A single-player isometric sandbox with five connected districts. Run the Windows x64 executable directly. For Hungarian, open **Esc → Language → Magyar** using the arrow keys. **The Weight of No Chains** begins at the trailer park. Jason has $500, a yellow pickup and a meeting at Low Tide. Press **E** to get in. Use **M**, then **Space** for the local map to find Low Tide, approach the gold marker on the highway side of the bar and press **E** from the driver's seat to talk to Brian.
 
-Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --path .` from the project root. The Windows export is a standalone x64 executable with the game data embedded. The Compatibility renderer draws a 640 × 360 scene and HUD. The game starts fullscreen. F11 toggles windowed mode even in menus. The picture fills the available area with nearest-neighbor scaling, including exact 3× scaling at 1920 × 1080. Other aspect ratios stretch to fit.
+Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --headless --path . --editor --import` once before `godot --path .` from the project root. The Windows export is a standalone x64 executable with the game data embedded. The Compatibility renderer draws a 640 × 360 scene and HUD. The game starts fullscreen. F11 toggles windowed mode even in menus. The picture fills the available area with nearest-neighbor scaling, including exact 3× scaling at 1920 × 1080. Other aspect ratios stretch to fit.
 
 ## Controls
 
@@ -14,6 +14,7 @@ Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --pat
 | E | Enter or exit a vehicle, interact at an objective, or repair at Mari's unlocked garage. |
 | E or Enter | Advance dialogue. Enter returns after BOOKED or WASTED. |
 | 1 / 2 and A / B | Choose at the pier and at the bridge respectively. |
+| J / right stick click | Sound the road vehicle horn. Map controls take priority while browsing. |
 | Space | Handbrake on the road or release a crate in flight. |
 | Tab | Tap to switch between Jason and Mari. Hold for the wheel, use Q to change pages and point before releasing. Keys 1–9 select page one directly. |
 | P | Open the phone. Up/down selects an app, left/right changes the option and Enter confirms. |
@@ -83,7 +84,7 @@ The safehouse costs $400. On the board, left/right changes the approach, up/down
 ## Free roam and saving
 
 - Jason has driving and combat bonuses. Mari gets faster gadget recovery and $75 upgrades instead of $100. Use the phone to locate a property, see skills, browse 23 contracts, or choose a radio station. Talk 88 uses synthesized sounds and captions.
-- The fleet has 62 entries including trailers. F toggles towing or trailer attachment, hydraulics, emergency vehicle utilities, or the mini-sub dive. Hold Shift with nitro installed. E in flight deploys the parachute. Modified vehicles are stored by model. Buy the safehouse for phone delivery on foot.
+- The fleet has 86 entries including trailers. F toggles towing or trailer attachment, hydraulics, emergency vehicle utilities, or the mini-sub dive. Hold Shift with nitro installed. E in flight deploys the parachute. Modified vehicles are stored by model. Buy the safehouse for phone delivery on foot.
 - Buy the auto shop, taxi depot, airboat dock or club at the counter. An operating business pays $150 every 90 seconds. If Chirp reports trouble, lose your wanted level and return to that counter.
 - The profile at **user://saves/leonida.json** saves every 15 seconds of play and at checkpoints. An existing Act 1 checkpoint migrates on the next save. Act 1 resumes at the story checkpoint. Later chapters preserve your position and current ride. Ambient traffic resets. The original two jobs remain available with **godot --path . -- --classic** from source.
 
@@ -92,6 +93,7 @@ The safehouse costs $400. On the board, left/right changes the approach, up/down
 In the Windows build, pause with **Esc** and press **F7** for a performance test in a separate session. Allow about 65 seconds. Results appear in the game and in **user://display-benchmark.json**. For source checks, run these commands from the repository root.
 
 ```sh
+godot --headless --path . --editor --import
 godot --headless --path . --quit
 godot --headless --path . -s tests/run.gd
 godot --headless --path . -s tests/benchmark.gd
@@ -104,6 +106,18 @@ godot --path . -s tests/display_benchmark.gd
 - The rendering pass needs a display. It checks 40 views, including the selected bagel, a grayscale freeze and both endings, rejects frames with 500 or more draw calls, and writes disposable PNGs under `.godot/captures/`. CI uses software OpenGL for shader and scene checks.
 - The fullscreen benchmark measures four 15-second intervals on the actual display. Leave the window focused. It prints adapter, resolution, VSync mode, FPS, p95/p99 frame times, frames over 20 ms and peak draw calls to `.godot/display-benchmark.json`.
 - The hardware target is a 12th-generation i5, Iris Xe and 16 GB RAM at 60 FPS with VSync. Check the adapter name and frame intervals on that machine. Software rendering and CPU timings cannot establish frame pacing or absence of tearing.
+
+## Imported art and sound
+
+`assets_manifest.txt` inventories the full production workspace, including optional licensed files. The public source keeps the Miami license and readme. For licensed local builds, put the original Miami `glb/` directory and `miami_palette.png` in `assets/models/miami/PSX_Miami_Taster_20/` before import. Its license prohibits publishing raw models and textures. Without it only the optional beach dressing is omitted. Do not commit the source pack. FBX alternatives, the spare character exports and non-vehicle Foley remain outside Godot import.
+
+`data/asset_catalog.json` records source, scale and yaw. `art/catalog.gd` centres the true vertex bounds at ground level, applies nearest sampling and batches surfaces by texture. The forward axis is −Z, with a final half-turn for the +Z car simulation. Measured stock car widths range from 2.03 to 2.31 m. A shop doorway measures 1.85 × 2.55 m. The thrift and pawn shells measure 15.05 × 5.25 × 12.515 m including trim. Low Tide is 25.35 m wide. The brick modules use existing masonry textures because their original image files were missing.
+
+`world/landmarks.gd` registers the same wall sections in the driving grid and Godot physics. `art/civilian.gd` supplies ambient pedestrians and wanted officers. The original cast and mission logic remain separate. `art/vehicle_audio.gd` uses two synthesized idle variants with cylinder-specific pitch and shift profiles, separate heavy and motorbike clips, and separate player and roadside voices. The aircraft and watercraft retain their original audio.
+
+PSX Character Creator Free by heyheythere - https://heyheythere.itch.io/psx-character-creator - CC BY 4.0
+
+[License](https://creativecommons.org/licenses/by/4.0/). Changes include relocated resource references, modular styling, lighting, and animation control. The complete notice is in `assets/characters/psx_creator/ATTRIBUTION.txt`. The original Shuriken Studio and vehicle SFX license files accompany their packs.
 
 ## Implementation
 

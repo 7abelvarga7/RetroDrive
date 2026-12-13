@@ -6,6 +6,7 @@ var rate := 1.0
 var seconds := 505.0
 var night := 0.0
 var sunset := 0.0
+var skybox := PanoramaSkyMaterial.new()
 var water := ShaderMaterial.new()
 var lamps: Array[OmniLight3D] = []
 var headlights: Array[SpotLight3D] = []
@@ -14,6 +15,16 @@ var selected: Array[Vector3] = []
 
 func setup(game: Node) -> void:
 	water.shader = preload("res://art/ocean.gdshader")
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.sky = Sky.new()
+	skybox.panorama = load("res://assets/sky/PSX_Daysky_HDRI/DAYSKY.hdr")
+	skybox.filter = false
+	env.sky.sky_material = skybox
+	game.camera.environment = env
+	water.set_shader_parameter("horizon",skybox.panorama)
 	var ocean := PlaneMesh.new()
 	ocean.size = Vector2(9400,7600)
 	water.set_shader_parameter("coastmap",ImageTexture.create_from_image(Terrain.shore))
@@ -45,6 +56,9 @@ func update(game: Node,dt: float) -> void:
 	night = 1-smoothstep(-0.31,0.08,height)
 	sunset = 1-smoothstep(0.0,0.45,absf(height-0.075))
 	var sunlight := Color.WHITE.lerp(Color("ffb77c"),sunset).lerp(Color("8b85de"),night)
+	game.camera.environment.background_energy_multiplier = lerpf(0.88,0.025,night)*(1-0.45*game.weather.rain)
+	game.camera.environment.background_color = sunlight
+	game.fleet.catalog.daylight(night,sunset,seconds,game.weather.rain)
 	game.sun.light_color = sunlight
 	game.sun.light_energy = lerpf(1.0,0.52,night)
 	# Keep shadow texels stable while the daylight palette changes.

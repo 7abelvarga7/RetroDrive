@@ -127,6 +127,7 @@ func handle(g: Node,event: InputEvent) -> void:
 		JOY_BUTTON_DPAD_DOWN: _send(g,KEY_I)
 		JOY_BUTTON_DPAD_LEFT: _send(g,KEY_V if g.life.inside!="" else KEY_H)
 		JOY_BUTTON_DPAD_RIGHT: _send(g,KEY_B if g.sandbox.prison else KEY_G)
+		JOY_BUTTON_RIGHT_STICK: _send(g,KEY_J)
 		JOY_BUTTON_LEFT_STICK: _send(g,KEY_C)
 		JOY_BUTTON_A:
 			if g.riding: _send(g,KEY_SPACE)

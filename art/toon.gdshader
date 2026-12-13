@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 
+uniform sampler2D paint_map : source_color, filter_nearest, repeat_enable;
+uniform bool textured = false;
+uniform vec4 dye : source_color = vec4(1.0);
 uniform float night = 0.0;
 uniform float clock;
 uniform float storm;
@@ -17,8 +20,16 @@ void vertex() {
 
 void fragment() {
 	float glow = emissive;
-	ALBEDO = COLOR.rgb;
-	if (grid.x > 312.0 && glow>0.3 && glow<0.5) {
+	ALBEDO = COLOR.rgb * dye.rgb;
+	if (textured) {
+		vec4 texel = texture(paint_map, UV);
+		if (texel.a < 0.42) discard;
+		ALBEDO *= texel.rgb;
+	}
+	if (glow>0.385 && glow<0.396) {
+		ALBEDO = mix(ALBEDO,vec3(1.,0.68,0.33),night*0.74);
+		glow *= night;
+	} else if (grid.x > 312.0 && glow>0.3 && glow<0.5) {
 		glow = 0.03 + 0.48 * night;
 		ALBEDO *= 0.42+0.52*night;
 	}

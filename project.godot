@@ -1,12 +1,31 @@
 config_version=5
 
 [application]
-
-config/name="PSX Character Creator Free"
-run/main_scene="res://addons/psx_character_creator/demo/gallery.tscn"
-config/features=PackedStringArray("4.3")
+config/name="Key Lento"
+config/description="LEONIDA: THE WEIGHT OF NO CHAINS"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+run/max_fps=60
 
 [display]
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/size/mode=3
+window/stretch/aspect="ignore"
+window/stretch/scale_mode="fractional"
+window/vsync/vsync_mode=1
 
-window/size/viewport_width=1280
-window/size/viewport_height=720
+[physics]
+common/physics_ticks_per_second=60
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=0
+anti_aliasing/quality/msaa_3d=0

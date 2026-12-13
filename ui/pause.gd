@@ -73,6 +73,7 @@ func draw(hud: Control) -> void:
 	hud.draw_rect(Rect2(175,56,290,4),Color("55dcc3"))
 	hud.font.text(hud,Vector2(194,77),"KEY LENTO",hud.CREAM,2)
 	hud.font.text(hud,Vector2(192,103),"PAUSE  /  GRAPHICS + DEBUG",hud.GOLD)
+	hud.font.text(hud,Vector2(320,340),"PSX CHARACTER CREATOR FREE BY HEYHEYTHERE  /  CC BY 4.0",hud.CREAM,1,true)
 	var names := ["RESUME","VSYNC","LIGHT PREVIEW","DAY CYCLE","PROFILER","LANGUAGE","WEATHER"]
 	var values := ["",MODE_NAMES[vsync],LIGHTING[time_slot],"HELD" if rate==0 else "%dX"%RATES[rate],"ON" if hud.profiler else "OFF",Language.NAMES[Language.selected],["AUTO","CLEAR","STORM"][hud.game.weather.mode]]
 	for i in names.size():

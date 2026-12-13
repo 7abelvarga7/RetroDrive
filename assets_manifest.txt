@@ -1,0 +1,1956 @@
+assets/audio/foley/.gdignore
+assets/audio/foley/96 Extra SFX/aeroplane_drone.wav
+assets/audio/foley/96 Extra SFX/bamboo_canes.wav
+assets/audio/foley/96 Extra SFX/bamboo_canes_2.wav
+assets/audio/foley/96 Extra SFX/baseball_bat_on_wood.wav
+assets/audio/foley/96 Extra SFX/baseball_hit.wav
+assets/audio/foley/96 Extra SFX/baseball_hit_2.wav
+assets/audio/foley/96 Extra SFX/beach_ball_catch.wav
+assets/audio/foley/96 Extra SFX/beach_ball_hit.wav
+assets/audio/foley/96 Extra SFX/beer_open_long.wav
+assets/audio/foley/96 Extra SFX/beer_open_short.wav
+assets/audio/foley/96 Extra SFX/bird_tweet.wav
+assets/audio/foley/96 Extra SFX/brick_on_brick.wav
+assets/audio/foley/96 Extra SFX/bricks_crunchy.wav
+assets/audio/foley/96 Extra SFX/bricks_drop.wav
+assets/audio/foley/96 Extra SFX/bricks_pile.wav
+assets/audio/foley/96 Extra SFX/bricks_place.wav
+assets/audio/foley/96 Extra SFX/cat_meow_1.wav
+assets/audio/foley/96 Extra SFX/cat_meow_2.wav
+assets/audio/foley/96 Extra SFX/cat_meow_3.wav
+assets/audio/foley/96 Extra SFX/chest_open.wav
+assets/audio/foley/96 Extra SFX/clattering_around.wav
+assets/audio/foley/96 Extra SFX/crow_1.wav
+assets/audio/foley/96 Extra SFX/crow_2.wav
+assets/audio/foley/96 Extra SFX/crows_multiple.wav
+assets/audio/foley/96 Extra SFX/door_clunk.wav
+assets/audio/foley/96 Extra SFX/door_open.wav
+assets/audio/foley/96 Extra SFX/drain.wav
+assets/audio/foley/96 Extra SFX/drop_muffled.wav
+assets/audio/foley/96 Extra SFX/football_hit_net.wav
+assets/audio/foley/96 Extra SFX/football_hit_net_2.wav
+assets/audio/foley/96 Extra SFX/football_kicked.wav
+assets/audio/foley/96 Extra SFX/football_kicked_2.wav
+assets/audio/foley/96 Extra SFX/football_kicked_3.wav
+assets/audio/foley/96 Extra SFX/football_kicked_4.wav
+assets/audio/foley/96 Extra SFX/grass_shuffle.wav
+assets/audio/foley/96 Extra SFX/hit_muffled.wav
+assets/audio/foley/96 Extra SFX/hit_muffled_2.wav
+assets/audio/foley/96 Extra SFX/human_breathe_out.wav
+assets/audio/foley/96 Extra SFX/human_gulp.wav
+assets/audio/foley/96 Extra SFX/human_gulp_2.wav
+assets/audio/foley/96 Extra SFX/human_sigh.wav
+assets/audio/foley/96 Extra SFX/human_slurp.wav
+assets/audio/foley/96 Extra SFX/impact_heavy_dull.wav
+assets/audio/foley/96 Extra SFX/impact_heavy_dull_2.wav
+assets/audio/foley/96 Extra SFX/impact_wet.wav
+assets/audio/foley/96 Extra SFX/impact_wet_big.wav
+assets/audio/foley/96 Extra SFX/jackdaw.wav
+assets/audio/foley/96 Extra SFX/keys_1.wav
+assets/audio/foley/96 Extra SFX/keys_2.wav
+assets/audio/foley/96 Extra SFX/land_in_dirt.wav
+assets/audio/foley/96 Extra SFX/land_in_grass.wav
+assets/audio/foley/96 Extra SFX/land_in_sand.wav
+assets/audio/foley/96 Extra SFX/leaf_scrunch_1.wav
+assets/audio/foley/96 Extra SFX/leaf_scrunch_2.wav
+assets/audio/foley/96 Extra SFX/leaf_scrunch_3.wav
+assets/audio/foley/96 Extra SFX/leaves_chop.wav
+assets/audio/foley/96 Extra SFX/leaves_rustle.wav
+assets/audio/foley/96 Extra SFX/leaves_rustle_quick.wav
+assets/audio/foley/96 Extra SFX/light_switch_off.wav
+assets/audio/foley/96 Extra SFX/light_switch_on.wav
+assets/audio/foley/96 Extra SFX/page_turn.wav
+assets/audio/foley/96 Extra SFX/plastic_lid_close.wav
+assets/audio/foley/96 Extra SFX/plastic_scrunch.wav
+assets/audio/foley/96 Extra SFX/plop_quick.wav
+assets/audio/foley/96 Extra SFX/push_fabric.wav
+assets/audio/foley/96 Extra SFX/rattle.wav
+assets/audio/foley/96 Extra SFX/shovel_dig.wav
+assets/audio/foley/96 Extra SFX/socket_switch_off.wav
+assets/audio/foley/96 Extra SFX/socket_switch_on.wav
+assets/audio/foley/96 Extra SFX/splash_quick.wav
+assets/audio/foley/96 Extra SFX/stone_on_stone.wav
+assets/audio/foley/96 Extra SFX/stone_rumble.wav
+assets/audio/foley/96 Extra SFX/stone_scrape.wav
+assets/audio/foley/96 Extra SFX/stone_scrape_2.wav
+assets/audio/foley/96 Extra SFX/sweep_quick_1.wav
+assets/audio/foley/96 Extra SFX/sweep_quick_2.wav
+assets/audio/foley/96 Extra SFX/sweep_quick_3.wav
+assets/audio/foley/96 Extra SFX/sweep_slow_1.wav
+assets/audio/foley/96 Extra SFX/sweep_slow_2.wav
+assets/audio/foley/96 Extra SFX/tennis_ball_bounce.wav
+assets/audio/foley/96 Extra SFX/toilet_flush_long.wav
+assets/audio/foley/96 Extra SFX/toilet_flush_short.wav
+assets/audio/foley/96 Extra SFX/triple_knock.wav
+assets/audio/foley/96 Extra SFX/velcro_fast.wav
+assets/audio/foley/96 Extra SFX/velcro_slow.wav
+assets/audio/foley/96 Extra SFX/water_filling_up.wav
+assets/audio/foley/96 Extra SFX/wood.wav
+assets/audio/foley/96 Extra SFX/wood_2.wav
+assets/audio/foley/96 Extra SFX/wood_creak_1.wav
+assets/audio/foley/96 Extra SFX/wood_creak_2.wav
+assets/audio/foley/96 Extra SFX/wood_gather.wav
+assets/audio/foley/96 Extra SFX/wood_on_stone.wav
+assets/audio/foley/96 Extra SFX/wood_on_wood.wav
+assets/audio/foley/96 Extra SFX/wood_scrape_1.wav
+assets/audio/foley/96 Extra SFX/wood_scrape_2.wav
+assets/audio/foley/96 Extra SFX/wooden_door_break.wav
+assets/audio/foley/air_burst.wav
+assets/audio/foley/air_pump.wav
+assets/audio/foley/aluminium_can_pick_up.wav
+assets/audio/foley/aluminium_can_place.wav
+assets/audio/foley/ambient_wind.wav
+assets/audio/foley/applause.wav
+assets/audio/foley/bamboo_drop.wav
+assets/audio/foley/belch_1.wav
+assets/audio/foley/belch_2.wav
+assets/audio/foley/belch_3.wav
+assets/audio/foley/book_close.wav
+assets/audio/foley/book_open.wav
+assets/audio/foley/broom_sweep_1.wav
+assets/audio/foley/broom_sweep_2.wav
+assets/audio/foley/cardboard_box_close.wav
+assets/audio/foley/cardboard_drop.wav
+assets/audio/foley/cardboard_hit.wav
+assets/audio/foley/cardboard_pick_up.wav
+assets/audio/foley/cardboard_push.wav
+assets/audio/foley/cardboard_tear.wav
+assets/audio/foley/ceramic_jar_close.wav
+assets/audio/foley/ceramic_jar_open.wav
+assets/audio/foley/clock_tick_only.wav
+assets/audio/foley/clock_ticking.wav
+assets/audio/foley/clock_tock_only.wav
+assets/audio/foley/clothing_1.wav
+assets/audio/foley/clothing_2.wav
+assets/audio/foley/clothing_thud.wav
+assets/audio/foley/coin_collect.wav
+assets/audio/foley/coin_jingle_small.wav
+assets/audio/foley/coins_gather_medium.wav
+assets/audio/foley/coins_gather_quick.wav
+assets/audio/foley/coins_gather_small.wav
+assets/audio/foley/concrete_scrape.wav
+assets/audio/foley/controller_button_press.wav
+assets/audio/foley/cork_stabbed.wav
+assets/audio/foley/cough_double.wav
+assets/audio/foley/cough_short.wav
+assets/audio/foley/creaky_door_long.wav
+assets/audio/foley/creaky_door_short.wav
+assets/audio/foley/door_close.wav
+assets/audio/foley/door_knock.wav
+assets/audio/foley/door_open.wav
+assets/audio/foley/fire_lighting.wav
+assets/audio/foley/foley_creak_1.wav
+assets/audio/foley/foley_footstep_carpet_1.wav
+assets/audio/foley/foley_footstep_carpet_2.wav
+assets/audio/foley/foley_footstep_carpet_3.wav
+assets/audio/foley/foley_footstep_carpet_4.wav
+assets/audio/foley/foley_footstep_concrete_1.wav
+assets/audio/foley/foley_footstep_concrete_2.wav
+assets/audio/foley/foley_footstep_concrete_3.wav
+assets/audio/foley/foley_footstep_concrete_4.wav
+assets/audio/foley/foley_footstep_gravel_1.wav
+assets/audio/foley/foley_footstep_gravel_2.wav
+assets/audio/foley/foley_footstep_gravel_3.wav
+assets/audio/foley/foley_footstep_gravel_4.wav
+assets/audio/foley/foley_footstep_vinyl_1.wav
+assets/audio/foley/foley_footstep_vinyl_2.wav
+assets/audio/foley/foley_footstep_vinyl_3.wav
+assets/audio/foley/foley_footstep_vinyl_4.wav
+assets/audio/foley/gem_collect.wav
+assets/audio/foley/gurgling.wav
+assets/audio/foley/heart_collect.wav
+assets/audio/foley/ice_in_water.wav
+assets/audio/foley/item_equip.wav
+assets/audio/foley/jingle_bells_1.wav
+assets/audio/foley/jingle_bells_2.wav
+assets/audio/foley/keys_jingling.wav
+assets/audio/foley/lock_lock.wav
+assets/audio/foley/lock_quick.wav
+assets/audio/foley/lock_unlock.wav
+assets/audio/foley/man_0.wav
+assets/audio/foley/man_1.wav
+assets/audio/foley/man_10.wav
+assets/audio/foley/man_2.wav
+assets/audio/foley/man_3.wav
+assets/audio/foley/man_4.wav
+assets/audio/foley/man_5.wav
+assets/audio/foley/man_6.wav
+assets/audio/foley/man_7.wav
+assets/audio/foley/man_8.wav
+assets/audio/foley/man_9.wav
+assets/audio/foley/map_close.wav
+assets/audio/foley/map_open.wav
+assets/audio/foley/page_turn.wav
+assets/audio/foley/pencil_eraser.wav
+assets/audio/foley/pencil_scribble.wav
+assets/audio/foley/shovel_dig.wav
+assets/audio/foley/tennis_ball_bounce_1.wav
+assets/audio/foley/tennis_ball_bounce_2.wav
+assets/audio/foley/water_babbling_loop.wav
+assets/audio/foley/water_boiling_loop.wav
+assets/audio/foley/water_dripping.wav
+assets/audio/foley/water_drop_medium.wav
+assets/audio/foley/water_drop_synthetic.wav
+assets/audio/foley/water_splashing.wav
+assets/audio/foley/whistle.wav
+assets/audio/foley/zipper_down.wav
+assets/audio/foley/zipper_up.wav
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/GET_THE_FULL_PACK.txt
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/LICENSE.txt
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/accelerate/accelerate_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/accelerate/accelerate_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/accelerate/accelerate_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/accelerate/accelerate_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/gear_shift/gear_shift_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/gear_shift/gear_shift_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/gear_shift/gear_shift_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/gear_shift/gear_shift_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/idle_loop/idle_loop_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/idle_loop/idle_loop_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/idle_loop/idle_loop_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/idle_loop/idle_loop_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/rev/rev_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/rev/rev_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/rev/rev_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/rev/rev_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/shut_off/shut_off_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/shut_off/shut_off_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/shut_off/shut_off_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/shut_off/shut_off_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/start_up/start_up_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/start_up/start_up_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/start_up/start_up_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/start_up/start_up_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/truck_idle/truck_idle_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/truck_idle/truck_idle_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/truck_idle/truck_idle_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/truck_idle/truck_idle_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/turbo_blowoff/turbo_blowoff_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/turbo_blowoff/turbo_blowoff_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/turbo_blowoff/turbo_blowoff_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Engines/turbo_blowoff/turbo_blowoff_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Horns_Doors/door_close/door_close_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Horns_Doors/door_close/door_close_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Horns_Doors/door_close/door_close_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Horns_Doors/door_close/door_close_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Horns_Doors/horn/horn_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Horns_Doors/horn/horn_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Horns_Doors/horn/horn_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Horns_Doors/horn/horn_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Horns_Doors/truck_horn/truck_horn_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Horns_Doors/truck_horn/truck_horn_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Horns_Doors/truck_horn/truck_horn_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Horns_Doors/truck_horn/truck_horn_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Motorbike_Racing/drive_by/drive_by_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Motorbike_Racing/drive_by/drive_by_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Motorbike_Racing/drive_by/drive_by_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Motorbike_Racing/drive_by/drive_by_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Motorbike_Racing/motorbike_rev/motorbike_rev_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Motorbike_Racing/motorbike_rev/motorbike_rev_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Motorbike_Racing/motorbike_rev/motorbike_rev_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Motorbike_Racing/motorbike_rev/motorbike_rev_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Motorbike_Racing/race_pass/race_pass_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Motorbike_Racing/race_pass/race_pass_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Motorbike_Racing/race_pass/race_pass_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Motorbike_Racing/race_pass/race_pass_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Tires_Crashes/air_brake/air_brake_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Tires_Crashes/air_brake/air_brake_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Tires_Crashes/air_brake/air_brake_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Tires_Crashes/air_brake/air_brake_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Tires_Crashes/car_crash/car_crash_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Tires_Crashes/car_crash/car_crash_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Tires_Crashes/car_crash/car_crash_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Tires_Crashes/car_crash/car_crash_02.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Tires_Crashes/tire_skid/tire_skid_01.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Tires_Crashes/tire_skid/tire_skid_01.ogg.import
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Tires_Crashes/tire_skid/tire_skid_02.ogg
+assets/audio/vehicles/Vehicles_Engines_SFX_FREE_Lite_34/OGG/Tires_Crashes/tire_skid/tire_skid_02.ogg.import
+assets/characters/psx_creator/ATTRIBUTION.txt
+assets/characters/psx_creator/atlas.png
+assets/characters/psx_creator/atlas.png.import
+assets/characters/psx_creator/character.gd
+assets/characters/psx_creator/glb/.gdignore
+assets/characters/psx_creator/glb/man_2.glb
+assets/characters/psx_creator/glb/man_beard_moustache.glb
+assets/characters/psx_creator/glb/man_boots.glb
+assets/characters/psx_creator/glb/man_cap.glb
+assets/characters/psx_creator/glb/man_hair_short.glb
+assets/characters/psx_creator/glb/man_jacket.glb
+assets/characters/psx_creator/glb/man_jeans.glb
+assets/characters/psx_creator/glb/man_tee.glb
+assets/characters/psx_creator/glb/student.glb
+assets/characters/psx_creator/glb/woman_1.glb
+assets/characters/psx_creator/glb/woman_hair_bob.glb
+assets/characters/psx_creator/glb/woman_hair_ponytail.glb
+assets/characters/psx_creator/glb/woman_hoodie.glb
+assets/characters/psx_creator/glb/woman_jeans.glb
+assets/characters/psx_creator/glb/woman_skirt.glb
+assets/characters/psx_creator/glb/woman_sunglasses.glb
+assets/characters/psx_creator/glb/woman_tank_top.glb
+assets/characters/psx_creator/glb/woman_trainers.glb
+assets/characters/psx_creator/icons/man_2.png
+assets/characters/psx_creator/icons/man_2.png.import
+assets/characters/psx_creator/icons/man_beard_moustache.png
+assets/characters/psx_creator/icons/man_beard_moustache.png.import
+assets/characters/psx_creator/icons/man_boots.png
+assets/characters/psx_creator/icons/man_boots.png.import
+assets/characters/psx_creator/icons/man_cap.png
+assets/characters/psx_creator/icons/man_cap.png.import
+assets/characters/psx_creator/icons/man_hair_short.png
+assets/characters/psx_creator/icons/man_hair_short.png.import
+assets/characters/psx_creator/icons/man_jacket.png
+assets/characters/psx_creator/icons/man_jacket.png.import
+assets/characters/psx_creator/icons/man_jeans.png
+assets/characters/psx_creator/icons/man_jeans.png.import
+assets/characters/psx_creator/icons/man_tee.png
+assets/characters/psx_creator/icons/man_tee.png.import
+assets/characters/psx_creator/icons/student.png
+assets/characters/psx_creator/icons/student.png.import
+assets/characters/psx_creator/icons/woman_1.png
+assets/characters/psx_creator/icons/woman_1.png.import
+assets/characters/psx_creator/icons/woman_hair_bob.png
+assets/characters/psx_creator/icons/woman_hair_bob.png.import
+assets/characters/psx_creator/icons/woman_hair_ponytail.png
+assets/characters/psx_creator/icons/woman_hair_ponytail.png.import
+assets/characters/psx_creator/icons/woman_hoodie.png
+assets/characters/psx_creator/icons/woman_hoodie.png.import
+assets/characters/psx_creator/icons/woman_jeans.png
+assets/characters/psx_creator/icons/woman_jeans.png.import
+assets/characters/psx_creator/icons/woman_skirt.png
+assets/characters/psx_creator/icons/woman_skirt.png.import
+assets/characters/psx_creator/icons/woman_sunglasses.png
+assets/characters/psx_creator/icons/woman_sunglasses.png.import
+assets/characters/psx_creator/icons/woman_tank_top.png
+assets/characters/psx_creator/icons/woman_tank_top.png.import
+assets/characters/psx_creator/icons/woman_trainers.png
+assets/characters/psx_creator/icons/woman_trainers.png.import
+assets/characters/psx_creator/models/man_2_model.glb
+assets/characters/psx_creator/models/man_2_model.glb.import
+assets/characters/psx_creator/models/man_beard_moustache_model.glb
+assets/characters/psx_creator/models/man_beard_moustache_model.glb.import
+assets/characters/psx_creator/models/man_boots_model.glb
+assets/characters/psx_creator/models/man_boots_model.glb.import
+assets/characters/psx_creator/models/man_cap_model.glb
+assets/characters/psx_creator/models/man_cap_model.glb.import
+assets/characters/psx_creator/models/man_hair_short_model.glb
+assets/characters/psx_creator/models/man_hair_short_model.glb.import
+assets/characters/psx_creator/models/man_jacket_model.glb
+assets/characters/psx_creator/models/man_jacket_model.glb.import
+assets/characters/psx_creator/models/man_jeans_model.glb
+assets/characters/psx_creator/models/man_jeans_model.glb.import
+assets/characters/psx_creator/models/man_tee_model.glb
+assets/characters/psx_creator/models/man_tee_model.glb.import
+assets/characters/psx_creator/models/student_model.glb
+assets/characters/psx_creator/models/student_model.glb.import
+assets/characters/psx_creator/models/woman_1_model.glb
+assets/characters/psx_creator/models/woman_1_model.glb.import
+assets/characters/psx_creator/models/woman_hair_bob_model.glb
+assets/characters/psx_creator/models/woman_hair_bob_model.glb.import
+assets/characters/psx_creator/models/woman_hair_ponytail_model.glb
+assets/characters/psx_creator/models/woman_hair_ponytail_model.glb.import
+assets/characters/psx_creator/models/woman_hoodie_model.glb
+assets/characters/psx_creator/models/woman_hoodie_model.glb.import
+assets/characters/psx_creator/models/woman_jeans_model.glb
+assets/characters/psx_creator/models/woman_jeans_model.glb.import
+assets/characters/psx_creator/models/woman_skirt_model.glb
+assets/characters/psx_creator/models/woman_skirt_model.glb.import
+assets/characters/psx_creator/models/woman_sunglasses_model.glb
+assets/characters/psx_creator/models/woman_sunglasses_model.glb.import
+assets/characters/psx_creator/models/woman_tank_top_model.glb
+assets/characters/psx_creator/models/woman_tank_top_model.glb.import
+assets/characters/psx_creator/models/woman_trainers_model.glb
+assets/characters/psx_creator/models/woman_trainers_model.glb.import
+assets/characters/psx_creator/props/man_2.tscn
+assets/characters/psx_creator/props/man_beard_moustache.tscn
+assets/characters/psx_creator/props/man_boots.tscn
+assets/characters/psx_creator/props/man_cap.tscn
+assets/characters/psx_creator/props/man_hair_short.tscn
+assets/characters/psx_creator/props/man_jacket.tscn
+assets/characters/psx_creator/props/man_jeans.tscn
+assets/characters/psx_creator/props/man_tee.tscn
+assets/characters/psx_creator/props/student.tscn
+assets/characters/psx_creator/props/woman_1.tscn
+assets/characters/psx_creator/props/woman_hair_bob.tscn
+assets/characters/psx_creator/props/woman_hair_ponytail.tscn
+assets/characters/psx_creator/props/woman_hoodie.tscn
+assets/characters/psx_creator/props/woman_jeans.tscn
+assets/characters/psx_creator/props/woman_skirt.tscn
+assets/characters/psx_creator/props/woman_sunglasses.tscn
+assets/characters/psx_creator/props/woman_tank_top.tscn
+assets/characters/psx_creator/props/woman_trainers.tscn
+assets/characters/psx_creator/props.json
+assets/characters/psx_creator/props.tres
+assets/characters/psx_creator/psx_look/README.md
+assets/characters/psx_creator/psx_look/chrome.png
+assets/characters/psx_creator/psx_look/chrome.png.import
+assets/characters/psx_creator/psx_look/psx.gd
+assets/characters/psx_creator/psx_look/psx.gd.uid
+assets/characters/psx_creator/psx_look/psx_preset.gd
+assets/characters/psx_creator/psx_look/psx_preset.gd.uid
+assets/characters/psx_creator/psx_look/psx_screen.gd
+assets/characters/psx_creator/psx_look/psx_screen.gd.uid
+assets/characters/psx_creator/psx_look/psx_texture.gd
+assets/characters/psx_creator/psx_look/psx_texture.gd.uid
+assets/characters/psx_creator/psx_look/shaders/psx.gdshaderinc
+assets/characters/psx_creator/psx_look/shaders/psx.gdshaderinc.uid
+assets/characters/psx_creator/psx_look/shaders/psx_chrome.gdshader
+assets/characters/psx_creator/psx_look/shaders/psx_chrome.gdshader.uid
+assets/characters/psx_creator/psx_look/shaders/psx_cutout.gdshader
+assets/characters/psx_creator/psx_look/shaders/psx_cutout.gdshader.uid
+assets/characters/psx_creator/psx_look/shaders/psx_features.gdshaderinc
+assets/characters/psx_creator/psx_look/shaders/psx_glow.gdshader
+assets/characters/psx_creator/psx_look/shaders/psx_glow.gdshader.uid
+assets/characters/psx_creator/psx_look/shaders/psx_lit.gdshader
+assets/characters/psx_creator/psx_look/shaders/psx_lit.gdshader.uid
+assets/characters/psx_creator/psx_look/shaders/psx_screen.gdshader
+assets/characters/psx_creator/psx_look/shaders/psx_screen.gdshader.uid
+assets/characters/psx_creator/psx_look/shaders/psx_shadow.gdshader
+assets/characters/psx_creator/psx_look/shaders/psx_transparent.gdshader
+assets/characters/psx_creator/psx_look/shaders/psx_transparent.gdshader.uid
+assets/characters/psx_creator/psx_look/shaders/psx_unlit.gdshader
+assets/characters/psx_creator/psx_look/shaders/psx_unlit.gdshader.uid
+assets/characters/psx_creator/textures/atlas.png
+assets/characters/psx_creator/textures/atlas.png.import
+assets/models/buildings/Buildings Prebuild/Hangar1.glb
+assets/models/buildings/Buildings Prebuild/Hangar1.glb.import
+assets/models/buildings/Buildings Prebuild/fbx/.gdignore
+assets/models/buildings/Buildings Prebuild/fbx/Hangar1.fbx
+assets/models/buildings/Buildings Prebuild/fbx/flat_Lshape.fbx
+assets/models/buildings/Buildings Prebuild/fbx/flat_Lshape_brick.fbx
+assets/models/buildings/Buildings Prebuild/fbx/flat_Lshape_large_alt.fbx
+assets/models/buildings/Buildings Prebuild/fbx/flat_Lshape_vertical_stripes.fbx
+assets/models/buildings/Buildings Prebuild/fbx/flat_square_brick.fbx
+assets/models/buildings/Buildings Prebuild/fbx/flat_square_brick_alt.fbx
+assets/models/buildings/Buildings Prebuild/fbx/flat_square_concrete.fbx
+assets/models/buildings/Buildings Prebuild/fbx/flat_square_concrete_alt.fbx
+assets/models/buildings/Buildings Prebuild/flat_Lshape.glb
+assets/models/buildings/Buildings Prebuild/flat_Lshape.glb.import
+assets/models/buildings/Buildings Prebuild/flat_Lshape_brick.glb
+assets/models/buildings/Buildings Prebuild/flat_Lshape_brick.glb.import
+assets/models/buildings/Buildings Prebuild/flat_Lshape_large_alt.glb
+assets/models/buildings/Buildings Prebuild/flat_Lshape_large_alt.glb.import
+assets/models/buildings/Buildings Prebuild/flat_Lshape_vertical_stripes.glb
+assets/models/buildings/Buildings Prebuild/flat_Lshape_vertical_stripes.glb.import
+assets/models/buildings/Buildings Prebuild/flat_square_brick.glb
+assets/models/buildings/Buildings Prebuild/flat_square_brick.glb.import
+assets/models/buildings/Buildings Prebuild/flat_square_brick_alt.glb
+assets/models/buildings/Buildings Prebuild/flat_square_brick_alt.glb.import
+assets/models/buildings/Buildings Prebuild/flat_square_concrete.glb
+assets/models/buildings/Buildings Prebuild/flat_square_concrete.glb.import
+assets/models/buildings/Buildings Prebuild/flat_square_concrete_alt.glb
+assets/models/buildings/Buildings Prebuild/flat_square_concrete_alt.glb.import
+assets/models/buildings/hospital/LICENSE.txt
+assets/models/buildings/hospital/README.txt
+assets/models/buildings/hospital/baby-ward-set.glb
+assets/models/buildings/hospital/baby-ward-set.glb.import
+assets/models/buildings/hospital/dentist-office-set.glb
+assets/models/buildings/hospital/dentist-office-set.glb.import
+assets/models/buildings/hospital/doctors-office-set.glb
+assets/models/buildings/hospital/doctors-office-set.glb.import
+assets/models/buildings/hospital/emergency-room-bay.glb
+assets/models/buildings/hospital/emergency-room-bay.glb.import
+assets/models/buildings/hospital/hospital-bed-bay.glb
+assets/models/buildings/hospital/hospital-bed-bay.glb.import
+assets/models/buildings/hospital/hospital-elevator-lobby.glb
+assets/models/buildings/hospital/hospital-elevator-lobby.glb.import
+assets/models/buildings/hospital/hospital-equipment-set.glb
+assets/models/buildings/hospital/hospital-equipment-set.glb.import
+assets/models/buildings/hospital/hospital-gift-shop-set.glb
+assets/models/buildings/hospital/hospital-gift-shop-set.glb.import
+assets/models/buildings/hospital/hospital-lab-set.glb
+assets/models/buildings/hospital/hospital-lab-set.glb.import
+assets/models/buildings/hospital/hospital-patient-room.glb
+assets/models/buildings/hospital/hospital-patient-room.glb.import
+assets/models/buildings/hospital/hospital-reception-desk.glb
+assets/models/buildings/hospital/hospital-reception-desk.glb.import
+assets/models/buildings/hospital/hospital-rooftop-helipad.glb
+assets/models/buildings/hospital/hospital-rooftop-helipad.glb.import
+assets/models/buildings/hospital/hospital-signage-set.glb
+assets/models/buildings/hospital/hospital-signage-set.glb.import
+assets/models/buildings/hospital/hospital-waiting-room.glb
+assets/models/buildings/hospital/hospital-waiting-room.glb.import
+assets/models/buildings/hospital/low-poly-ambulance.glb
+assets/models/buildings/hospital/low-poly-ambulance.glb.import
+assets/models/buildings/hospital/low-poly-hospital.glb
+assets/models/buildings/hospital/low-poly-hospital.glb.import
+assets/models/buildings/hospital/low-poly-vet-clinic.glb
+assets/models/buildings/hospital/low-poly-vet-clinic.glb.import
+assets/models/buildings/hospital/modern-operating-room.glb
+assets/models/buildings/hospital/modern-operating-room.glb.import
+assets/models/buildings/hospital/pharmacy-counter.glb
+assets/models/buildings/hospital/pharmacy-counter.glb.import
+assets/models/buildings/hospital/physical-therapy-room-set.glb
+assets/models/buildings/hospital/physical-therapy-room-set.glb.import
+assets/models/buildings/hospital/x-ray-room-set.glb
+assets/models/buildings/hospital/x-ray-room-set.glb.import
+assets/models/buildings/houses/LICENSE.txt
+assets/models/buildings/houses/README.txt
+assets/models/buildings/houses/backyard-bbq-patio.glb
+assets/models/buildings/houses/backyard-bbq-patio.glb.import
+assets/models/buildings/houses/backyard-fire-pit-set.glb
+assets/models/buildings/houses/backyard-fire-pit-set.glb.import
+assets/models/buildings/houses/backyard-hot-tub.glb
+assets/models/buildings/houses/backyard-hot-tub.glb.import
+assets/models/buildings/houses/backyard-pool-house.glb
+assets/models/buildings/houses/backyard-pool-house.glb.import
+assets/models/buildings/houses/backyard-summer-play-set.glb
+assets/models/buildings/houses/backyard-summer-play-set.glb.import
+assets/models/buildings/houses/cosy-art-studio-set.glb
+assets/models/buildings/houses/cosy-art-studio-set.glb.import
+assets/models/buildings/houses/cosy-attic-storage-set.glb
+assets/models/buildings/houses/cosy-attic-storage-set.glb.import
+assets/models/buildings/houses/cosy-bedroom-set.glb
+assets/models/buildings/houses/cosy-bedroom-set.glb.import
+assets/models/buildings/houses/cosy-breakfast-nook.glb
+assets/models/buildings/houses/cosy-breakfast-nook.glb.import
+assets/models/buildings/houses/cosy-coffee-bar-set.glb
+assets/models/buildings/houses/cosy-coffee-bar-set.glb.import
+assets/models/buildings/houses/cosy-dining-room-set.glb
+assets/models/buildings/houses/cosy-dining-room-set.glb.import
+assets/models/buildings/houses/cosy-entryway-set.glb
+assets/models/buildings/houses/cosy-entryway-set.glb.import
+assets/models/buildings/houses/cosy-game-room-set.glb
+assets/models/buildings/houses/cosy-game-room-set.glb.import
+assets/models/buildings/houses/cosy-garage-workshop.glb
+assets/models/buildings/houses/cosy-garage-workshop.glb.import
+assets/models/buildings/houses/cosy-home-gym-set.glb
+assets/models/buildings/houses/cosy-home-gym-set.glb.import
+assets/models/buildings/houses/cosy-home-theatre.glb
+assets/models/buildings/houses/cosy-home-theatre.glb.import
+assets/models/buildings/houses/cosy-laundry-room.glb
+assets/models/buildings/houses/cosy-laundry-room.glb.import
+assets/models/buildings/houses/cosy-living-room-set.glb
+assets/models/buildings/houses/cosy-living-room-set.glb.import
+assets/models/buildings/houses/cosy-loft-lounge.glb
+assets/models/buildings/houses/cosy-loft-lounge.glb.import
+assets/models/buildings/houses/cosy-music-room.glb
+assets/models/buildings/houses/cosy-music-room.glb.import
+assets/models/buildings/houses/cosy-reading-room.glb
+assets/models/buildings/houses/cosy-reading-room.glb.import
+assets/models/buildings/houses/cosy-sunroom-set.glb
+assets/models/buildings/houses/cosy-sunroom-set.glb.import
+assets/models/buildings/houses/cozy-front-porch-set.glb
+assets/models/buildings/houses/cozy-front-porch-set.glb.import
+assets/models/buildings/houses/cozy-garden-patio-set.glb
+assets/models/buildings/houses/cozy-garden-patio-set.glb.import
+assets/models/buildings/houses/cozy-starter-house.glb
+assets/models/buildings/houses/cozy-starter-house.glb.import
+assets/models/buildings/houses/detached-garage.glb
+assets/models/buildings/houses/detached-garage.glb.import
+assets/models/buildings/houses/doghouse-yard-set.glb
+assets/models/buildings/houses/doghouse-yard-set.glb.import
+assets/models/buildings/houses/garden-tool-shed.glb
+assets/models/buildings/houses/garden-tool-shed.glb.import
+assets/models/buildings/houses/grand-white-mansion.glb
+assets/models/buildings/houses/grand-white-mansion.glb.import
+assets/models/buildings/houses/kids-race-car-bedroom.glb
+assets/models/buildings/houses/kids-race-car-bedroom.glb.import
+assets/models/buildings/houses/low-poly-bathroom-set.glb
+assets/models/buildings/houses/low-poly-bathroom-set.glb.import
+assets/models/buildings/houses/low-poly-sun-lounge-set.glb
+assets/models/buildings/houses/low-poly-sun-lounge-set.glb.import
+assets/models/buildings/houses/modern-flat-roof-villa.glb
+assets/models/buildings/houses/modern-flat-roof-villa.glb.import
+assets/models/buildings/houses/modern-grey-townhome.glb
+assets/models/buildings/houses/modern-grey-townhome.glb.import
+assets/models/buildings/houses/modern-kitchen-set.glb
+assets/models/buildings/houses/modern-kitchen-set.glb.import
+assets/models/buildings/houses/office-desk-set.glb
+assets/models/buildings/houses/office-desk-set.glb.import
+assets/models/buildings/houses/pastel-nursery-set.glb
+assets/models/buildings/houses/pastel-nursery-set.glb.import
+assets/models/buildings/houses/pastel-walk-in-closet.glb
+assets/models/buildings/houses/pastel-walk-in-closet.glb.import
+assets/models/buildings/houses/ranch-bungalow.glb
+assets/models/buildings/houses/ranch-bungalow.glb.import
+assets/models/buildings/houses/sage-and-coral-duplex.glb
+assets/models/buildings/houses/sage-and-coral-duplex.glb.import
+assets/models/buildings/houses/spa-bathroom-set.glb
+assets/models/buildings/houses/spa-bathroom-set.glb.import
+assets/models/buildings/houses/stilt-beach-house.glb
+assets/models/buildings/houses/stilt-beach-house.glb.import
+assets/models/buildings/houses/suburban-family-house.glb
+assets/models/buildings/houses/suburban-family-house.glb.import
+assets/models/buildings/houses/teen-gaming-bedroom.glb
+assets/models/buildings/houses/teen-gaming-bedroom.glb.import
+assets/models/buildings/houses/tiny-house-on-wheels.glb
+assets/models/buildings/houses/tiny-house-on-wheels.glb.import
+assets/models/buildings/police-and-fire/LICENSE.txt
+assets/models/buildings/police-and-fire/README.txt
+assets/models/buildings/police-and-fire/brush-fire-truck.glb
+assets/models/buildings/police-and-fire/brush-fire-truck.glb.import
+assets/models/buildings/police-and-fire/detective-desk-set.glb
+assets/models/buildings/police-and-fire/detective-desk-set.glb.import
+assets/models/buildings/police-and-fire/fire-chief-suv.glb
+assets/models/buildings/police-and-fire/fire-chief-suv.glb.import
+assets/models/buildings/police-and-fire/fire-dispatch-desk.glb
+assets/models/buildings/police-and-fire/fire-dispatch-desk.glb.import
+assets/models/buildings/police-and-fire/fire-safety-props.glb
+assets/models/buildings/police-and-fire/fire-safety-props.glb.import
+assets/models/buildings/police-and-fire/fire-station-interior.glb
+assets/models/buildings/police-and-fire/fire-station-interior.glb.import
+assets/models/buildings/police-and-fire/fire-training-tower.glb
+assets/models/buildings/police-and-fire/fire-training-tower.glb.import
+assets/models/buildings/police-and-fire/firefighter-gear-set.glb
+assets/models/buildings/police-and-fire/firefighter-gear-set.glb.import
+assets/models/buildings/police-and-fire/forensics-lab-desk.glb
+assets/models/buildings/police-and-fire/forensics-lab-desk.glb.import
+assets/models/buildings/police-and-fire/hose-reel-trailer.glb
+assets/models/buildings/police-and-fire/hose-reel-trailer.glb.import
+assets/models/buildings/police-and-fire/inflatable-rescue-boat.glb
+assets/models/buildings/police-and-fire/inflatable-rescue-boat.glb.import
+assets/models/buildings/police-and-fire/interrogation-room.glb
+assets/models/buildings/police-and-fire/interrogation-room.glb.import
+assets/models/buildings/police-and-fire/low-poly-holding-cell.glb
+assets/models/buildings/police-and-fire/low-poly-holding-cell.glb.import
+assets/models/buildings/police-and-fire/low-poly-police-dog.glb
+assets/models/buildings/police-and-fire/low-poly-police-dog.glb.import
+assets/models/buildings/police-and-fire/low-poly-police-suv.glb
+assets/models/buildings/police-and-fire/low-poly-police-suv.glb.import
+assets/models/buildings/police-and-fire/low-poly-police-van.glb
+assets/models/buildings/police-and-fire/low-poly-police-van.glb.import
+assets/models/buildings/police-and-fire/police-briefing-room.glb
+assets/models/buildings/police-and-fire/police-briefing-room.glb.import
+assets/models/buildings/police-and-fire/police-evidence-room.glb
+assets/models/buildings/police-and-fire/police-evidence-room.glb.import
+assets/models/buildings/police-and-fire/police-front-desk.glb
+assets/models/buildings/police-and-fire/police-front-desk.glb.import
+assets/models/buildings/police-and-fire/police-gear-set.glb
+assets/models/buildings/police-and-fire/police-gear-set.glb.import
+assets/models/buildings/police-and-fire/police-helicopter.glb
+assets/models/buildings/police-and-fire/police-helicopter.glb.import
+assets/models/buildings/police-and-fire/police-motorcycle.glb
+assets/models/buildings/police-and-fire/police-motorcycle.glb.import
+assets/models/buildings/police-and-fire/police-patrol-car.glb
+assets/models/buildings/police-and-fire/police-patrol-car.glb.import
+assets/models/buildings/police-and-fire/police-roadblock-set.glb
+assets/models/buildings/police-and-fire/police-roadblock-set.glb.import
+assets/models/buildings/police-and-fire/rescue-equipment-set.glb
+assets/models/buildings/police-and-fire/rescue-equipment-set.glb.import
+assets/models/buildings/police-and-fire/speed-camera-set.glb
+assets/models/buildings/police-and-fire/speed-camera-set.glb.import
+assets/models/buildings/police-and-fire/town-police-station.glb
+assets/models/buildings/police-and-fire/town-police-station.glb.import
+assets/models/buildings/police-and-fire/traffic-police-booth.glb
+assets/models/buildings/police-and-fire/traffic-police-booth.glb.import
+assets/models/buildings/school/LICENSE.txt
+assets/models/buildings/school/README.txt
+assets/models/buildings/school/graduation-stage-set.glb
+assets/models/buildings/school/graduation-stage-set.glb.import
+assets/models/buildings/school/kindergarten-classroom-set.glb
+assets/models/buildings/school/kindergarten-classroom-set.glb.import
+assets/models/buildings/school/low-poly-classroom-set.glb
+assets/models/buildings/school/low-poly-classroom-set.glb.import
+assets/models/buildings/school/principals-office-set.glb
+assets/models/buildings/school/principals-office-set.glb.import
+assets/models/buildings/school/red-brick-school.glb
+assets/models/buildings/school/red-brick-school.glb.import
+assets/models/buildings/school/rusty-school-lockers.glb
+assets/models/buildings/school/rusty-school-lockers.glb.import
+assets/models/buildings/school/school-art-room-set.glb
+assets/models/buildings/school/school-art-room-set.glb.import
+assets/models/buildings/school/school-auditorium-stage.glb
+assets/models/buildings/school/school-auditorium-stage.glb.import
+assets/models/buildings/school/school-bike-shed.glb
+assets/models/buildings/school/school-bike-shed.glb.import
+assets/models/buildings/school/school-cafeteria-food-set.glb
+assets/models/buildings/school/school-cafeteria-food-set.glb.import
+assets/models/buildings/school/school-cafeteria-set.glb
+assets/models/buildings/school/school-cafeteria-set.glb.import
+assets/models/buildings/school/school-chemistry-lab-set.glb
+assets/models/buildings/school/school-chemistry-lab-set.glb.import
+assets/models/buildings/school/school-computer-lab.glb
+assets/models/buildings/school/school-computer-lab.glb.import
+assets/models/buildings/school/school-crossing-set.glb
+assets/models/buildings/school/school-crossing-set.glb.import
+assets/models/buildings/school/school-front-office-set.glb
+assets/models/buildings/school/school-front-office-set.glb.import
+assets/models/buildings/school/school-gym-set.glb
+assets/models/buildings/school/school-gym-set.glb.import
+assets/models/buildings/school/school-hallway-set.glb
+assets/models/buildings/school/school-hallway-set.glb.import
+assets/models/buildings/school/school-library-set.glb
+assets/models/buildings/school/school-library-set.glb.import
+assets/models/buildings/school/school-locker-room-set.glb
+assets/models/buildings/school/school-locker-room-set.glb.import
+assets/models/buildings/school/school-music-room.glb
+assets/models/buildings/school/school-music-room.glb.import
+assets/models/buildings/school/school-nurse-office.glb
+assets/models/buildings/school/school-nurse-office.glb.import
+assets/models/buildings/school/school-science-lab-set.glb
+assets/models/buildings/school/school-science-lab-set.glb.import
+assets/models/buildings/school/school-sign-set.glb
+assets/models/buildings/school/school-sign-set.glb.import
+assets/models/buildings/school/school-sports-field-set.glb
+assets/models/buildings/school/school-sports-field-set.glb.import
+assets/models/buildings/school/school-supplies-set.glb
+assets/models/buildings/school/school-supplies-set.glb.import
+assets/models/buildings/school/teachers-lounge-set.glb
+assets/models/buildings/school/teachers-lounge-set.glb.import
+assets/models/buildings/school/yellow-school-bus.glb
+assets/models/buildings/school/yellow-school-bus.glb.import
+assets/models/miami/PSX_Miami_Taster_20/LICENSE.txt
+assets/models/miami/PSX_Miami_Taster_20/README.txt
+assets/models/miami/PSX_Miami_Taster_20/fbx/.gdignore
+assets/models/miami/PSX_Miami_Taster_20/fbx/Beach_Umbrella_Folded_Cream.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Beach_Umbrella_Open_Pink.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Beach_Umbrella_Open_Teal.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Boardwalk_Plank_4m_Cream.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Bollard_Rope_Teal.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Cafe_Table_Teal.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Coolbox_Beach_Teal.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Corner_ArtDeco_4m_Teal.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Hotel_Balcony_4m_Cream.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Neon_Hotel_Sign_NightOn.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Neon_Hotel_Sign_Pink.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Pavement_Corner_4m_Cream.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Pavement_Straight_4m_Cream.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Shopfront_ArtDeco_4m_NightOn.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Shopfront_ArtDeco_4m_Pink.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Streetlamp_ArtDeco_NightOn.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Streetlamp_ArtDeco_Pink.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Sun_Lounger_Pink.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Vending_Machine_80s_NightOn.fbx
+assets/models/miami/PSX_Miami_Taster_20/fbx/Vending_Machine_80s_Teal.fbx
+assets/models/miami/PSX_Miami_Taster_20/glb/Beach_Umbrella_Folded_Cream.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Beach_Umbrella_Folded_Cream.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Beach_Umbrella_Open_Pink.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Beach_Umbrella_Open_Pink.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Beach_Umbrella_Open_Teal.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Beach_Umbrella_Open_Teal.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Boardwalk_Plank_4m_Cream.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Boardwalk_Plank_4m_Cream.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Bollard_Rope_Teal.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Bollard_Rope_Teal.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Cafe_Table_Teal.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Cafe_Table_Teal.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Coolbox_Beach_Teal.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Coolbox_Beach_Teal.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Corner_ArtDeco_4m_Teal.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Corner_ArtDeco_4m_Teal.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Hotel_Balcony_4m_Cream.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Hotel_Balcony_4m_Cream.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Neon_Hotel_Sign_NightOn.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Neon_Hotel_Sign_NightOn.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Neon_Hotel_Sign_Pink.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Neon_Hotel_Sign_Pink.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Pavement_Corner_4m_Cream.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Pavement_Corner_4m_Cream.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Pavement_Straight_4m_Cream.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Pavement_Straight_4m_Cream.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Shopfront_ArtDeco_4m_NightOn.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Shopfront_ArtDeco_4m_NightOn.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Shopfront_ArtDeco_4m_Pink.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Shopfront_ArtDeco_4m_Pink.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Streetlamp_ArtDeco_NightOn.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Streetlamp_ArtDeco_NightOn.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Streetlamp_ArtDeco_Pink.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Streetlamp_ArtDeco_Pink.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Sun_Lounger_Pink.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Sun_Lounger_Pink.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Vending_Machine_80s_NightOn.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Vending_Machine_80s_NightOn.glb.import
+assets/models/miami/PSX_Miami_Taster_20/glb/Vending_Machine_80s_Teal.glb
+assets/models/miami/PSX_Miami_Taster_20/glb/Vending_Machine_80s_Teal.glb.import
+assets/models/miami/PSX_Miami_Taster_20/miami_palette.png
+assets/models/miami/PSX_Miami_Taster_20/miami_palette.png.import
+assets/models/props/Bus stops/busstop.glb
+assets/models/props/Bus stops/busstop.glb.import
+assets/models/props/Bus stops/busstop_alt.glb
+assets/models/props/Bus stops/busstop_alt.glb.import
+assets/models/props/Bus stops/busstop_alt_clean_bench.glb
+assets/models/props/Bus stops/busstop_alt_clean_bench.glb.import
+assets/models/props/Bus stops/busstop_bench.glb
+assets/models/props/Bus stops/busstop_bench.glb.import
+assets/models/props/Bus stops/busstop_bench_alt.glb
+assets/models/props/Bus stops/busstop_bench_alt.glb.import
+assets/models/props/Bus stops/busstop_bench_long.glb
+assets/models/props/Bus stops/busstop_bench_long.glb.import
+assets/models/props/Bus stops/busstop_bench_long_alt.glb
+assets/models/props/Bus stops/busstop_bench_long_alt.glb.import
+assets/models/props/Bus stops/busstop_clean_bench.glb
+assets/models/props/Bus stops/busstop_clean_bench.glb.import
+assets/models/props/Bus stops/busstop_clean_bench_round_roof.glb
+assets/models/props/Bus stops/busstop_clean_bench_round_roof.glb.import
+assets/models/props/Bus stops/busstop_clean_seats.glb
+assets/models/props/Bus stops/busstop_clean_seats.glb.import
+assets/models/props/Bus stops/busstop_clean_seats_alt.glb
+assets/models/props/Bus stops/busstop_clean_seats_alt.glb.import
+assets/models/props/Bus stops/busstop_clean_seats_round_roof.glb
+assets/models/props/Bus stops/busstop_clean_seats_round_roof.glb.import
+assets/models/props/Bus stops/busstop_graffiti.glb
+assets/models/props/Bus stops/busstop_graffiti.glb.import
+assets/models/props/Bus stops/busstop_graffiti_alt.glb
+assets/models/props/Bus stops/busstop_graffiti_alt.glb.import
+assets/models/props/Bus stops/busstop_graffiti_round_roof.glb
+assets/models/props/Bus stops/busstop_graffiti_round_roof.glb.import
+assets/models/props/Bus stops/busstop_round_roof.glb
+assets/models/props/Bus stops/busstop_round_roof.glb.import
+assets/models/props/Bus stops/busstop_single_seat.glb
+assets/models/props/Bus stops/busstop_single_seat.glb.import
+assets/models/props/Bus stops/busstop_single_seat_alt.glb
+assets/models/props/Bus stops/busstop_single_seat_alt.glb.import
+assets/models/props/Bus stops/busstop_single_seat_alt2.glb
+assets/models/props/Bus stops/busstop_single_seat_alt2.glb.import
+assets/models/props/Bus stops/busstop_single_seat_loose.glb
+assets/models/props/Bus stops/busstop_single_seat_loose.glb.import
+assets/models/props/Bus stops/busstop_single_seat_loose_alt.glb
+assets/models/props/Bus stops/busstop_single_seat_loose_alt.glb.import
+assets/models/props/Bus stops/busstop_single_seat_loose_alt2.glb
+assets/models/props/Bus stops/busstop_single_seat_loose_alt2.glb.import
+assets/models/props/Bus stops/busstop_three_seats.glb
+assets/models/props/Bus stops/busstop_three_seats.glb.import
+assets/models/props/Bus stops/busstop_three_seats_alt.glb
+assets/models/props/Bus stops/busstop_three_seats_alt.glb.import
+assets/models/props/Bus stops/busstop_three_seats_alt2.glb
+assets/models/props/Bus stops/busstop_three_seats_alt2.glb.import
+assets/models/props/Bus stops/busstop_three_seats_alt3.glb
+assets/models/props/Bus stops/busstop_three_seats_alt3.glb.import
+assets/models/props/Bus stops/busstop_three_seats_alt4.glb
+assets/models/props/Bus stops/busstop_three_seats_alt4.glb.import
+assets/models/props/Bus stops/busstop_two_seats.glb
+assets/models/props/Bus stops/busstop_two_seats.glb.import
+assets/models/props/Bus stops/busstop_two_seats_alt.glb
+assets/models/props/Bus stops/busstop_two_seats_alt.glb.import
+assets/models/props/Bus stops/busstop_two_seats_alt2.glb
+assets/models/props/Bus stops/busstop_two_seats_alt2.glb.import
+assets/models/props/Bus stops/fbx/.gdignore
+assets/models/props/Bus stops/fbx/busstop.fbx
+assets/models/props/Bus stops/fbx/busstop_alt.fbx
+assets/models/props/Bus stops/fbx/busstop_alt_clean_bench.fbx
+assets/models/props/Bus stops/fbx/busstop_bench.fbx
+assets/models/props/Bus stops/fbx/busstop_bench_alt.fbx
+assets/models/props/Bus stops/fbx/busstop_bench_long.fbx
+assets/models/props/Bus stops/fbx/busstop_bench_long_alt.fbx
+assets/models/props/Bus stops/fbx/busstop_clean_bench.fbx
+assets/models/props/Bus stops/fbx/busstop_clean_bench_round_roof.fbx
+assets/models/props/Bus stops/fbx/busstop_clean_seats.fbx
+assets/models/props/Bus stops/fbx/busstop_clean_seats_alt.fbx
+assets/models/props/Bus stops/fbx/busstop_clean_seats_round_roof.fbx
+assets/models/props/Bus stops/fbx/busstop_graffiti.fbx
+assets/models/props/Bus stops/fbx/busstop_graffiti_alt.fbx
+assets/models/props/Bus stops/fbx/busstop_graffiti_round_roof.fbx
+assets/models/props/Bus stops/fbx/busstop_round_roof.fbx
+assets/models/props/Bus stops/fbx/busstop_single_seat.fbx
+assets/models/props/Bus stops/fbx/busstop_single_seat_alt.fbx
+assets/models/props/Bus stops/fbx/busstop_single_seat_alt2.fbx
+assets/models/props/Bus stops/fbx/busstop_single_seat_loose.fbx
+assets/models/props/Bus stops/fbx/busstop_single_seat_loose_alt.fbx
+assets/models/props/Bus stops/fbx/busstop_single_seat_loose_alt2.fbx
+assets/models/props/Bus stops/fbx/busstop_three_seats.fbx
+assets/models/props/Bus stops/fbx/busstop_three_seats_alt.fbx
+assets/models/props/Bus stops/fbx/busstop_three_seats_alt2.fbx
+assets/models/props/Bus stops/fbx/busstop_three_seats_alt3.fbx
+assets/models/props/Bus stops/fbx/busstop_three_seats_alt4.fbx
+assets/models/props/Bus stops/fbx/busstop_two_seats.fbx
+assets/models/props/Bus stops/fbx/busstop_two_seats_alt.fbx
+assets/models/props/Bus stops/fbx/busstop_two_seats_alt2.fbx
+assets/models/props/Bus stops/fbx/graffiti.fbx
+assets/models/props/Bus stops/fbx/graffiti_Alt.fbx
+assets/models/props/Bus stops/fbx/graffiti_Alt2.fbx
+assets/models/props/Bus stops/fbx/graffiti_Alt3.fbx
+assets/models/props/Bus stops/graffiti.glb
+assets/models/props/Bus stops/graffiti.glb.import
+assets/models/props/Bus stops/graffiti_Alt.glb
+assets/models/props/Bus stops/graffiti_Alt.glb.import
+assets/models/props/Bus stops/graffiti_Alt2.glb
+assets/models/props/Bus stops/graffiti_Alt2.glb.import
+assets/models/props/Bus stops/graffiti_Alt3.glb
+assets/models/props/Bus stops/graffiti_Alt3.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_closed.glb
+assets/models/props/Dumpsters/dumpster_diagonal_closed.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_closed_blue.glb
+assets/models/props/Dumpsters/dumpster_diagonal_closed_blue.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_closed_red.glb
+assets/models/props/Dumpsters/dumpster_diagonal_closed_red.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_empty_no_lid.glb
+assets/models/props/Dumpsters/dumpster_diagonal_empty_no_lid.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_empty_no_lid_blue.glb
+assets/models/props/Dumpsters/dumpster_diagonal_empty_no_lid_blue.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_empty_no_lid_red.glb
+assets/models/props/Dumpsters/dumpster_diagonal_empty_no_lid_red.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_empty_open.glb
+assets/models/props/Dumpsters/dumpster_diagonal_empty_open.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_empty_open_blue.glb
+assets/models/props/Dumpsters/dumpster_diagonal_empty_open_blue.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_empty_open_red.glb
+assets/models/props/Dumpsters/dumpster_diagonal_empty_open_red.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_full_no_lid.glb
+assets/models/props/Dumpsters/dumpster_diagonal_full_no_lid.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_full_no_lid_blue.glb
+assets/models/props/Dumpsters/dumpster_diagonal_full_no_lid_blue.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_full_no_lid_red.glb
+assets/models/props/Dumpsters/dumpster_diagonal_full_no_lid_red.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_full_open.glb
+assets/models/props/Dumpsters/dumpster_diagonal_full_open.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_full_open_blue.glb
+assets/models/props/Dumpsters/dumpster_diagonal_full_open_blue.glb.import
+assets/models/props/Dumpsters/dumpster_diagonal_full_open_red.glb
+assets/models/props/Dumpsters/dumpster_diagonal_full_open_red.glb.import
+assets/models/props/Dumpsters/dumpster_empty_lid_open.glb
+assets/models/props/Dumpsters/dumpster_empty_lid_open.glb.import
+assets/models/props/Dumpsters/dumpster_empty_lid_open_blue.glb
+assets/models/props/Dumpsters/dumpster_empty_lid_open_blue.glb.import
+assets/models/props/Dumpsters/dumpster_empty_lid_open_red.glb
+assets/models/props/Dumpsters/dumpster_empty_lid_open_red.glb.import
+assets/models/props/Dumpsters/dumpster_empty_no_lid.glb
+assets/models/props/Dumpsters/dumpster_empty_no_lid.glb.import
+assets/models/props/Dumpsters/dumpster_empty_no_lid_blue.glb
+assets/models/props/Dumpsters/dumpster_empty_no_lid_blue.glb.import
+assets/models/props/Dumpsters/dumpster_empty_no_lid_red.glb
+assets/models/props/Dumpsters/dumpster_empty_no_lid_red.glb.import
+assets/models/props/Dumpsters/dumpster_full_lid_open.glb
+assets/models/props/Dumpsters/dumpster_full_lid_open.glb.import
+assets/models/props/Dumpsters/dumpster_full_lid_open_blue.glb
+assets/models/props/Dumpsters/dumpster_full_lid_open_blue.glb.import
+assets/models/props/Dumpsters/dumpster_full_lid_open_red.glb
+assets/models/props/Dumpsters/dumpster_full_lid_open_red.glb.import
+assets/models/props/Dumpsters/dumpster_full_no_lid.glb
+assets/models/props/Dumpsters/dumpster_full_no_lid.glb.import
+assets/models/props/Dumpsters/dumpster_full_no_lid_blue.glb
+assets/models/props/Dumpsters/dumpster_full_no_lid_blue.glb.import
+assets/models/props/Dumpsters/dumpster_full_no_lid_red.glb
+assets/models/props/Dumpsters/dumpster_full_no_lid_red.glb.import
+assets/models/props/Dumpsters/dumpster_lid_1.glb
+assets/models/props/Dumpsters/dumpster_lid_1.glb.import
+assets/models/props/Dumpsters/dumpster_lid_2.glb
+assets/models/props/Dumpsters/dumpster_lid_2.glb.import
+assets/models/props/Dumpsters/dumpster_lid_closed.glb
+assets/models/props/Dumpsters/dumpster_lid_closed.glb.import
+assets/models/props/Dumpsters/dumpster_lid_closed_blue.glb
+assets/models/props/Dumpsters/dumpster_lid_closed_blue.glb.import
+assets/models/props/Dumpsters/dumpster_lid_closed_red.glb
+assets/models/props/Dumpsters/dumpster_lid_closed_red.glb.import
+assets/models/props/Dumpsters/dumpster_trashpile_1.glb
+assets/models/props/Dumpsters/dumpster_trashpile_1.glb.import
+assets/models/props/Dumpsters/dumpster_trashpile_2.glb
+assets/models/props/Dumpsters/dumpster_trashpile_2.glb.import
+assets/models/props/Dumpsters/fbx/.gdignore
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_closed.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_closed_blue.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_closed_red.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_empty_no_lid.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_empty_no_lid_blue.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_empty_no_lid_red.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_empty_open.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_empty_open_blue.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_empty_open_red.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_full_no_lid.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_full_no_lid_blue.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_full_no_lid_red.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_full_open.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_full_open_blue.fbx
+assets/models/props/Dumpsters/fbx/dumpster_diagonal_full_open_red.fbx
+assets/models/props/Dumpsters/fbx/dumpster_empty_lid_open.fbx
+assets/models/props/Dumpsters/fbx/dumpster_empty_lid_open_blue.fbx
+assets/models/props/Dumpsters/fbx/dumpster_empty_lid_open_red.fbx
+assets/models/props/Dumpsters/fbx/dumpster_empty_no_lid.fbx
+assets/models/props/Dumpsters/fbx/dumpster_empty_no_lid_blue.fbx
+assets/models/props/Dumpsters/fbx/dumpster_empty_no_lid_red.fbx
+assets/models/props/Dumpsters/fbx/dumpster_full_lid_open.fbx
+assets/models/props/Dumpsters/fbx/dumpster_full_lid_open_blue.fbx
+assets/models/props/Dumpsters/fbx/dumpster_full_lid_open_red.fbx
+assets/models/props/Dumpsters/fbx/dumpster_full_no_lid.fbx
+assets/models/props/Dumpsters/fbx/dumpster_full_no_lid_blue.fbx
+assets/models/props/Dumpsters/fbx/dumpster_full_no_lid_red.fbx
+assets/models/props/Dumpsters/fbx/dumpster_lid_1.fbx
+assets/models/props/Dumpsters/fbx/dumpster_lid_2.fbx
+assets/models/props/Dumpsters/fbx/dumpster_lid_closed.fbx
+assets/models/props/Dumpsters/fbx/dumpster_lid_closed_blue.fbx
+assets/models/props/Dumpsters/fbx/dumpster_lid_closed_red.fbx
+assets/models/props/Dumpsters/fbx/dumpster_trashpile_1.fbx
+assets/models/props/Dumpsters/fbx/dumpster_trashpile_2.fbx
+assets/models/props/Metal trashcan/fbx/.gdignore
+assets/models/props/Metal trashcan/fbx/metaltrashcan_beaten.fbx
+assets/models/props/Metal trashcan/fbx/metaltrashcan_beaten_alt.fbx
+assets/models/props/Metal trashcan/fbx/metaltrashcan_beaten_alt_overflowing.fbx
+assets/models/props/Metal trashcan/fbx/metaltrashcan_beaten_filled.fbx
+assets/models/props/Metal trashcan/fbx/metaltrashcan_beaten_overflowing.fbx
+assets/models/props/Metal trashcan/fbx/metaltrashcan_closed.fbx
+assets/models/props/Metal trashcan/fbx/metaltrashcan_lid.fbx
+assets/models/props/Metal trashcan/fbx/metaltrashcan_open.fbx
+assets/models/props/Metal trashcan/fbx/metaltrashcan_open_dirty.fbx
+assets/models/props/Metal trashcan/fbx/metaltrashcan_open_filled.fbx
+assets/models/props/Metal trashcan/fbx/metaltrashcan_overflowing.fbx
+assets/models/props/Metal trashcan/fbx/trashpile_2.006.fbx
+assets/models/props/Metal trashcan/metaltrashcan_beaten.glb
+assets/models/props/Metal trashcan/metaltrashcan_beaten.glb.import
+assets/models/props/Metal trashcan/metaltrashcan_beaten_alt.glb
+assets/models/props/Metal trashcan/metaltrashcan_beaten_alt.glb.import
+assets/models/props/Metal trashcan/metaltrashcan_beaten_alt_overflowing.glb
+assets/models/props/Metal trashcan/metaltrashcan_beaten_alt_overflowing.glb.import
+assets/models/props/Metal trashcan/metaltrashcan_beaten_filled.glb
+assets/models/props/Metal trashcan/metaltrashcan_beaten_filled.glb.import
+assets/models/props/Metal trashcan/metaltrashcan_beaten_overflowing.glb
+assets/models/props/Metal trashcan/metaltrashcan_beaten_overflowing.glb.import
+assets/models/props/Metal trashcan/metaltrashcan_closed.glb
+assets/models/props/Metal trashcan/metaltrashcan_closed.glb.import
+assets/models/props/Metal trashcan/metaltrashcan_lid.glb
+assets/models/props/Metal trashcan/metaltrashcan_lid.glb.import
+assets/models/props/Metal trashcan/metaltrashcan_open.glb
+assets/models/props/Metal trashcan/metaltrashcan_open.glb.import
+assets/models/props/Metal trashcan/metaltrashcan_open_dirty.glb
+assets/models/props/Metal trashcan/metaltrashcan_open_dirty.glb.import
+assets/models/props/Metal trashcan/metaltrashcan_open_filled.glb
+assets/models/props/Metal trashcan/metaltrashcan_open_filled.glb.import
+assets/models/props/Metal trashcan/metaltrashcan_overflowing.glb
+assets/models/props/Metal trashcan/metaltrashcan_overflowing.glb.import
+assets/models/props/Metal trashcan/trashpile_2.006.glb
+assets/models/props/Metal trashcan/trashpile_2.006.glb.import
+assets/models/props/Pipes/fbx/.gdignore
+assets/models/props/Pipes/fbx/pipe.fbx
+assets/models/props/Pipes/fbx/pipe_corner.fbx
+assets/models/props/Pipes/fbx/pipe_corner_rusted.fbx
+assets/models/props/Pipes/fbx/pipe_end.fbx
+assets/models/props/Pipes/fbx/pipe_end_rusted.fbx
+assets/models/props/Pipes/fbx/pipe_endpieace.fbx
+assets/models/props/Pipes/fbx/pipe_endpiece_rusted.fbx
+assets/models/props/Pipes/fbx/pipe_endpiece_with_handle.fbx
+assets/models/props/Pipes/fbx/pipe_endpiece_with_handle_rusted.fbx
+assets/models/props/Pipes/fbx/pipe_hanger.fbx
+assets/models/props/Pipes/fbx/pipe_hanger_rusted.fbx
+assets/models/props/Pipes/fbx/pipe_intersection_4way.fbx
+assets/models/props/Pipes/fbx/pipe_intersection_4way_rusted.fbx
+assets/models/props/Pipes/fbx/pipe_intersection_T.fbx
+assets/models/props/Pipes/fbx/pipe_intersection_T_rusted.fbx
+assets/models/props/Pipes/fbx/pipe_rusted.fbx
+assets/models/props/Pipes/fbx/valve_blue.fbx
+assets/models/props/Pipes/fbx/valve_blue_end_piece.fbx
+assets/models/props/Pipes/fbx/valve_blue_end_piece_rusted.fbx
+assets/models/props/Pipes/fbx/valve_blue_with_handle.fbx
+assets/models/props/Pipes/fbx/valve_red.fbx
+assets/models/props/Pipes/fbx/valve_red_end_piece.fbx
+assets/models/props/Pipes/fbx/valve_red_end_piece_rusted.fbx
+assets/models/props/Pipes/fbx/valve_red_with_handle.fbx
+assets/models/props/Pipes/pipe.glb
+assets/models/props/Pipes/pipe.glb.import
+assets/models/props/Pipes/pipe_corner.glb
+assets/models/props/Pipes/pipe_corner.glb.import
+assets/models/props/Pipes/pipe_corner_rusted.glb
+assets/models/props/Pipes/pipe_corner_rusted.glb.import
+assets/models/props/Pipes/pipe_end.glb
+assets/models/props/Pipes/pipe_end.glb.import
+assets/models/props/Pipes/pipe_end_rusted.glb
+assets/models/props/Pipes/pipe_end_rusted.glb.import
+assets/models/props/Pipes/pipe_endpieace.glb
+assets/models/props/Pipes/pipe_endpieace.glb.import
+assets/models/props/Pipes/pipe_endpiece_rusted.glb
+assets/models/props/Pipes/pipe_endpiece_rusted.glb.import
+assets/models/props/Pipes/pipe_endpiece_with_handle.glb
+assets/models/props/Pipes/pipe_endpiece_with_handle.glb.import
+assets/models/props/Pipes/pipe_endpiece_with_handle_rusted.glb
+assets/models/props/Pipes/pipe_endpiece_with_handle_rusted.glb.import
+assets/models/props/Pipes/pipe_hanger.glb
+assets/models/props/Pipes/pipe_hanger.glb.import
+assets/models/props/Pipes/pipe_hanger_rusted.glb
+assets/models/props/Pipes/pipe_hanger_rusted.glb.import
+assets/models/props/Pipes/pipe_intersection_4way.glb
+assets/models/props/Pipes/pipe_intersection_4way.glb.import
+assets/models/props/Pipes/pipe_intersection_4way_rusted.glb
+assets/models/props/Pipes/pipe_intersection_4way_rusted.glb.import
+assets/models/props/Pipes/pipe_intersection_T.glb
+assets/models/props/Pipes/pipe_intersection_T.glb.import
+assets/models/props/Pipes/pipe_intersection_T_rusted.glb
+assets/models/props/Pipes/pipe_intersection_T_rusted.glb.import
+assets/models/props/Pipes/pipe_rusted.glb
+assets/models/props/Pipes/pipe_rusted.glb.import
+assets/models/props/Pipes/valve_blue.glb
+assets/models/props/Pipes/valve_blue.glb.import
+assets/models/props/Pipes/valve_blue_end_piece.glb
+assets/models/props/Pipes/valve_blue_end_piece.glb.import
+assets/models/props/Pipes/valve_blue_end_piece_rusted.glb
+assets/models/props/Pipes/valve_blue_end_piece_rusted.glb.import
+assets/models/props/Pipes/valve_blue_with_handle.glb
+assets/models/props/Pipes/valve_blue_with_handle.glb.import
+assets/models/props/Pipes/valve_red.glb
+assets/models/props/Pipes/valve_red.glb.import
+assets/models/props/Pipes/valve_red_end_piece.glb
+assets/models/props/Pipes/valve_red_end_piece.glb.import
+assets/models/props/Pipes/valve_red_end_piece_rusted.glb
+assets/models/props/Pipes/valve_red_end_piece_rusted.glb.import
+assets/models/props/Pipes/valve_red_with_handle.glb
+assets/models/props/Pipes/valve_red_with_handle.glb.import
+assets/models/props/Traffic lights/fbx/.gdignore
+assets/models/props/Traffic lights/fbx/light.fbx
+assets/models/props/Traffic lights/fbx/light_top.fbx
+assets/models/props/Traffic lights/fbx/street_light.fbx
+assets/models/props/Traffic lights/fbx/street_light_clean.fbx
+assets/models/props/Traffic lights/fbx/traffic_ligh_pole_L.fbx
+assets/models/props/Traffic lights/fbx/traffic_light.fbx
+assets/models/props/Traffic lights/fbx/traffic_light_L.fbx
+assets/models/props/Traffic lights/fbx/traffic_light_pole.fbx
+assets/models/props/Traffic lights/light.glb
+assets/models/props/Traffic lights/light.glb.import
+assets/models/props/Traffic lights/light_top.glb
+assets/models/props/Traffic lights/light_top.glb.import
+assets/models/props/Traffic lights/street_light.glb
+assets/models/props/Traffic lights/street_light.glb.import
+assets/models/props/Traffic lights/street_light_clean.glb
+assets/models/props/Traffic lights/street_light_clean.glb.import
+assets/models/props/Traffic lights/traffic_ligh_pole_L.glb
+assets/models/props/Traffic lights/traffic_ligh_pole_L.glb.import
+assets/models/props/Traffic lights/traffic_light.glb
+assets/models/props/Traffic lights/traffic_light.glb.import
+assets/models/props/Traffic lights/traffic_light_L.glb
+assets/models/props/Traffic lights/traffic_light_L.glb.import
+assets/models/props/Traffic lights/traffic_light_pole.glb
+assets/models/props/Traffic lights/traffic_light_pole.glb.import
+assets/models/props/Trash/fbx/.gdignore
+assets/models/props/Trash/fbx/trashbag_1.fbx
+assets/models/props/Trash/fbx/trashbag_1_blue.fbx
+assets/models/props/Trash/fbx/trashbag_1_red.fbx
+assets/models/props/Trash/fbx/trashbag_1_white.fbx
+assets/models/props/Trash/fbx/trashbag_2.fbx
+assets/models/props/Trash/fbx/trashbag_2_blue.fbx
+assets/models/props/Trash/fbx/trashbag_2_red.fbx
+assets/models/props/Trash/fbx/trashbag_2_white.fbx
+assets/models/props/Trash/fbx/trashbag_3.fbx
+assets/models/props/Trash/fbx/trashbag_3_blue.fbx
+assets/models/props/Trash/fbx/trashbag_3_red.fbx
+assets/models/props/Trash/fbx/trashbag_3_white.fbx
+assets/models/props/Trash/fbx/trashpile_1.fbx
+assets/models/props/Trash/fbx/trashpile_2.fbx
+assets/models/props/Trash/trashbag_1.glb
+assets/models/props/Trash/trashbag_1.glb.import
+assets/models/props/Trash/trashbag_1_blue.glb
+assets/models/props/Trash/trashbag_1_blue.glb.import
+assets/models/props/Trash/trashbag_1_red.glb
+assets/models/props/Trash/trashbag_1_red.glb.import
+assets/models/props/Trash/trashbag_1_white.glb
+assets/models/props/Trash/trashbag_1_white.glb.import
+assets/models/props/Trash/trashbag_2.glb
+assets/models/props/Trash/trashbag_2.glb.import
+assets/models/props/Trash/trashbag_2_blue.glb
+assets/models/props/Trash/trashbag_2_blue.glb.import
+assets/models/props/Trash/trashbag_2_red.glb
+assets/models/props/Trash/trashbag_2_red.glb.import
+assets/models/props/Trash/trashbag_2_white.glb
+assets/models/props/Trash/trashbag_2_white.glb.import
+assets/models/props/Trash/trashbag_3.glb
+assets/models/props/Trash/trashbag_3.glb.import
+assets/models/props/Trash/trashbag_3_blue.glb
+assets/models/props/Trash/trashbag_3_blue.glb.import
+assets/models/props/Trash/trashbag_3_red.glb
+assets/models/props/Trash/trashbag_3_red.glb.import
+assets/models/props/Trash/trashbag_3_white.glb
+assets/models/props/Trash/trashbag_3_white.glb.import
+assets/models/props/Trash/trashpile_1.glb
+assets/models/props/Trash/trashpile_1.glb.import
+assets/models/props/Trash/trashpile_2.glb
+assets/models/props/Trash/trashpile_2.glb.import
+assets/models/props/TrashCan/fbx/.gdignore
+assets/models/props/TrashCan/fbx/trash_can.fbx
+assets/models/props/TrashCan/fbx/trash_can_alt1.fbx
+assets/models/props/TrashCan/fbx/trash_can_alt1_full.fbx
+assets/models/props/TrashCan/fbx/trash_can_alt1_open.fbx
+assets/models/props/TrashCan/fbx/trash_can_alt1_overflowing.fbx
+assets/models/props/TrashCan/fbx/trash_can_alt2.fbx
+assets/models/props/TrashCan/fbx/trash_can_alt2_full.fbx
+assets/models/props/TrashCan/fbx/trash_can_alt2_open.fbx
+assets/models/props/TrashCan/fbx/trash_can_alt2_overflowing.fbx
+assets/models/props/TrashCan/fbx/trash_can_full.fbx
+assets/models/props/TrashCan/fbx/trash_can_open.fbx
+assets/models/props/TrashCan/fbx/trash_can_overflowing.fbx
+assets/models/props/TrashCan/trash_can.glb
+assets/models/props/TrashCan/trash_can.glb.import
+assets/models/props/TrashCan/trash_can_alt1.glb
+assets/models/props/TrashCan/trash_can_alt1.glb.import
+assets/models/props/TrashCan/trash_can_alt1_full.glb
+assets/models/props/TrashCan/trash_can_alt1_full.glb.import
+assets/models/props/TrashCan/trash_can_alt1_open.glb
+assets/models/props/TrashCan/trash_can_alt1_open.glb.import
+assets/models/props/TrashCan/trash_can_alt1_overflowing.glb
+assets/models/props/TrashCan/trash_can_alt1_overflowing.glb.import
+assets/models/props/TrashCan/trash_can_alt2.glb
+assets/models/props/TrashCan/trash_can_alt2.glb.import
+assets/models/props/TrashCan/trash_can_alt2_full.glb
+assets/models/props/TrashCan/trash_can_alt2_full.glb.import
+assets/models/props/TrashCan/trash_can_alt2_open.glb
+assets/models/props/TrashCan/trash_can_alt2_open.glb.import
+assets/models/props/TrashCan/trash_can_alt2_overflowing.glb
+assets/models/props/TrashCan/trash_can_alt2_overflowing.glb.import
+assets/models/props/TrashCan/trash_can_full.glb
+assets/models/props/TrashCan/trash_can_full.glb.import
+assets/models/props/TrashCan/trash_can_open.glb
+assets/models/props/TrashCan/trash_can_open.glb.import
+assets/models/props/TrashCan/trash_can_overflowing.glb
+assets/models/props/TrashCan/trash_can_overflowing.glb.import
+assets/models/props/Vents/duct.glb
+assets/models/props/Vents/duct.glb.import
+assets/models/props/Vents/duct_corner_rounded.glb
+assets/models/props/Vents/duct_corner_rounded.glb.import
+assets/models/props/Vents/duct_corner_sharp.glb
+assets/models/props/Vents/duct_corner_sharp.glb.import
+assets/models/props/Vents/duct_intersection_4way.glb
+assets/models/props/Vents/duct_intersection_4way.glb.import
+assets/models/props/Vents/duct_intersection_T.glb
+assets/models/props/Vents/duct_intersection_T.glb.import
+assets/models/props/Vents/duct_long.glb
+assets/models/props/Vents/duct_long.glb.import
+assets/models/props/Vents/duct_slanted.glb
+assets/models/props/Vents/duct_slanted.glb.import
+assets/models/props/Vents/fbx/.gdignore
+assets/models/props/Vents/fbx/duct.fbx
+assets/models/props/Vents/fbx/duct_corner_rounded.fbx
+assets/models/props/Vents/fbx/duct_corner_sharp.fbx
+assets/models/props/Vents/fbx/duct_intersection_4way.fbx
+assets/models/props/Vents/fbx/duct_intersection_T.fbx
+assets/models/props/Vents/fbx/duct_long.fbx
+assets/models/props/Vents/fbx/duct_slanted.fbx
+assets/models/props/Vents/fbx/vent_cover.fbx
+assets/models/props/Vents/fbx/vent_cover_see_through.fbx
+assets/models/props/Vents/fbx/vent_cover_see_through_damaged.fbx
+assets/models/props/Vents/vent_cover.glb
+assets/models/props/Vents/vent_cover.glb.import
+assets/models/props/Vents/vent_cover_see_through.glb
+assets/models/props/Vents/vent_cover_see_through.glb.import
+assets/models/props/Vents/vent_cover_see_through_damaged.glb
+assets/models/props/Vents/vent_cover_see_through_damaged.glb.import
+assets/models/props/items/Brick_90Angle_L.bin
+assets/models/props/items/Brick_90Angle_L.gltf
+assets/models/props/items/Brick_90Angle_L.gltf.import
+assets/models/props/items/Brick_90Angle_R.bin
+assets/models/props/items/Brick_90Angle_R.gltf
+assets/models/props/items/Brick_90Angle_R.gltf.import
+assets/models/props/items/Brick_BottomTrim.bin
+assets/models/props/items/Brick_BottomTrim.gltf
+assets/models/props/items/Brick_BottomTrim.gltf.import
+assets/models/props/items/Brick_Column_RedBricks.bin
+assets/models/props/items/Brick_Column_RedBricks.gltf
+assets/models/props/items/Brick_Column_RedBricks.gltf.import
+assets/models/props/items/Brick_Column_Small.bin
+assets/models/props/items/Brick_Column_Small.gltf
+assets/models/props/items/Brick_Column_Small.gltf.import
+assets/models/props/items/Brick_Column_TrimBricks.bin
+assets/models/props/items/Brick_Column_TrimBricks.gltf
+assets/models/props/items/Brick_Column_TrimBricks.gltf.import
+assets/models/props/items/Brick_CornerColumn_Bottom.bin
+assets/models/props/items/Brick_CornerColumn_Bottom.gltf
+assets/models/props/items/Brick_CornerColumn_Bottom.gltf.import
+assets/models/props/items/Brick_CornerColumn_Cap.bin
+assets/models/props/items/Brick_CornerColumn_Cap.gltf
+assets/models/props/items/Brick_CornerColumn_Cap.gltf.import
+assets/models/props/items/Brick_CornerColumn_CapShort.bin
+assets/models/props/items/Brick_CornerColumn_CapShort.gltf
+assets/models/props/items/Brick_CornerColumn_CapShort.gltf.import
+assets/models/props/items/Brick_CornerColumn_Center.bin
+assets/models/props/items/Brick_CornerColumn_Center.gltf
+assets/models/props/items/Brick_CornerColumn_Center.gltf.import
+assets/models/props/items/Brick_CornerColumn_Center_Half.bin
+assets/models/props/items/Brick_CornerColumn_Center_Half.gltf
+assets/models/props/items/Brick_CornerColumn_Center_Half.gltf.import
+assets/models/props/items/Brick_CornerColumn_Top.bin
+assets/models/props/items/Brick_CornerColumn_Top.gltf
+assets/models/props/items/Brick_CornerColumn_Top.gltf.import
+assets/models/props/items/Brick_Corner_Plain.bin
+assets/models/props/items/Brick_Corner_Plain.gltf
+assets/models/props/items/Brick_Corner_Plain.gltf.import
+assets/models/props/items/Brick_HalfColumn_Bottom.bin
+assets/models/props/items/Brick_HalfColumn_Bottom.gltf
+assets/models/props/items/Brick_HalfColumn_Bottom.gltf.import
+assets/models/props/items/Brick_HalfColumn_Center.bin
+assets/models/props/items/Brick_HalfColumn_Center.gltf
+assets/models/props/items/Brick_HalfColumn_Center.gltf.import
+assets/models/props/items/Brick_HalfColumn_Top.bin
+assets/models/props/items/Brick_HalfColumn_Top.gltf
+assets/models/props/items/Brick_HalfColumn_Top.gltf.import
+assets/models/props/items/Brick_HalfTrim.bin
+assets/models/props/items/Brick_HalfTrim.gltf
+assets/models/props/items/Brick_HalfTrim.gltf.import
+assets/models/props/items/Brick_Inset.bin
+assets/models/props/items/Brick_Inset.gltf
+assets/models/props/items/Brick_Inset.gltf.import
+assets/models/props/items/Brick_Inset_Window.bin
+assets/models/props/items/Brick_Inset_Window.gltf
+assets/models/props/items/Brick_Inset_Window.gltf.import
+assets/models/props/items/Brick_Inset_Window_Curved.bin
+assets/models/props/items/Brick_Inset_Window_Curved.gltf
+assets/models/props/items/Brick_Inset_Window_Curved.gltf.import
+assets/models/props/items/Brick_Inset_Window_Curved_Small.bin
+assets/models/props/items/Brick_Inset_Window_Curved_Small.gltf
+assets/models/props/items/Brick_Inset_Window_Curved_Small.gltf.import
+assets/models/props/items/Brick_InteriorWall_1.bin
+assets/models/props/items/Brick_InteriorWall_1.gltf
+assets/models/props/items/Brick_InteriorWall_1.gltf.import
+assets/models/props/items/Brick_InteriorWall_3.bin
+assets/models/props/items/Brick_InteriorWall_3.gltf
+assets/models/props/items/Brick_InteriorWall_3.gltf.import
+assets/models/props/items/Brick_InteriorWall_4.bin
+assets/models/props/items/Brick_InteriorWall_4.gltf
+assets/models/props/items/Brick_InteriorWall_4.gltf.import
+assets/models/props/items/Brick_Ornament_Horizontal.bin
+assets/models/props/items/Brick_Ornament_Horizontal.gltf
+assets/models/props/items/Brick_Ornament_Horizontal.gltf.import
+assets/models/props/items/Brick_Plain_1.bin
+assets/models/props/items/Brick_Plain_1.gltf
+assets/models/props/items/Brick_Plain_1.gltf.import
+assets/models/props/items/Brick_Plain_3.bin
+assets/models/props/items/Brick_Plain_3.gltf
+assets/models/props/items/Brick_Plain_3.gltf.import
+assets/models/props/items/Brick_Plain_3_noWear.bin
+assets/models/props/items/Brick_Plain_3_noWear.gltf
+assets/models/props/items/Brick_Plain_3_noWear.gltf.import
+assets/models/props/items/Brick_Plain_4.bin
+assets/models/props/items/Brick_Plain_4.gltf
+assets/models/props/items/Brick_Plain_4.gltf.import
+assets/models/props/items/Brick_RedWhite_DoubleWindow.bin
+assets/models/props/items/Brick_RedWhite_DoubleWindow.gltf
+assets/models/props/items/Brick_RedWhite_DoubleWindow.gltf.import
+assets/models/props/items/Brick_TopTrim.bin
+assets/models/props/items/Brick_TopTrim.gltf
+assets/models/props/items/Brick_TopTrim.gltf.import
+assets/models/props/items/Brick_TopTrim_90Angle_L.bin
+assets/models/props/items/Brick_TopTrim_90Angle_L.gltf
+assets/models/props/items/Brick_TopTrim_90Angle_L.gltf.import
+assets/models/props/items/Brick_TopTrim_90Angle_R.bin
+assets/models/props/items/Brick_TopTrim_90Angle_R.gltf
+assets/models/props/items/Brick_TopTrim_90Angle_R.gltf.import
+assets/models/props/items/Brick_TopTrim_Corner.bin
+assets/models/props/items/Brick_TopTrim_Corner.gltf
+assets/models/props/items/Brick_TopTrim_Corner.gltf.import
+assets/models/props/items/Brick_Window_CurvedDouble.bin
+assets/models/props/items/Brick_Window_CurvedDouble.gltf
+assets/models/props/items/Brick_Window_CurvedDouble.gltf.import
+assets/models/props/items/Brick_Window_Square_Single.bin
+assets/models/props/items/Brick_Window_Square_Single.gltf
+assets/models/props/items/Brick_Window_Square_Single.gltf.import
+assets/models/props/items/Brick_Window_Trim.bin
+assets/models/props/items/Brick_Window_Trim.gltf
+assets/models/props/items/Brick_Window_Trim.gltf.import
+assets/models/props/items/Brick_Window_Trim_Single.bin
+assets/models/props/items/Brick_Window_Trim_Single.gltf
+assets/models/props/items/Brick_Window_Trim_Single.gltf.import
+assets/models/props/items/Building_Large_2.bin
+assets/models/props/items/Building_Large_2.gltf
+assets/models/props/items/Building_Large_2.gltf.import
+assets/models/props/items/Building_Medium_2_001.bin
+assets/models/props/items/Building_Medium_2_001.gltf
+assets/models/props/items/Building_Medium_2_001.gltf.import
+assets/models/props/items/Building_Small_1.bin
+assets/models/props/items/Building_Small_1.gltf
+assets/models/props/items/Building_Small_1.gltf.import
+assets/models/props/items/Cornice_Brick_90Angle_L.bin
+assets/models/props/items/Cornice_Brick_90Angle_L.gltf
+assets/models/props/items/Cornice_Brick_90Angle_L.gltf.import
+assets/models/props/items/Cornice_Brick_90Angle_R.bin
+assets/models/props/items/Cornice_Brick_90Angle_R.gltf
+assets/models/props/items/Cornice_Brick_90Angle_R.gltf.import
+assets/models/props/items/Cornice_Brick_Center.bin
+assets/models/props/items/Cornice_Brick_Center.gltf
+assets/models/props/items/Cornice_Brick_Center.gltf.import
+assets/models/props/low_wooden_fence/fbx/.gdignore
+assets/models/props/low_wooden_fence/fbx/wooden_fence_beam.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_beam_alt.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_beam_alt_2.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_broken.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_broken_alt.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_broken_alt2.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_closed.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_oen_crossed.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_open.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_open_alt.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_pile.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_pole.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_pole_alt.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_pole_alt_2.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_pole_broken_large.fbx
+assets/models/props/low_wooden_fence/fbx/wooden_fence_pole_broken_small.fbx
+assets/models/props/low_wooden_fence/wooden_fence_beam.glb
+assets/models/props/low_wooden_fence/wooden_fence_beam.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_beam_alt.glb
+assets/models/props/low_wooden_fence/wooden_fence_beam_alt.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_beam_alt_2.glb
+assets/models/props/low_wooden_fence/wooden_fence_beam_alt_2.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_broken.glb
+assets/models/props/low_wooden_fence/wooden_fence_broken.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_broken_alt.glb
+assets/models/props/low_wooden_fence/wooden_fence_broken_alt.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_broken_alt2.glb
+assets/models/props/low_wooden_fence/wooden_fence_broken_alt2.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_closed.glb
+assets/models/props/low_wooden_fence/wooden_fence_closed.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_oen_crossed.glb
+assets/models/props/low_wooden_fence/wooden_fence_oen_crossed.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_open.glb
+assets/models/props/low_wooden_fence/wooden_fence_open.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_open_alt.glb
+assets/models/props/low_wooden_fence/wooden_fence_open_alt.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_pile.glb
+assets/models/props/low_wooden_fence/wooden_fence_pile.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_pole.glb
+assets/models/props/low_wooden_fence/wooden_fence_pole.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_pole_alt.glb
+assets/models/props/low_wooden_fence/wooden_fence_pole_alt.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_pole_alt_2.glb
+assets/models/props/low_wooden_fence/wooden_fence_pole_alt_2.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_pole_broken_large.glb
+assets/models/props/low_wooden_fence/wooden_fence_pole_broken_large.glb.import
+assets/models/props/low_wooden_fence/wooden_fence_pole_broken_small.glb
+assets/models/props/low_wooden_fence/wooden_fence_pole_broken_small.glb.import
+assets/models/props/plaster_wall/fbx/.gdignore
+assets/models/props/plaster_wall/fbx/gate_handle.fbx
+assets/models/props/plaster_wall/fbx/plaster_wall.fbx
+assets/models/props/plaster_wall/fbx/plaster_wall_column.fbx
+assets/models/props/plaster_wall/fbx/plaster_wall_column_fancy.fbx
+assets/models/props/plaster_wall/fbx/plaster_wall_fenced.fbx
+assets/models/props/plaster_wall/fbx/plaster_wall_half.fbx
+assets/models/props/plaster_wall/fbx/plaster_wall_half_fenced.fbx
+assets/models/props/plaster_wall/fbx/plastic_gate_left.fbx
+assets/models/props/plaster_wall/fbx/plastic_gate_right.fbx
+assets/models/props/plaster_wall/gate_handle.glb
+assets/models/props/plaster_wall/gate_handle.glb.import
+assets/models/props/plaster_wall/plaster_wall.glb
+assets/models/props/plaster_wall/plaster_wall.glb.import
+assets/models/props/plaster_wall/plaster_wall_column.glb
+assets/models/props/plaster_wall/plaster_wall_column.glb.import
+assets/models/props/plaster_wall/plaster_wall_column_fancy.glb
+assets/models/props/plaster_wall/plaster_wall_column_fancy.glb.import
+assets/models/props/plaster_wall/plaster_wall_fenced.glb
+assets/models/props/plaster_wall/plaster_wall_fenced.glb.import
+assets/models/props/plaster_wall/plaster_wall_half.glb
+assets/models/props/plaster_wall/plaster_wall_half.glb.import
+assets/models/props/plaster_wall/plaster_wall_half_fenced.glb
+assets/models/props/plaster_wall/plaster_wall_half_fenced.glb.import
+assets/models/props/plaster_wall/plastic_gate_left.glb
+assets/models/props/plaster_wall/plastic_gate_left.glb.import
+assets/models/props/plaster_wall/plastic_gate_right.glb
+assets/models/props/plaster_wall/plastic_gate_right.glb.import
+assets/models/props/white_picket_fence/fbx/.gdignore
+assets/models/props/white_picket_fence/fbx/white_picket_fence_closed_left.fbx
+assets/models/props/white_picket_fence/fbx/white_picket_fence_closed_right.fbx
+assets/models/props/white_picket_fence/fbx/white_picket_fence_gate.fbx
+assets/models/props/white_picket_fence/fbx/white_picket_fence_gate_poles.fbx
+assets/models/props/white_picket_fence/fbx/white_picket_fence_open_left.fbx
+assets/models/props/white_picket_fence/fbx/white_picket_fence_open_right.fbx
+assets/models/props/white_picket_fence/fbx/white_picket_fence_pole.fbx
+assets/models/props/white_picket_fence/white_picket_fence_closed_left.glb
+assets/models/props/white_picket_fence/white_picket_fence_closed_left.glb.import
+assets/models/props/white_picket_fence/white_picket_fence_closed_right.glb
+assets/models/props/white_picket_fence/white_picket_fence_closed_right.glb.import
+assets/models/props/white_picket_fence/white_picket_fence_gate.glb
+assets/models/props/white_picket_fence/white_picket_fence_gate.glb.import
+assets/models/props/white_picket_fence/white_picket_fence_gate_poles.glb
+assets/models/props/white_picket_fence/white_picket_fence_gate_poles.glb.import
+assets/models/props/white_picket_fence/white_picket_fence_open_left.glb
+assets/models/props/white_picket_fence/white_picket_fence_open_left.glb.import
+assets/models/props/white_picket_fence/white_picket_fence_open_right.glb
+assets/models/props/white_picket_fence/white_picket_fence_open_right.glb.import
+assets/models/props/white_picket_fence/white_picket_fence_pole.glb
+assets/models/props/white_picket_fence/white_picket_fence_pole.glb.import
+assets/models/roads/Road sides/bridge_support.glb
+assets/models/roads/Road sides/bridge_support.glb.import
+assets/models/roads/Road sides/bridge_support_alt.glb
+assets/models/roads/Road sides/bridge_support_alt.glb.import
+assets/models/roads/Road sides/fbx/.gdignore
+assets/models/roads/Road sides/fbx/bridge_support.fbx
+assets/models/roads/Road sides/fbx/bridge_support_alt.fbx
+assets/models/roads/Road sides/fbx/road_side_corner.fbx
+assets/models/roads/Road sides/fbx/road_side_full.fbx
+assets/models/roads/Road sides/fbx/road_side_full_25.fbx
+assets/models/roads/Road sides/fbx/road_side_full_45.fbx
+assets/models/roads/Road sides/fbx/road_side_half.fbx
+assets/models/roads/Road sides/fbx/road_side_quarter.fbx
+assets/models/roads/Road sides/road_side_corner.glb
+assets/models/roads/Road sides/road_side_corner.glb.import
+assets/models/roads/Road sides/road_side_full.glb
+assets/models/roads/Road sides/road_side_full.glb.import
+assets/models/roads/Road sides/road_side_full_25.glb
+assets/models/roads/Road sides/road_side_full_25.glb.import
+assets/models/roads/Road sides/road_side_full_45.glb
+assets/models/roads/Road sides/road_side_full_45.glb.import
+assets/models/roads/Road sides/road_side_half.glb
+assets/models/roads/Road sides/road_side_half.glb.import
+assets/models/roads/Road sides/road_side_quarter.glb
+assets/models/roads/Road sides/road_side_quarter.glb.import
+assets/models/roads/Road type 1/fbx/.gdignore
+assets/models/roads/Road type 1/fbx/road_1_Tjunction.fbx
+assets/models/roads/Road type 1/fbx/road_1_Tjunction_no_sides.fbx
+assets/models/roads/Road type 1/fbx/road_1_Tjunction_small_sides.fbx
+assets/models/roads/Road type 1/fbx/road_1_bridge_ramp.fbx
+assets/models/roads/Road type 1/fbx/road_1_bridge_ramp_no_sides.fbx
+assets/models/roads/Road type 1/fbx/road_1_bridge_segment.fbx
+assets/models/roads/Road type 1/fbx/road_1_bridge_segment_no_sides.fbx
+assets/models/roads/Road type 1/fbx/road_1_corner.fbx
+assets/models/roads/Road type 1/fbx/road_1_corner_no_sides.fbx
+assets/models/roads/Road type 1/fbx/road_1_corner_small_sides.fbx
+assets/models/roads/Road type 1/fbx/road_1_junction.fbx
+assets/models/roads/Road type 1/fbx/road_1_junction_no_sides.fbx
+assets/models/roads/Road type 1/fbx/road_1_junction_small_sides.fbx
+assets/models/roads/Road type 1/fbx/road_1_long_corner.fbx
+assets/models/roads/Road type 1/fbx/road_1_long_corner_no_sides.fbx
+assets/models/roads/Road type 1/fbx/road_1_sheer.fbx
+assets/models/roads/Road type 1/fbx/road_1_sheer_no_sides.fbx
+assets/models/roads/Road type 1/fbx/road_1_slope.fbx
+assets/models/roads/Road type 1/fbx/road_1_slope_no_sides.fbx
+assets/models/roads/Road type 1/fbx/road_1_small_bridge.fbx
+assets/models/roads/Road type 1/fbx/road_1_small_bridge_no_sides.fbx
+assets/models/roads/Road type 1/fbx/road_1_straight.fbx
+assets/models/roads/Road type 1/fbx/road_1_straight_no_sides.fbx
+assets/models/roads/Road type 1/fbx/road_1_straight_small_sides.fbx
+assets/models/roads/Road type 1/road_1_Tjunction.glb
+assets/models/roads/Road type 1/road_1_Tjunction.glb.import
+assets/models/roads/Road type 1/road_1_Tjunction_no_sides.glb
+assets/models/roads/Road type 1/road_1_Tjunction_no_sides.glb.import
+assets/models/roads/Road type 1/road_1_Tjunction_small_sides.glb
+assets/models/roads/Road type 1/road_1_Tjunction_small_sides.glb.import
+assets/models/roads/Road type 1/road_1_bridge_ramp.glb
+assets/models/roads/Road type 1/road_1_bridge_ramp.glb.import
+assets/models/roads/Road type 1/road_1_bridge_ramp_no_sides.glb
+assets/models/roads/Road type 1/road_1_bridge_ramp_no_sides.glb.import
+assets/models/roads/Road type 1/road_1_bridge_segment.glb
+assets/models/roads/Road type 1/road_1_bridge_segment.glb.import
+assets/models/roads/Road type 1/road_1_bridge_segment_no_sides.glb
+assets/models/roads/Road type 1/road_1_bridge_segment_no_sides.glb.import
+assets/models/roads/Road type 1/road_1_corner.glb
+assets/models/roads/Road type 1/road_1_corner.glb.import
+assets/models/roads/Road type 1/road_1_corner_no_sides.glb
+assets/models/roads/Road type 1/road_1_corner_no_sides.glb.import
+assets/models/roads/Road type 1/road_1_corner_small_sides.glb
+assets/models/roads/Road type 1/road_1_corner_small_sides.glb.import
+assets/models/roads/Road type 1/road_1_junction.glb
+assets/models/roads/Road type 1/road_1_junction.glb.import
+assets/models/roads/Road type 1/road_1_junction_no_sides.glb
+assets/models/roads/Road type 1/road_1_junction_no_sides.glb.import
+assets/models/roads/Road type 1/road_1_junction_small_sides.glb
+assets/models/roads/Road type 1/road_1_junction_small_sides.glb.import
+assets/models/roads/Road type 1/road_1_long_corner.glb
+assets/models/roads/Road type 1/road_1_long_corner.glb.import
+assets/models/roads/Road type 1/road_1_long_corner_no_sides.glb
+assets/models/roads/Road type 1/road_1_long_corner_no_sides.glb.import
+assets/models/roads/Road type 1/road_1_sheer.glb
+assets/models/roads/Road type 1/road_1_sheer.glb.import
+assets/models/roads/Road type 1/road_1_sheer_no_sides.glb
+assets/models/roads/Road type 1/road_1_sheer_no_sides.glb.import
+assets/models/roads/Road type 1/road_1_slope.glb
+assets/models/roads/Road type 1/road_1_slope.glb.import
+assets/models/roads/Road type 1/road_1_slope_no_sides.glb
+assets/models/roads/Road type 1/road_1_slope_no_sides.glb.import
+assets/models/roads/Road type 1/road_1_small_bridge.glb
+assets/models/roads/Road type 1/road_1_small_bridge.glb.import
+assets/models/roads/Road type 1/road_1_small_bridge_no_sides.glb
+assets/models/roads/Road type 1/road_1_small_bridge_no_sides.glb.import
+assets/models/roads/Road type 1/road_1_straight.glb
+assets/models/roads/Road type 1/road_1_straight.glb.import
+assets/models/roads/Road type 1/road_1_straight_no_sides.glb
+assets/models/roads/Road type 1/road_1_straight_no_sides.glb.import
+assets/models/roads/Road type 1/road_1_straight_small_sides.glb
+assets/models/roads/Road type 1/road_1_straight_small_sides.glb.import
+assets/models/roads/Road type 2/fbx/.gdignore
+assets/models/roads/Road type 2/fbx/road_2_Tjunction.fbx
+assets/models/roads/Road type 2/fbx/road_2_Tjunction_no_sides.fbx
+assets/models/roads/Road type 2/fbx/road_2_Tjunction_small_sides.fbx
+assets/models/roads/Road type 2/fbx/road_2_bridge_ramp.fbx
+assets/models/roads/Road type 2/fbx/road_2_bridge_ramp_no_sides.fbx
+assets/models/roads/Road type 2/fbx/road_2_bridge_segment.fbx
+assets/models/roads/Road type 2/fbx/road_2_bridge_segment_no_sides.fbx
+assets/models/roads/Road type 2/fbx/road_2_corner.fbx
+assets/models/roads/Road type 2/fbx/road_2_corner_no_sides.fbx
+assets/models/roads/Road type 2/fbx/road_2_corner_small_sides.fbx
+assets/models/roads/Road type 2/fbx/road_2_junction.fbx
+assets/models/roads/Road type 2/fbx/road_2_junction_no_sides.fbx
+assets/models/roads/Road type 2/fbx/road_2_junction_small_sides.fbx
+assets/models/roads/Road type 2/fbx/road_2_long_corner.fbx
+assets/models/roads/Road type 2/fbx/road_2_long_corner_no_sides.fbx
+assets/models/roads/Road type 2/fbx/road_2_sheer.fbx
+assets/models/roads/Road type 2/fbx/road_2_sheer_no_sides.fbx
+assets/models/roads/Road type 2/fbx/road_2_slope.fbx
+assets/models/roads/Road type 2/fbx/road_2_slope_no_sides.fbx
+assets/models/roads/Road type 2/fbx/road_2_small_bridge.fbx
+assets/models/roads/Road type 2/fbx/road_2_small_bridge_no_sides.fbx
+assets/models/roads/Road type 2/fbx/road_2_straight.fbx
+assets/models/roads/Road type 2/fbx/road_2_straight_no_sides.fbx
+assets/models/roads/Road type 2/fbx/road_2_straight_small_sides.fbx
+assets/models/roads/Road type 2/road_2_Tjunction.glb
+assets/models/roads/Road type 2/road_2_Tjunction.glb.import
+assets/models/roads/Road type 2/road_2_Tjunction_no_sides.glb
+assets/models/roads/Road type 2/road_2_Tjunction_no_sides.glb.import
+assets/models/roads/Road type 2/road_2_Tjunction_small_sides.glb
+assets/models/roads/Road type 2/road_2_Tjunction_small_sides.glb.import
+assets/models/roads/Road type 2/road_2_bridge_ramp.glb
+assets/models/roads/Road type 2/road_2_bridge_ramp.glb.import
+assets/models/roads/Road type 2/road_2_bridge_ramp_no_sides.glb
+assets/models/roads/Road type 2/road_2_bridge_ramp_no_sides.glb.import
+assets/models/roads/Road type 2/road_2_bridge_segment.glb
+assets/models/roads/Road type 2/road_2_bridge_segment.glb.import
+assets/models/roads/Road type 2/road_2_bridge_segment_no_sides.glb
+assets/models/roads/Road type 2/road_2_bridge_segment_no_sides.glb.import
+assets/models/roads/Road type 2/road_2_corner.glb
+assets/models/roads/Road type 2/road_2_corner.glb.import
+assets/models/roads/Road type 2/road_2_corner_no_sides.glb
+assets/models/roads/Road type 2/road_2_corner_no_sides.glb.import
+assets/models/roads/Road type 2/road_2_corner_small_sides.glb
+assets/models/roads/Road type 2/road_2_corner_small_sides.glb.import
+assets/models/roads/Road type 2/road_2_junction.glb
+assets/models/roads/Road type 2/road_2_junction.glb.import
+assets/models/roads/Road type 2/road_2_junction_no_sides.glb
+assets/models/roads/Road type 2/road_2_junction_no_sides.glb.import
+assets/models/roads/Road type 2/road_2_junction_small_sides.glb
+assets/models/roads/Road type 2/road_2_junction_small_sides.glb.import
+assets/models/roads/Road type 2/road_2_long_corner.glb
+assets/models/roads/Road type 2/road_2_long_corner.glb.import
+assets/models/roads/Road type 2/road_2_long_corner_no_sides.glb
+assets/models/roads/Road type 2/road_2_long_corner_no_sides.glb.import
+assets/models/roads/Road type 2/road_2_sheer.glb
+assets/models/roads/Road type 2/road_2_sheer.glb.import
+assets/models/roads/Road type 2/road_2_sheer_no_sides.glb
+assets/models/roads/Road type 2/road_2_sheer_no_sides.glb.import
+assets/models/roads/Road type 2/road_2_slope.glb
+assets/models/roads/Road type 2/road_2_slope.glb.import
+assets/models/roads/Road type 2/road_2_slope_no_sides.glb
+assets/models/roads/Road type 2/road_2_slope_no_sides.glb.import
+assets/models/roads/Road type 2/road_2_small_bridge.glb
+assets/models/roads/Road type 2/road_2_small_bridge.glb.import
+assets/models/roads/Road type 2/road_2_small_bridge_no_sides.glb
+assets/models/roads/Road type 2/road_2_small_bridge_no_sides.glb.import
+assets/models/roads/Road type 2/road_2_straight.glb
+assets/models/roads/Road type 2/road_2_straight.glb.import
+assets/models/roads/Road type 2/road_2_straight_no_sides.glb
+assets/models/roads/Road type 2/road_2_straight_no_sides.glb.import
+assets/models/roads/Road type 2/road_2_straight_small_sides.glb
+assets/models/roads/Road type 2/road_2_straight_small_sides.glb.import
+assets/models/roads/Road type 3/fbx/.gdignore
+assets/models/roads/Road type 3/fbx/road_3_Tjunction.fbx
+assets/models/roads/Road type 3/fbx/road_3_Tjunction_no_sides.fbx
+assets/models/roads/Road type 3/fbx/road_3_Tjunction_small_sides.fbx
+assets/models/roads/Road type 3/fbx/road_3_bridge_ramp.fbx
+assets/models/roads/Road type 3/fbx/road_3_bridge_ramp_no_sides.fbx
+assets/models/roads/Road type 3/fbx/road_3_bridge_segment.fbx
+assets/models/roads/Road type 3/fbx/road_3_bridge_segment_no_sides.fbx
+assets/models/roads/Road type 3/fbx/road_3_corner.fbx
+assets/models/roads/Road type 3/fbx/road_3_corner_no_sides.fbx
+assets/models/roads/Road type 3/fbx/road_3_corner_small_sides.fbx
+assets/models/roads/Road type 3/fbx/road_3_junction.fbx
+assets/models/roads/Road type 3/fbx/road_3_junction_no_sides.fbx
+assets/models/roads/Road type 3/fbx/road_3_junction_small_sides.fbx
+assets/models/roads/Road type 3/fbx/road_3_long_corner.fbx
+assets/models/roads/Road type 3/fbx/road_3_long_corner_no_sides.fbx
+assets/models/roads/Road type 3/fbx/road_3_sheer.fbx
+assets/models/roads/Road type 3/fbx/road_3_sheer_no_sides.fbx
+assets/models/roads/Road type 3/fbx/road_3_slope.fbx
+assets/models/roads/Road type 3/fbx/road_3_slope_no_sides.fbx
+assets/models/roads/Road type 3/fbx/road_3_small_bridge.fbx
+assets/models/roads/Road type 3/fbx/road_3_small_bridge_no_sides.fbx
+assets/models/roads/Road type 3/fbx/road_3_straight.fbx
+assets/models/roads/Road type 3/fbx/road_3_straight_no_sides.fbx
+assets/models/roads/Road type 3/fbx/road_3_straight_small_sides.fbx
+assets/models/roads/Road type 3/road_3_Tjunction.glb
+assets/models/roads/Road type 3/road_3_Tjunction.glb.import
+assets/models/roads/Road type 3/road_3_Tjunction_no_sides.glb
+assets/models/roads/Road type 3/road_3_Tjunction_no_sides.glb.import
+assets/models/roads/Road type 3/road_3_Tjunction_small_sides.glb
+assets/models/roads/Road type 3/road_3_Tjunction_small_sides.glb.import
+assets/models/roads/Road type 3/road_3_bridge_ramp.glb
+assets/models/roads/Road type 3/road_3_bridge_ramp.glb.import
+assets/models/roads/Road type 3/road_3_bridge_ramp_no_sides.glb
+assets/models/roads/Road type 3/road_3_bridge_ramp_no_sides.glb.import
+assets/models/roads/Road type 3/road_3_bridge_segment.glb
+assets/models/roads/Road type 3/road_3_bridge_segment.glb.import
+assets/models/roads/Road type 3/road_3_bridge_segment_no_sides.glb
+assets/models/roads/Road type 3/road_3_bridge_segment_no_sides.glb.import
+assets/models/roads/Road type 3/road_3_corner.glb
+assets/models/roads/Road type 3/road_3_corner.glb.import
+assets/models/roads/Road type 3/road_3_corner_no_sides.glb
+assets/models/roads/Road type 3/road_3_corner_no_sides.glb.import
+assets/models/roads/Road type 3/road_3_corner_small_sides.glb
+assets/models/roads/Road type 3/road_3_corner_small_sides.glb.import
+assets/models/roads/Road type 3/road_3_junction.glb
+assets/models/roads/Road type 3/road_3_junction.glb.import
+assets/models/roads/Road type 3/road_3_junction_no_sides.glb
+assets/models/roads/Road type 3/road_3_junction_no_sides.glb.import
+assets/models/roads/Road type 3/road_3_junction_small_sides.glb
+assets/models/roads/Road type 3/road_3_junction_small_sides.glb.import
+assets/models/roads/Road type 3/road_3_long_corner.glb
+assets/models/roads/Road type 3/road_3_long_corner.glb.import
+assets/models/roads/Road type 3/road_3_long_corner_no_sides.glb
+assets/models/roads/Road type 3/road_3_long_corner_no_sides.glb.import
+assets/models/roads/Road type 3/road_3_sheer.glb
+assets/models/roads/Road type 3/road_3_sheer.glb.import
+assets/models/roads/Road type 3/road_3_sheer_no_sides.glb
+assets/models/roads/Road type 3/road_3_sheer_no_sides.glb.import
+assets/models/roads/Road type 3/road_3_slope.glb
+assets/models/roads/Road type 3/road_3_slope.glb.import
+assets/models/roads/Road type 3/road_3_slope_no_sides.glb
+assets/models/roads/Road type 3/road_3_slope_no_sides.glb.import
+assets/models/roads/Road type 3/road_3_small_bridge.glb
+assets/models/roads/Road type 3/road_3_small_bridge.glb.import
+assets/models/roads/Road type 3/road_3_small_bridge_no_sides.glb
+assets/models/roads/Road type 3/road_3_small_bridge_no_sides.glb.import
+assets/models/roads/Road type 3/road_3_straight.glb
+assets/models/roads/Road type 3/road_3_straight.glb.import
+assets/models/roads/Road type 3/road_3_straight_no_sides.glb
+assets/models/roads/Road type 3/road_3_straight_no_sides.glb.import
+assets/models/roads/Road type 3/road_3_straight_small_sides.glb
+assets/models/roads/Road type 3/road_3_straight_small_sides.glb.import
+assets/models/roads/Road type 4/fbx/.gdignore
+assets/models/roads/Road type 4/fbx/road_4_Tjunction.fbx
+assets/models/roads/Road type 4/fbx/road_4_Tjunction_no_sides.fbx
+assets/models/roads/Road type 4/fbx/road_4_Tjunction_small_sides.fbx
+assets/models/roads/Road type 4/fbx/road_4_bridge_ramp.fbx
+assets/models/roads/Road type 4/fbx/road_4_bridge_ramp_no_sides.fbx
+assets/models/roads/Road type 4/fbx/road_4_bridge_segment.fbx
+assets/models/roads/Road type 4/fbx/road_4_bridge_segment_no_sides.fbx
+assets/models/roads/Road type 4/fbx/road_4_corner.fbx
+assets/models/roads/Road type 4/fbx/road_4_corner_no_sides.fbx
+assets/models/roads/Road type 4/fbx/road_4_corner_small_sides.fbx
+assets/models/roads/Road type 4/fbx/road_4_junction.fbx
+assets/models/roads/Road type 4/fbx/road_4_junction_no_sides.fbx
+assets/models/roads/Road type 4/fbx/road_4_junction_small_sides.fbx
+assets/models/roads/Road type 4/fbx/road_4_long_corner.fbx
+assets/models/roads/Road type 4/fbx/road_4_long_corner_no_sides.fbx
+assets/models/roads/Road type 4/fbx/road_4_sheer.fbx
+assets/models/roads/Road type 4/fbx/road_4_sheer_no_sides.fbx
+assets/models/roads/Road type 4/fbx/road_4_slope.fbx
+assets/models/roads/Road type 4/fbx/road_4_slope_no_sides.fbx
+assets/models/roads/Road type 4/fbx/road_4_small_bridge.fbx
+assets/models/roads/Road type 4/fbx/road_4_small_bridge_no_sides.fbx
+assets/models/roads/Road type 4/fbx/road_4_straight.fbx
+assets/models/roads/Road type 4/fbx/road_4_straight_no_sides.fbx
+assets/models/roads/Road type 4/fbx/road_4_straight_small_sides.fbx
+assets/models/roads/Road type 4/road_4_Tjunction.glb
+assets/models/roads/Road type 4/road_4_Tjunction.glb.import
+assets/models/roads/Road type 4/road_4_Tjunction_no_sides.glb
+assets/models/roads/Road type 4/road_4_Tjunction_no_sides.glb.import
+assets/models/roads/Road type 4/road_4_Tjunction_small_sides.glb
+assets/models/roads/Road type 4/road_4_Tjunction_small_sides.glb.import
+assets/models/roads/Road type 4/road_4_bridge_ramp.glb
+assets/models/roads/Road type 4/road_4_bridge_ramp.glb.import
+assets/models/roads/Road type 4/road_4_bridge_ramp_no_sides.glb
+assets/models/roads/Road type 4/road_4_bridge_ramp_no_sides.glb.import
+assets/models/roads/Road type 4/road_4_bridge_segment.glb
+assets/models/roads/Road type 4/road_4_bridge_segment.glb.import
+assets/models/roads/Road type 4/road_4_bridge_segment_no_sides.glb
+assets/models/roads/Road type 4/road_4_bridge_segment_no_sides.glb.import
+assets/models/roads/Road type 4/road_4_corner.glb
+assets/models/roads/Road type 4/road_4_corner.glb.import
+assets/models/roads/Road type 4/road_4_corner_no_sides.glb
+assets/models/roads/Road type 4/road_4_corner_no_sides.glb.import
+assets/models/roads/Road type 4/road_4_corner_small_sides.glb
+assets/models/roads/Road type 4/road_4_corner_small_sides.glb.import
+assets/models/roads/Road type 4/road_4_junction.glb
+assets/models/roads/Road type 4/road_4_junction.glb.import
+assets/models/roads/Road type 4/road_4_junction_no_sides.glb
+assets/models/roads/Road type 4/road_4_junction_no_sides.glb.import
+assets/models/roads/Road type 4/road_4_junction_small_sides.glb
+assets/models/roads/Road type 4/road_4_junction_small_sides.glb.import
+assets/models/roads/Road type 4/road_4_long_corner.glb
+assets/models/roads/Road type 4/road_4_long_corner.glb.import
+assets/models/roads/Road type 4/road_4_long_corner_no_sides.glb
+assets/models/roads/Road type 4/road_4_long_corner_no_sides.glb.import
+assets/models/roads/Road type 4/road_4_sheer.glb
+assets/models/roads/Road type 4/road_4_sheer.glb.import
+assets/models/roads/Road type 4/road_4_sheer_no_sides.glb
+assets/models/roads/Road type 4/road_4_sheer_no_sides.glb.import
+assets/models/roads/Road type 4/road_4_slope.glb
+assets/models/roads/Road type 4/road_4_slope.glb.import
+assets/models/roads/Road type 4/road_4_slope_no_sides.glb
+assets/models/roads/Road type 4/road_4_slope_no_sides.glb.import
+assets/models/roads/Road type 4/road_4_small_bridge.glb
+assets/models/roads/Road type 4/road_4_small_bridge.glb.import
+assets/models/roads/Road type 4/road_4_small_bridge_no_sides.glb
+assets/models/roads/Road type 4/road_4_small_bridge_no_sides.glb.import
+assets/models/roads/Road type 4/road_4_straight.glb
+assets/models/roads/Road type 4/road_4_straight.glb.import
+assets/models/roads/Road type 4/road_4_straight_no_sides.glb
+assets/models/roads/Road type 4/road_4_straight_no_sides.glb.import
+assets/models/roads/Road type 4/road_4_straight_small_sides.glb
+assets/models/roads/Road type 4/road_4_straight_small_sides.glb.import
+assets/models/roads/town-streets/LICENSE.txt
+assets/models/roads/town-streets/README.txt
+assets/models/roads/town-streets/civic-town-hall.glb
+assets/models/roads/town-streets/civic-town-hall.glb.import
+assets/models/roads/town-streets/drive-thru-lane-kit.glb
+assets/models/roads/town-streets/drive-thru-lane-kit.glb.import
+assets/models/roads/town-streets/ev-charging-station.glb
+assets/models/roads/town-streets/ev-charging-station.glb.import
+assets/models/roads/town-streets/founder-statue-monument.glb
+assets/models/roads/town-streets/founder-statue-monument.glb.import
+assets/models/roads/town-streets/gas-station-pump-island.glb
+assets/models/roads/town-streets/gas-station-pump-island.glb.import
+assets/models/roads/town-streets/low-poly-courthouse.glb
+assets/models/roads/town-streets/low-poly-courthouse.glb.import
+assets/models/roads/town-streets/low-poly-skate-park.glb
+assets/models/roads/town-streets/low-poly-skate-park.glb.import
+assets/models/roads/town-streets/low-poly-taxi-stand.glb
+assets/models/roads/town-streets/low-poly-taxi-stand.glb.import
+assets/models/roads/town-streets/modern-public-library.glb
+assets/models/roads/town-streets/modern-public-library.glb.import
+assets/models/roads/town-streets/modern-train-platform.glb
+assets/models/roads/town-streets/modern-train-platform.glb.import
+assets/models/roads/town-streets/outdoor-fitness-park.glb
+assets/models/roads/town-streets/outdoor-fitness-park.glb.import
+assets/models/roads/town-streets/park-footbridge.glb
+assets/models/roads/town-streets/park-footbridge.glb.import
+assets/models/roads/town-streets/park-gazebo.glb
+assets/models/roads/town-streets/park-gazebo.glb.import
+assets/models/roads/town-streets/park-picnic-area.glb
+assets/models/roads/town-streets/park-picnic-area.glb.import
+assets/models/roads/town-streets/parking-garage-entrance.glb
+assets/models/roads/town-streets/parking-garage-entrance.glb.import
+assets/models/roads/town-streets/parking-lot-kit.glb
+assets/models/roads/town-streets/parking-lot-kit.glb.import
+assets/models/roads/town-streets/shopping-mall-entrance.glb
+assets/models/roads/town-streets/shopping-mall-entrance.glb.import
+assets/models/roads/town-streets/suburban-street-props.glb
+assets/models/roads/town-streets/suburban-street-props.glb.import
+assets/models/roads/town-streets/town-atm-booth.glb
+assets/models/roads/town-streets/town-atm-booth.glb.import
+assets/models/roads/town-streets/town-bus-stop.glb
+assets/models/roads/town-streets/town-bus-stop.glb.import
+assets/models/roads/town-streets/town-car-wash.glb
+assets/models/roads/town-streets/town-car-wash.glb.import
+assets/models/roads/town-streets/town-dog-park.glb
+assets/models/roads/town-streets/town-dog-park.glb.import
+assets/models/roads/town-streets/town-flower-bed-set.glb
+assets/models/roads/town-streets/town-flower-bed-set.glb.import
+assets/models/roads/town-streets/town-public-restroom.glb
+assets/models/roads/town-streets/town-public-restroom.glb.import
+assets/models/roads/town-streets/town-road-kit.glb
+assets/models/roads/town-streets/town-road-kit.glb.import
+assets/models/roads/town-streets/town-roundabout-island.glb
+assets/models/roads/town-streets/town-roundabout-island.glb.import
+assets/models/roads/town-streets/town-sidewalk-kit.glb
+assets/models/roads/town-streets/town-sidewalk-kit.glb.import
+assets/models/roads/town-streets/town-square-clock.glb
+assets/models/roads/town-streets/town-square-clock.glb.import
+assets/models/roads/town-streets/town-streetlight-set.glb
+assets/models/roads/town-streets/town-streetlight-set.glb.import
+assets/models/roads/town-streets/town-strip-mall-plaza.glb
+assets/models/roads/town-streets/town-strip-mall-plaza.glb.import
+assets/models/roads/town-streets/town-tennis-court.glb
+assets/models/roads/town-streets/town-tennis-court.glb.import
+assets/models/roads/town-streets/town-welcome-sign.glb
+assets/models/roads/town-streets/town-welcome-sign.glb.import
+assets/models/textures/TexturesCom_MetalVarious0026_1_seamless_S.png
+assets/models/textures/TexturesCom_MetalVarious0026_1_seamless_S.png.import
+assets/models/textures/TexturesCom_Metal_PipeRusted2_1.82x0.47_512_albedo.png
+assets/models/textures/TexturesCom_Metal_PipeRusted2_1.82x0.47_512_albedo.png.import
+assets/models/textures/TexturesCom_Metal_PipeRusted2_1_82x0_47_512_albedo.png
+assets/models/textures/TexturesCom_Metal_PipeRusted2_1_82x0_47_512_albedo.png.import
+assets/models/textures/bag.png
+assets/models/textures/bag.png.import
+assets/models/textures/barbage_container.jpg
+assets/models/textures/barbage_container.jpg.import
+assets/models/textures/barbage_container_blue.jpg
+assets/models/textures/barbage_container_blue.jpg.import
+assets/models/textures/barbage_container_red.png
+assets/models/textures/barbage_container_red.png.import
+assets/models/textures/bollards.png
+assets/models/textures/bollards.png.import
+assets/models/textures/brick_wall.jpg
+assets/models/textures/brick_wall.jpg.import
+assets/models/textures/busstop.png
+assets/models/textures/busstop.png.import
+assets/models/textures/concrete_bare.jpg
+assets/models/textures/concrete_bare.jpg.import
+assets/models/textures/concrete_barriers.png
+assets/models/textures/concrete_barriers.png.import
+assets/models/textures/cones.png
+assets/models/textures/cones.png.import
+assets/models/textures/galvenised.png
+assets/models/textures/galvenised.png.import
+assets/models/textures/houses.png
+assets/models/textures/houses.png.import
+assets/models/textures/low_wooden_wall.jpg
+assets/models/textures/low_wooden_wall.jpg.import
+assets/models/textures/metal_bare_2.png
+assets/models/textures/metal_bare_2.png.import
+assets/models/textures/metal_trash.png
+assets/models/textures/metal_trash.png.import
+assets/models/textures/pipes.png
+assets/models/textures/pipes.png.import
+assets/models/textures/plackard_wall.jpg
+assets/models/textures/plackard_wall.jpg.import
+assets/models/textures/plastic_gate.png
+assets/models/textures/plastic_gate.png.import
+assets/models/textures/pots.png
+assets/models/textures/pots.png.import
+assets/models/textures/road1_alt.png
+assets/models/textures/road1_alt.png.import
+assets/models/textures/road2.png
+assets/models/textures/road2.png.import
+assets/models/textures/road3.png
+assets/models/textures/road3.png.import
+assets/models/textures/road4.png
+assets/models/textures/road4.png.import
+assets/models/textures/rooftiles.jpg
+assets/models/textures/rooftiles.jpg.import
+assets/models/textures/rooftiles2.jpg
+assets/models/textures/rooftiles2.jpg.import
+assets/models/textures/sctucco.jpg
+assets/models/textures/sctucco.jpg.import
+assets/models/textures/sidewalk.jpg
+assets/models/textures/sidewalk.jpg.import
+assets/models/textures/stonewall.jpg
+assets/models/textures/stonewall.jpg.import
+assets/models/textures/trafficlight.png
+assets/models/textures/trafficlight.png.import
+assets/models/textures/trash.png
+assets/models/textures/trash.png.import
+assets/models/textures/trash2.jpg
+assets/models/textures/trash2.jpg.import
+assets/models/textures/trashcans.png
+assets/models/textures/trashcans.png.import
+assets/models/textures/type_barriers.png
+assets/models/textures/type_barriers.png.import
+assets/models/textures/valve.png
+assets/models/textures/valve.png.import
+assets/models/textures/valve_blue.png
+assets/models/textures/valve_blue.png.import
+assets/models/textures/vents.png
+assets/models/textures/vents.png.import
+assets/models/textures/wood_painted_3662_4638_Small.jpg
+assets/models/textures/wood_painted_3662_4638_Small.jpg.import
+assets/models/vehicles/town-vehicles/LICENSE.txt
+assets/models/vehicles/town-vehicles/README.txt
+assets/models/vehicles/town-vehicles/armoured-cash-van.glb
+assets/models/vehicles/town-vehicles/armoured-cash-van.glb.import
+assets/models/vehicles/town-vehicles/baby-blue-convertible.glb
+assets/models/vehicles/town-vehicles/baby-blue-convertible.glb.import
+assets/models/vehicles/town-vehicles/blue-pickup-truck.glb
+assets/models/vehicles/town-vehicles/blue-pickup-truck.glb.import
+assets/models/vehicles/town-vehicles/family-suv.glb
+assets/models/vehicles/town-vehicles/family-suv.glb.import
+assets/models/vehicles/town-vehicles/food-delivery-scooter.glb
+assets/models/vehicles/town-vehicles/food-delivery-scooter.glb.import
+assets/models/vehicles/town-vehicles/lime-dirt-bike.glb
+assets/models/vehicles/town-vehicles/lime-dirt-bike.glb.import
+assets/models/vehicles/town-vehicles/low-poly-camper-rv.glb
+assets/models/vehicles/town-vehicles/low-poly-camper-rv.glb.import
+assets/models/vehicles/town-vehicles/low-poly-delivery-van.glb
+assets/models/vehicles/town-vehicles/low-poly-delivery-van.glb.import
+assets/models/vehicles/town-vehicles/low-poly-garbage-truck.glb
+assets/models/vehicles/town-vehicles/low-poly-garbage-truck.glb.import
+assets/models/vehicles/town-vehicles/low-poly-golf-cart.glb
+assets/models/vehicles/town-vehicles/low-poly-golf-cart.glb.import
+assets/models/vehicles/town-vehicles/low-poly-hatchback.glb
+assets/models/vehicles/town-vehicles/low-poly-hatchback.glb.import
+assets/models/vehicles/town-vehicles/low-poly-monster-truck.glb
+assets/models/vehicles/town-vehicles/low-poly-monster-truck.glb.import
+assets/models/vehicles/town-vehicles/low-poly-speedboat.glb
+assets/models/vehicles/town-vehicles/low-poly-speedboat.glb.import
+assets/models/vehicles/town-vehicles/low-poly-tow-truck.glb
+assets/models/vehicles/town-vehicles/low-poly-tow-truck.glb.import
+assets/models/vehicles/town-vehicles/mint-motor-scooter.glb
+assets/models/vehicles/town-vehicles/mint-motor-scooter.glb.import
+assets/models/vehicles/town-vehicles/open-wheel-racer.glb
+assets/models/vehicles/town-vehicles/open-wheel-racer.glb.import
+assets/models/vehicles/town-vehicles/orange-go-kart.glb
+assets/models/vehicles/town-vehicles/orange-go-kart.glb.import
+assets/models/vehicles/town-vehicles/pastel-ice-cream-truck.glb
+assets/models/vehicles/town-vehicles/pastel-ice-cream-truck.glb.import
+assets/models/vehicles/town-vehicles/pastel-mini-ev.glb
+assets/models/vehicles/town-vehicles/pastel-mini-ev.glb.import
+assets/models/vehicles/town-vehicles/pearl-white-minivan.glb
+assets/models/vehicles/town-vehicles/pearl-white-minivan.glb.import
+assets/models/vehicles/town-vehicles/red-wedge-sports-car.glb
+assets/models/vehicles/town-vehicles/red-wedge-sports-car.glb.import
+assets/models/vehicles/town-vehicles/silver-family-sedan.glb
+assets/models/vehicles/town-vehicles/silver-family-sedan.glb.import
+assets/models/vehicles/town-vehicles/stretch-limousine.glb
+assets/models/vehicles/town-vehicles/stretch-limousine.glb.import
+assets/models/vehicles/town-vehicles/yellow-rescue-helicopter.glb
+assets/models/vehicles/town-vehicles/yellow-rescue-helicopter.glb.import
+assets/sky/PSX_Daysky_HDRI/DAYSKY.hdr
+assets/sky/PSX_Daysky_HDRI/DAYSKY.hdr.import
+assets/sky/PSX_Daysky_HDRI/DAYSKY_Preview.jpg
+assets/sky/PSX_Daysky_HDRI/DAYSKY_Preview.jpg.import

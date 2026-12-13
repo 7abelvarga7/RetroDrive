@@ -1,3 +1,7 @@
 .godot/
 *.uid
 *.tmp
+# The Miami license permits use in the compiled game only.
+/assets/models/miami/PSX_Miami_Taster_20/*
+!/assets/models/miami/PSX_Miami_Taster_20/LICENSE.txt
+!/assets/models/miami/PSX_Miami_Taster_20/README.txt

@@ -14,6 +14,18 @@ const FRAME := Vector2i(32,32)
 const ROWS := 11
 var sheets := {}
 var outfits := {}
+var catalog: RefCounted
+const Civilian := preload("res://art/civilian.gd")
+
+func civilian(id: int,role := "street") -> Sprite3D:
+	var sprite := spawn(id)
+	sprite.set_meta("role",role)
+	sprite.set_meta("variant",id)
+	sprite.set_meta("catalog",catalog)
+	sprite.material_override = null
+	sprite.texture = null
+	sprite.rotation = Vector3.ZERO
+	return sprite
 
 static func palette(id: int) -> Dictionary:
 	var outfit: Array = colors.cast.get(str(id),[
@@ -52,6 +64,19 @@ func spawn(id: int) -> Sprite3D:
 	return sprite
 
 static func pose(sprite: Sprite3D, pos: Vector2, direction: Vector2, speed: float, clock: float, aiming := false, fallen := false) -> void:
+	if sprite.has_meta("role"):
+		sprite.position = Vector3(pos.x,Terrain.floor_level(pos)+0.025,pos.y)
+		if not sprite.visible: return
+		var rig := sprite.get_node_or_null("Civilian") as Civilian
+		if not rig:
+			rig = Civilian.new()
+			rig.name = "Civilian"
+			sprite.add_child(rig)
+			rig.configure(sprite.get_meta("catalog"),sprite.get_meta("variant"),sprite.get_meta("role"))
+		var action: String = sprite.get_meta("gesture","")
+		if fallen and action!="hit": action = "death"
+		rig.animate(direction,speed,clock,action)
+		return
 	var projected := direction.rotated(PI/4.0) * Vector2(1,0.57735)
 	var column := posmod(roundi(projected.angle()*8/PI),16)
 	var row := 0
