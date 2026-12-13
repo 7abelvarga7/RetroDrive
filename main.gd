@@ -273,7 +273,7 @@ static func ground(at: Vector2) -> Vector3:
 func follow(dt: float) -> void:
 	var target := ground(pos)+Vector3.UP*(8.5 if stream.aboard else 0.0)
 	if on_flyover and not riding: target.y = Terrain.flyover(pos)
-	if layers.roof.is_finite(): target.y = 22
+	if layers.roof.is_finite(): target.y = regions.TERRACE
 	if motor_pool.air_time>0: target.y = motor_pool.air_time*4
 	if motor_pool.depth>0: target.y -= motor_pool.depth
 	if riding:
@@ -487,11 +487,49 @@ func interact() -> void:
 		pos = riding.pos
 		if riding.flying or riding.category=="boat": audio.play("ring",-15)
 
+# Use the same two-dimensional hull as pedestrian contact. A curbside exit
+# must not push the player back inside the car, across a fence or onto a car
+# in the adjoining lane. Keep the separate boat and aircraft landing rules.
+func _foot_space(point: Vector2,upper: bool) -> bool:
+	if upper:
+		if absf(point.x-576)>4.92 or absf(point.y)>=88: return false
+	elif island.resolve(point,0.34,Vector2.INF)!=point: return false
+	return _car_clear(point,upper,cars)
+
+func _car_clear(point: Vector2,upper: bool,nearby: Array[Car]) -> bool:
+	for car in nearby:
+		if not is_instance_valid(car): continue
+		if not car.visible or car.altitude>1.5 or point.distance_squared_to(car.pos)>144: continue
+		if car.upper_deck!=upper and Terrain.flyover(point)>1.5: continue
+		var relative := point-car.pos
+		var axis := car.forward()
+		var gap := relative-axis*clampf(relative.dot(axis),-car.half_axis,car.half_axis)
+		if gap.length_squared()<pow(car.radius+0.34,2): return false
+	return true
+
+func _car_exit(car: Car) -> Vector2:
+	var axis := car.forward()
+	var side := axis.orthogonal()
+	for along: float in [0,-1,1]:
+		for sign_x: float in [1,-1]:
+			var edge := car.pos+axis*along*car.half_axis+side*sign_x*car.radius
+			var point := edge+side*sign_x*0.65
+			var step := edge+side*sign_x*0.28
+			if not car.upper_deck and island.resolve(step,0.24,Vector2.INF)!=step: continue
+			if _foot_space(point,car.upper_deck): return point
+	for end: float in [-1,1]:
+		var point := car.pos+axis*end*(car.half_axis+car.radius+0.59)
+		if _foot_space(point,car.upper_deck): return point
+	return Vector2.INF
+
 func leave() -> void:
 	var offset := riding.forward().orthogonal()*(riding.radius+0.65)
 	var landing := riding.pos + offset
 	if not Island.land(landing):
 		landing = riding.pos - offset
+	if not riding.flying and riding.category!="boat":
+		var door := _car_exit(riding)
+		if door.is_finite(): landing = door
 	if riding.category=="boat":
 		for radius in range(1,9):
 			for j in 16:
@@ -502,7 +540,7 @@ func leave() -> void:
 			if Island.land(landing): break
 	if riding.kind == "seaplane" and riding.pos.distance_to(Island.PIER) < 10:
 		landing = Island.PIER
-	pos = island.resolve(landing,0.32,riding.pos) if Island.land(landing) else landing
+	pos = island.resolve(landing,0.32,riding.pos) if not riding.upper_deck and Island.land(landing) else landing
 	sandbox.swim = not Island.land(pos)
 	on_flyover = riding.upper_deck
 	if on_flyover: pos.x = clampf(pos.x,571.08,580.92)
@@ -536,7 +574,7 @@ func _physics_process(dt: float) -> void:
 	if not settings.running: pad.tick(self,dt)
 	hud.queue_redraw()
 	if motor_pool.shop and riding:
-		riding.rotation.y += dt*0.9
+		motor_pool.preview(self,dt)
 		return
 	if life.phone or campaign.planning or sandbox.menu or settings.active or outcome != "" or missions.message != "" or hud.map.large:
 		return
@@ -592,7 +630,8 @@ func _physics_process(dt: float) -> void:
 		if sandbox.coffee>0: speed *= 1.34
 		if layers.roof.is_finite():
 			pos += walk*speed*dt
-			if absf(pos.x-layers.roof.x)>11 or absf(pos.y-layers.roof.y)>9:
+			var ledge := (pos-layers.roof).abs()
+			if ledge.x>regions.LEDGE.x or ledge.y>regions.LEDGE.y:
 				layers.roof = Vector2.INF
 				motor_pool.air_time = 5.5
 				motor_pool.canopy.show()
@@ -607,7 +646,7 @@ func _physics_process(dt: float) -> void:
 			_on_foot_contacts()
 		player.set_meta("gesture","cower" if sandbox.crouch and walk.is_zero_approx() and not combat.aiming else "")
 		People.pose(player,pos,facing,walk.length()*speed,clock,combat.aiming,knocked_down > 0.0)
-		if layers.roof.is_finite(): player.position.y += 22.4
+		if layers.roof.is_finite(): player.position.y = regions.TERRACE+0.04
 		player.position.y += maxf(0,motor_pool.air_time*4)
 		if sandbox.swim: player.position.y -= 0.96+0.08*sin(clock*6)
 		elif on_flyover: player.position.y += Terrain.flyover(pos)

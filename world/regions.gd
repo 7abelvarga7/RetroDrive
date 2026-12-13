@@ -87,29 +87,69 @@ func _init() -> void:
 	if neighborhoods.count==0: neighborhoods.layout(self)
 	lamps.append_array(neighborhoods.lighting)
 
-func _tower(p: Vector2,paint: Color,i: int,_j: int) -> void:
+const Frontage := preload("res://world/frontage.gd")
+const ROOFS := [Vector2(544,-64),Vector2(608,-64)]
+const TERRACE := 22.4
+const LEDGE := Vector2(11,9)
+const MARQUEES := [Color(0.21,0.92,0.86,0.31),Color(1,0.55,0.27,0.36),
+	Color(0.99,0.4,0.62,0.38),Color(0.52,0.79,1,0.32),Color(1,0.82,0.46,0.38)]
+
+func _tower(p: Vector2,paint: Color,i: int,j: int) -> void:
 	var h := random.randi_range(2,9)*3.0
-	if p in [Vector2(544,-64),Vector2(608,-64)]: h = 18
+	var terrace := p in ROOFS
+	if terrace: h = 18
+	var address := Frontage.address(p)
+	paint = Frontage.wash(paint,address)
+	var style := address%4
+	var light: Color = MARQUEES[(address/17)%MARQUEES.size()]
+	var stone := paint.lightened(0.29)
+	var lobby := 0 if terrace else (address/7)%3-1
+	var span := 11.2+style*1.72
 	wall(p,26,h,22,paint)
-	box(p,h+1,21,2,17,paint.lightened(0.15))
-	box(p,h+2.5,12,1,10,GLASS)
+	box(p,h+0.15,26.35,0.3,22.35,stone)
+	if terrace:
+		# The entire launch zone has one solid surface at the hero's foot height.
+		box(p,(h+TERRACE-0.3)/2,22,TERRACE-h-0.3,18,paint)
+		box(p,TERRACE-0.16,LEDGE.x*2+0.1,0.32,LEDGE.y*2+0.1,CONCRETE)
+		for sign_x: float in [-1,1]:
+			for sign_z: float in [-1,1]:
+				box(p+Vector2(10.8*sign_x,8.81*sign_z),TERRACE-0.17,0.61,0.22,0.62,light)
+	elif style==0:
+		for x in [-6,6]:
+			box(p+Vector2(x,0),h+1.3,9.5,2.1,15,stone)
+			box(p+Vector2(x,0),h+2.44,8.3,0.26,13.6,GLASS)
+	elif style==1:
+		for tier in 3:
+			box(p,h+1+tier*1.31,20-tier*4,1.4,16-tier*3,stone if tier%2==0 else GLASS)
+	else:
+		var penthouse := p+Vector2(-4 if style==2 else 4,-2)
+		box(penthouse,h+1.48,15,2.52,12,GLASS)
+		box(penthouse,h+2.86,15.4,0.27,12.4,stone)
+		for z in [-6,0,6]:
+			box(p+Vector2(8 if style==2 else -8,z),h+0.83,4,1.15,4.2,CONCRETE)
+	var pane_h := 1.38+style*0.18
 	for floor_no in int(h/3):
 		var y := 1.8+floor_no*3
 		for side: float in [-1,1]:
-			# Single flush panes, with no second box fighting the glass behind it.
 			for k in 8:
-				var code := posmod(k*13+i*17+floor_no*7+int(side)+_j*3,11)
+				var code := posmod(k*13+i*17+floor_no*7+int(side)+j*3,11)
 				var pane := GLASS if code<5 else (Color(1,0.72,0.38,0.63) if code<9 else Color(0.48,0.81,0.92,0.68))
-				if floor_no>0 or k not in [3,4] or side<0:
-					box(p+Vector2(k*3-10.5,side*11.04),y,2.62,1.62,0.15,pane)
-				box(p+Vector2(13.04*side,k*2.5-8.75),y,0.15,1.62,2.18,pane)
-	# A single cantilever with a recessed soffit and an inset illuminated fascia.
-	box(p+Vector2(0,12.12),3.23,16,0.44,2.34,GLASS)
-	box(p+Vector2(0,12.12),3.51,16.24,0.14,2.48,CONCRETE)
-	box(p+Vector2(0,13.32),3.23,15.58,0.17,0.1,Color(0.21,0.92,0.86,0.31))
-	box(p+Vector2(0,11.19),1.5,5.8,3,0.43,GLASS)
-	for x in [-6,6]: box(p+Vector2(x,12.76),1.51,0.32,3.02,0.32,CONCRETE)
-	for x in [-1.27,1.27]: box(p+Vector2(x,11.49),1.33,2.36,2.66,0.19,Color("497488"))
+				if floor_no>0 or k-lobby not in [3,4] or side<0:
+					box(p+Vector2(k*3-10.5,side*11.04),y,2.65-style*0.15,pane_h,0.15,pane)
+				box(p+Vector2(13.04*side,k*2.5-8.75),y,0.15,pane_h,2.18,pane)
+			if style==1 and floor_no%2==1:
+				box(p+Vector2(0,side*11.14),y-1.27,25.64,0.22,0.51,stone)
+	if style in [2,3]:
+		for x in [-12,12]:
+			box(p+Vector2(x,11.14),h*0.5,0.39,h,0.48,stone)
+	var entrance := p+Vector2(3*lobby,0)
+	box(entrance+Vector2(0,12.12),3.23,span,0.44,2.34,GLASS)
+	box(entrance+Vector2(0,12.12),3.51,span+0.24,0.14,2.48,stone)
+	box(entrance+Vector2(0,13.32),3.23,span-0.42,0.17,0.1,light)
+	box(entrance+Vector2(0,11.19),1.5,5.8,3,0.43,GLASS)
+	for side: float in [-1,1]:
+		box(entrance+Vector2(side*(span/2-0.73),12.76),1.51,0.32,3.02,0.32,CONCRETE)
+		box(entrance+Vector2(side*1.27,11.49),1.33,2.36,2.66,0.19,Color("497488"))
 
 # The meshes, train and boarding points share one arc-length parameter.
 const TURN := 15.0
@@ -202,11 +242,25 @@ func _swamp() -> void:
 		for x in [-4,4]:
 			for z in [-3,3]:
 				box(p+Vector2(x,z),1,0.35,2,0.35,Color("613d39"))
-		box(p,3.6,10,3.8,8,Color("bb754d"))
+		var paint: Color = [Color("c6765c"),Color("679e99"),Color("d09d67"),Color("9394b8"),Color("b77b84")][i%5]
+		var roof: Color = [Color("417a82"),Color("8d5054"),Color("485778")][i%3]
+		var door := -2.32 if i%2 else 2.32
+		box(p,3.6,10,3.8,8,paint)
 		obstacles.append(Rect2(p-Vector2(5,4),Vector2(10,8)))
-		box(p,6,12,1.3,10,TEAL,Basis.IDENTITY,Vector2(0.83,0.23))
-		box(p+Vector2(0,4),3.6,4,1,0.18,LEMON)
-		box(p+Vector2(0,11),0.1,3,0.24,10,Color("c4966e"))
+		box(p,6,11.35,1.34,9.5,roof,Basis.IDENTITY,Vector2(0.92 if i%3 else 0.37,0.22 if i%3 else 0.88))
+		box(p+Vector2(door,4),2.97,1.46,2.58,0.19,GLASS)
+		box(p+Vector2(door,4.1),3.51,1.18,0.93,0.09,Color(1,0.74,0.44,0.61))
+		for column in 2+i%3:
+			var x := -door+(column-(1+i%3)*0.5)*1.11
+			box(p+Vector2(x,4),3.7,0.97,1.36,0.18,GLASS)
+			box(p+Vector2(x,4.1),3.7,0.79,1.15,0.08,LEMON)
+		box(p+Vector2(0,4.68),1.58,10.19,0.26,1.5,Color("9e725f"))
+		if i%2:
+			box(p+Vector2(0,4.86),4.74,10.54,0.18,2.01,roof)
+			for x in [-4.7,4.7]: box(p+Vector2(x,5.2),3.1,0.16,3.14,0.16,CONCRETE)
+		for step in 6:
+			box(p+Vector2(door,5.52+step*0.386),1.46-step*0.238,2.12,0.25,0.39,Color("b78b65"))
+		box(p+Vector2(door,11.78),0.1,3,0.24,8.48,Color("c4966e"))
 
 func _port() -> void:
 	for i in 7:

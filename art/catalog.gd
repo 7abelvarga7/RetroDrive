@@ -4,6 +4,9 @@ extends RefCounted
 # applied once, before batching. The simulation's car nose is +Z, the library's -Z.
 static var entries: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/asset_catalog.json"))
 var materials := {}
+var lighting := Vector3.INF
+var lit_materials := 0
+var wardrobe := {}
 var models := {}
 var surfaces := {}
 
@@ -22,11 +25,22 @@ func ink(texture: Texture2D, dye := Color.WHITE) -> ShaderMaterial:
 	return materials[key]
 
 func daylight(night: float,sunset: float,clock: float,storm: float) -> void:
+	# Only wet pavement uses the animated clock. Keep newly streamed
+	# materials synchronized even when the sun and weather are stationary.
+	var current := Vector3(night,sunset,storm)
+	var fresh := lit_materials!=materials.size()
+	var animate := storm>0.02
+	if not fresh and current==lighting and not animate: return
+	var darkness := fresh or current.x!=lighting.x
+	var horizon := fresh or current.y!=lighting.y
+	var weather := fresh or current.z!=lighting.z
 	for mat: ShaderMaterial in materials.values():
-		mat.set_shader_parameter("night",night)
-		mat.set_shader_parameter("sunset",sunset)
-		mat.set_shader_parameter("clock",clock)
-		mat.set_shader_parameter("storm",storm)
+		if darkness: mat.set_shader_parameter("night",night)
+		if horizon: mat.set_shader_parameter("sunset",sunset)
+		if weather: mat.set_shader_parameter("storm",storm)
+		if animate: mat.set_shader_parameter("clock",clock)
+	lighting = current
+	lit_materials = materials.size()
 
 class Batch:
 	var vertices := PackedVector3Array()

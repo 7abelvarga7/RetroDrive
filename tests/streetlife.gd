@@ -6,6 +6,8 @@ const Foliage := preload("res://art/foliage.gd")
 
 func verify(g: Game,check: Callable) -> void:
 	_cast(g,check)
+	_stroll(g,check)
+	_classics(g,check)
 	_traffic(g,check)
 	_streets(g,check)
 	_buildings(g,check)
@@ -23,10 +25,30 @@ func _cast(g: Game,check: Callable) -> void:
 	g.People.style_actor(extra,16,23,1)
 	g.People.pose(extra,g.pos,Vector2.LEFT,4.7,1.0)
 	var changed := g.People.rig_for(extra)
+	for rig in [hero,partner,changed]:
+		var nodes := rig.skeleton.find_children("*","MeshInstance3D",true,false) as Array
+		var visible := nodes.filter(func(n: Node3D) -> bool: return n.visible)
+		check.call(visible.size()==1 and nodes.size()>=5,"one visible surface for body and clothes "+rig.body_name)
+		var mesh: ArrayMesh = visible[0].mesh
+		var data := mesh.surface_get_arrays(0)
+		var count: int = data[Mesh.ARRAY_VERTEX].size()
+		check.call(count>3000 and mesh.get_surface_count()==1 and data[Mesh.ARRAY_COLOR].size()==count and data[Mesh.ARRAY_TEX_UV].size()==count and data[Mesh.ARRAY_BONES].size()==count*4 and data[Mesh.ARRAY_WEIGHTS].size()==count*4,"stitched atlas and skin weights "+rig.body_name)
 	check.call(changed.body_name==partner.body_name and changed.playing=="run" and changed.worn.hair.name=="woman_hair_bob","hero switch and barber")
 	g.People.pose(extra,g.pos,Vector2.UP,0,1.1,false,true)
 	check.call(changed.playing=="death","knockdown pose")
 	extra.free()
+	for role in ["police","street","visitor","beach"]:
+		var first := g.people.civilian(15,role)
+		var second := g.people.civilian(15,role)
+		g.scene.add_child(first)
+		g.scene.add_child(second)
+		var a := g.People.rig_for(first)
+		var b := g.People.rig_for(second)
+		var mesh_a: MeshInstance3D = a.skeleton.find_children("*","MeshInstance3D",true,false)[0]
+		var mesh_b: MeshInstance3D = b.skeleton.find_children("*","MeshInstance3D",true,false)[0]
+		check.call(mesh_a.mesh==mesh_b.mesh and a.skeleton!=b.skeleton and a.player!=b.player and a.worn.size()>=4,"shared geometry, independent animation "+role)
+		first.queue_free()
+		second.queue_free()
 	var old := g.pos
 	var night := g.daylight.night
 	g.daylight.night = 1
@@ -54,6 +76,15 @@ func _cast(g: Game,check: Callable) -> void:
 		var lens := g.fleet.lens(kind)
 		check.call(left.visible and left.position.distance_to(car.transform*lens)<0.001 and -left.basis.z.dot(car.basis.z)>0.9,"light follows chassis "+kind)
 		check.call(g.daylight.headlights[1].visible==(car.category!="bike"),"correct beam count "+kind)
+		if kind=="coral":
+			var before := car.heading
+			g.motor_pool.original = before
+			g.motor_pool.shop = true
+			g.motor_pool.preview(g,0.75)
+			var seat: Vector3 = g.People.SEATS[kind]
+			check.call(car.heading==before and absf(car.rotation.y-before)>0.5 and g.player.position.distance_to(car.transform*seat)<0.001 and left.position.distance_to(car.transform*lens)<0.001,"turntable rotates driver and lights together")
+			g.motor_pool.shop_key(g,KEY_ESCAPE)
+			check.call(is_equal_approx(car.rotation.y,before) and g.player.position.distance_to(car.transform*seat)<0.001 and left.position.distance_to(car.transform*lens)<0.001,"shop exit restores pose")
 		g.leave()
 		check.call(g.player.visible and hero.playing!="sit" and g.player.basis.is_equal_approx(Basis.IDENTITY),"standing after exit "+kind)
 		g.cars.erase(car)
@@ -64,6 +95,60 @@ func _cast(g: Game,check: Callable) -> void:
 	g.People.pose(g.player,old,g.facing,0,g.clock)
 	g.daylight.night = night
 	g.daylight.align_headlights(g)
+
+func _stroll(g: Game,check: Callable) -> void:
+	var old := g.pos
+	var anchor := g.life.routine
+	var state := g.life.stroll.state
+	var inactive: Dictionary = g.life.heroes[1-g.life.current]
+	var saved := inactive.duplicate(true)
+	g.pos = Vector2(576,0)
+	inactive.pos = Vector2(580.8,1)
+	inactive.upper = true
+	g.life.routine = inactive.pos
+	var positions := {}
+	var widths := {}
+	var pauses := 0
+	var safe := true
+	for i in 360:
+		var p: Vector2 = inactive.pos
+		g.life._wander(g,0.1)
+		var at: Vector2 = inactive.pos
+		if p==at: pauses+=1
+		positions[Vector2i(at)] = true
+		widths[roundi(g.life.pace*10)] = true
+		if absf(at.x-576)>4.92 or absf(g.life.other.position.y-6.08)>0.01: safe = false
+	check.call(safe and positions.size()>=8 and widths.size()>=3 and pauses>12,"off-duty hero stops and changes pace on the correct deck")
+	g.life.heroes[1-g.life.current] = saved
+	g.life.routine = anchor
+	g.life.stroll.state = state
+	g.life.other.hide()
+	g.life.other.set_meta("gesture","")
+	var car := g.spawn("taxi",Vector2(571.82,9),0,3)
+	g.riding = car
+	car.pilot = "player"
+	g.leave()
+	check.call(g.on_flyover and g.pos.x>car.pos.x+car.radius and g.player.position.y>6,"use unobstructed door at flyover rail")
+	g.cars.erase(car)
+	car.mesh = null
+	car.free()
+	g.on_flyover = false
+	g.pos = old
+	g.People.pose(g.player,old,g.facing,0,g.clock)
+
+func _classics(g: Game,check: Callable) -> void:
+	for kind in ["taxi","van","pickup","limo","rally","cruiser","roadster","convertible"]:
+		var mesh := g.fleet.model(kind,3)
+		var bounds := mesh.get_aabb()
+		var count := mesh.surface_get_array_len(0)
+		check.call(mesh.get_surface_count()==1 and count>1800 and absf(bounds.position.y)<0.02 and bounds.size.y>0.9,"grounded single surface chassis "+kind)
+		var detachable := true
+		for part in 4:
+			var next := g.fleet.model(kind,3,part+1).surface_get_array_len(0)
+			var piece := g.fleet.model(kind,3,0,part).surface_get_array_len(0)
+			if count-next!=piece or piece<=0: detachable = false
+			count = next
+		check.call(detachable,"body panels separate without losing trim "+kind)
 
 func _traffic(g: Game,check: Callable) -> void:
 	var route := g.stream.walking_route(g,Vector2(8,-502),Vector2(28,-502))
@@ -147,6 +232,14 @@ func _streets(g: Game,check: Callable) -> void:
 	g.island.remove_wall(wall)
 
 func _buildings(g: Game,check: Callable) -> void:
+	for roof: Vector2 in g.regions.ROOFS:
+		var terrace := false
+		for part: Array in g.stream.regions.shapes[g.regions.cell(roof)]:
+			var at: Vector3 = part[0]
+			var size: Vector3 = part[1]
+			if Vector2(at.x,at.z)!=roof or size.x<22 or size.z<18: continue
+			if is_equal_approx(at.y+size.y*0.5,g.regions.TERRACE): terrace = true
+		check.call(terrace,"continuous solid floor under rooftop walk "+str(roof))
 	for kind in ["home","garage","shop","hotel"]:
 		var shapes := {}
 		var paints := {}
@@ -188,7 +281,7 @@ func _lamps(g: Game,check: Callable) -> void:
 	# surface immediately behind each lens, including the wing and spare.
 	for kind: String in g.fleet.registry:
 		var spec: Dictionary = g.fleet.registry[kind]
-		if not spec.has("model") or spec.type=="boat": continue
+		if spec.type in ["plane","boat","heli"]: continue
 		var faces := g.fleet.model(kind,1).get_faces()
 		for rear in [false,true]:
 			var light := g.fleet.lens(kind,rear)

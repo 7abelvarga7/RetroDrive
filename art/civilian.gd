@@ -3,6 +3,8 @@ extends "res://assets/characters/psx_creator/character.gd"
 const PALETTE := ["e96572","4cd4be","9d85cb","f4bd54","f7dfba","4e86bc","afebdc"]
 const DENIM := ["223452","3a5479","9a5849","e5c489"]
 var previous := -1.0
+const HAIR := ["392734","743d2d","e7ab55","362539","663d2c","a84835"]
+const COMPLEXION := ["fff1d8","d29a79","a76e5e","ffcfae","916056","ffedde"]
 
 func configure(catalog: RefCounted,id: int,role: String,style := {}) -> void:
 	var police := role=="police"
@@ -11,18 +13,22 @@ func configure(catalog: RefCounted,id: int,role: String,style := {}) -> void:
 	var top: String = "36547a" if police else PALETTE[id%7]
 	var pants: String = "1d2944" if police else DENIM[(id/3)%4]
 	var pieces: Array
+	var shade: String = HAIR[(id*5+int(woman))%HAIR.size()]
 	if woman:
 		pieces = [["woman_tank_top" if sun or id%3 else "woman_hoodie",top],
 			["woman_skirt" if sun or id%4 else "woman_jeans",pants],
 			["woman_trainers","fff1ce"],
-			["woman_hair_bob" if id%3 else "woman_hair_ponytail","6b402e" if id%4 else "30212e"]]
+			["woman_hair_bob" if id%3 else "woman_hair_ponytail",shade]]
 		if sun or id%5==0: pieces.append(["woman_sunglasses","3f3653"])
 	else:
 		pieces = [["man_tee",top],["man_jeans",pants],["man_boots","272332" if police else "805442"]]
 		if police or role=="visitor": pieces.append(["man_jacket",top])
 		if police or sun or id%3==0: pieces.append(["man_cap",pants if police else top])
-		else: pieces.append(["man_hair_short","452d39"])
-		if not police and id%5==0: pieces.append(["man_beard_moustache","452d39"])
+		else: pieces.append(["man_hair_short",shade])
+		if not police and id%5==0: pieces.append(["man_beard_moustache",shade])
+	# Neighbouring visitors need not all wear the same matching set.
+	if not police and role=="visitor" and not woman:
+		pieces[0][1] = PALETTE[(id+3)%PALETTE.size()]
 	if not style.is_empty():
 		woman = id in [16,30]
 		var colors: Dictionary = style.palette
@@ -47,15 +53,87 @@ func configure(catalog: RefCounted,id: int,role: String,style := {}) -> void:
 	# Bone hitboxes belong to the creator demo. Leonida owns hit resolution.
 	for attachment in skeleton.find_children("*","BoneAttachment3D",true,false):
 		attachment.free()
-	var atlas := load(DIR+"atlas.png") as Texture2D
-	for part: MeshInstance3D in skeleton.find_children("*","MeshInstance3D",true,false):
-		var tint := Color.WHITE
-		if part.material_override is BaseMaterial3D: tint = part.material_override.albedo_color
-		part.material_override = catalog.ink(atlas,tint)
+	var tone := Color(COMPLEXION[(id*5+id/5)%COMPLEXION.size()])
+	if not style.is_empty(): tone = Color.WHITE.lerp(style.palette.skin,0.50)
+	_assemble(catalog,tone)
 	scale = Vector3(1.20,1.07,1.14)*(0.985+0.014*(id%4))
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	player.advance(0)
 	player.seek(fmod(id*0.13,player.current_animation_length),true)
+
+# The creator uses the same atlas and bind order for matching garments.
+# Fold their tints into the vertex colors, keeping the original rig and
+# animation tracks. Incompatible custom pieces retain individual materials.
+func _assemble(catalog: RefCounted,tone: Color) -> void:
+	var parts := skeleton.find_children("*","MeshInstance3D",true,false)
+	var atlas := load(DIR+"atlas.png") as Texture2D
+	var base := parts[0] as MeshInstance3D
+	var colors := PackedColorArray()
+	var compatible := base.skin!=null
+	var key := body_name+tone.to_html(false)
+	for part: MeshInstance3D in parts:
+		var color := tone if part==base else Color.WHITE
+		if part.material_override is BaseMaterial3D: color *= part.material_override.albedo_color
+		colors.append(color)
+		key += "/"+str(part.name)+color.to_html(false)
+		if not compatible: continue
+		if not part.skin or part.skin.get_bind_count()!=base.skin.get_bind_count() or not part.transform.is_equal_approx(base.transform) or part.mesh.get_surface_count()!=1:
+			compatible = false
+			continue
+		for j in part.skin.get_bind_count():
+			if part.skin.get_bind_name(j)!=base.skin.get_bind_name(j) or not part.skin.get_bind_pose(j).is_equal_approx(base.skin.get_bind_pose(j)):
+				compatible = false
+				break
+	if not compatible:
+		for i in parts.size(): parts[i].material_override = catalog.ink(atlas,colors[i])
+		return
+	if not catalog.wardrobe.has(key):
+		var merged := _stitch(parts,colors)
+		if not merged:
+			for i in parts.size(): parts[i].material_override = catalog.ink(atlas,colors[i])
+			return
+		if catalog.wardrobe.size()>=24: catalog.wardrobe.erase(catalog.wardrobe.keys()[0])
+		catalog.wardrobe[key] = merged
+	base.mesh = catalog.wardrobe[key]
+	base.material_override = catalog.ink(atlas)
+	for i in range(1,parts.size()): parts[i].hide()
+
+static func _stitch(parts: Array,colors: PackedColorArray) -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tints := PackedColorArray()
+	var uv := PackedVector2Array()
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	var indices := PackedInt32Array()
+	for i in parts.size():
+		var arrays: Array = parts[i].mesh.surface_get_arrays(0)
+		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+		if arrays[Mesh.ARRAY_BONES]==null or arrays[Mesh.ARRAY_BONES].size()!=count*4 or arrays[Mesh.ARRAY_INDEX]==null: return null
+		var offset := vertices.size()
+		vertices.append_array(arrays[Mesh.ARRAY_VERTEX])
+		normals.append_array(arrays[Mesh.ARRAY_NORMAL])
+		uv.append_array(arrays[Mesh.ARRAY_TEX_UV])
+		bones.append_array(arrays[Mesh.ARRAY_BONES])
+		weights.append_array(arrays[Mesh.ARRAY_WEIGHTS])
+		var dye := colors[i]
+		if arrays[Mesh.ARRAY_COLOR]!=null:
+			for shade: Color in arrays[Mesh.ARRAY_COLOR]: tints.append(shade*dye)
+		else:
+			for j in count: tints.append(dye)
+		for j: int in arrays[Mesh.ARRAY_INDEX]: indices.append(j+offset)
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = vertices
+	data[Mesh.ARRAY_NORMAL] = normals
+	data[Mesh.ARRAY_COLOR] = tints
+	data[Mesh.ARRAY_TEX_UV] = uv
+	data[Mesh.ARRAY_BONES] = bones
+	data[Mesh.ARRAY_WEIGHTS] = weights
+	data[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	return mesh
 
 func _exit_tree() -> void:
 	if DisplayServer.get_name()=="headless" and skeleton:

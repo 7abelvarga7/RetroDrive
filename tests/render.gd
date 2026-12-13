@@ -81,7 +81,7 @@ func capture(game: Game,view: String) -> void:
 	game.stream.focus(game.pos,true,2 if game.layers.tall else 1)
 	game.daylight.update(game,0.45)
 	game.focus = game.ground(game.pos)
-	if game.layers.roof.is_finite(): game.focus.y = 22.4
+	if game.layers.roof.is_finite(): game.focus.y = game.regions.TERRACE
 	if game.motor_pool.depth>0: game.focus.y = -game.motor_pool.depth
 	game.follow(0)
 	game.hud.queue_redraw()
@@ -117,7 +117,7 @@ func capture(game: Game,view: String) -> void:
 	print(view," palette=",colors.size()," calls=",draws)
 	DirAccess.make_dir_recursive_absolute("res://.godot/captures")
 	img.save_png("res://.godot/captures/"+view+".png")
-	if view in ["park","highway","modern","rail_turn","vice_canopy","SOUTH_LIGHT","north_key","runway_end"]:
+	if view in ["park","highway","modern","classics","rail_turn","vice_canopy","SOUTH_LIGHT","north_key","runway_end"]:
 		await temporal(game,view)
 
 func temporal(game: Game,view: String) -> void:
@@ -330,6 +330,16 @@ func regional_views() -> void:
 	game.camera.size = 18
 	game.layers.zoom = 20
 	var sample := 0
+	var display := []
+	for id in ["pickup","van","supercar","ambulance","limo","taxi","cruiser","suv","rally","muscle","roadster","convertible"]:
+		var spot := game.pos+Vector2((sample%4-1.5)*6.4,(sample/4-1)*6.8).rotated(-PI/4)
+		display.append(game.spawn(id,spot,PI if sample%2 else 0,sample%8))
+		sample+=1
+	await capture(game,"classics")
+	for car in display:
+		game.cars.erase(car)
+		car.free()
+	sample = 0
 	for id: String in Game.Fleet.Modern.SHAPE:
 		var spot := game.pos+Vector2((sample%4-1.5)*6.4,(sample/4-1)*6.8).rotated(-PI/4)
 		game.spawn(id,spot,PI if sample%2 else 0,sample%8)
@@ -374,7 +384,7 @@ func regional_views() -> void:
 	game.layers.access(game)
 	game.layers.update(game,0.1)
 	game.People.pose(game.player,game.pos,Vector2.DOWN,0,0)
-	game.player.position.y += 22.4
+	game.player.position.y = game.regions.TERRACE+0.04
 	await capture(game,"rooftop")
 	game.layers.roof = Vector2.INF
 	game.daylight.seconds = 550

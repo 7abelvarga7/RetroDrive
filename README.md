@@ -128,6 +128,10 @@ PSX Character Creator Free by heyheythere - https://heyheythere.itch.io/psx-char
 
 ## Implementation
 
+The main cast and pedestrians use the same animated skeletons. Compatible atlas pieces share a single skinned mesh per outfit and each actor controls its own animation. Jason and Mari walk to nearby clear spots and pause when off duty. Car exits check pavement, other vehicles and the upper road railing before selecting a door.
+
+The classic fleet uses contoured panels and separate damage pieces. The garage rotates seats, lamp mounts and the chassis together. The two accessible Vice terraces share their height and ledge coordinates with the walking controller. Other towers vary their entrance, crown and window rhythm by address.
+
 Regional walkers follow pavement circuits checked against the road network, walls and parking bays. Individual routines control their pace and stops. Key Lento uses its sidewalk graph and timed crossings. Structural variations in `world/frontage.gd` are seeded by the address, so the same shop or house keeps its layout when its cell reloads. Tree crowns are checked against building footprints before registering trunk collisions.
 
 The road surface queries in `world/terrain.gd` interpolate the same deck triangles used for the mesh. Bayside's upper road is selected at the ramps and stored separately from steering direction. The regression tests in `tests/streetlife.gd` run as part of the headless suite.

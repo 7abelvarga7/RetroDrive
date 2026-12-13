@@ -31,13 +31,22 @@ var filter := 0
 var heat := 0
 var last_beat := -1
 var last_stunt := false
-var routine := Vector2(-75,44)
+var stroll := RandomNumberGenerator.new()
+var destination := Vector2.INF
+var rest := 0.0
+var pace := 1.4
+var routine := Vector2(-75,44):
+	set(value):
+		routine = value
+		destination = Vector2.INF
+		rest = 0.0
 var pay_timer := 0.0
 var appearance := ""
 var service_car: Node
 var captions := ""
 
 func setup(g: Node) -> void:
+	stroll.seed = 197905
 	other = g.people.cast_member(16)
 	other.hide()
 	g.scene.add_child(other)
@@ -65,6 +74,8 @@ func outfit(g: Node) -> void:
 		g.People.style_actor(actor,hero.id,style,hero.hair)
 		if actor.visible:
 			g.People.pose(actor,g.pos if i==current else hero.pos,g.facing if i==current else Vector2.DOWN,0,g.clock)
+			if i==current and g.on_flyover: actor.position.y = g.Terrain.flyover(g.pos)+0.08
+			elif i!=current and hero.get("upper",false): actor.position.y = g.Terrain.flyover(hero.pos)+0.08
 
 func remember(g: Node) -> void:
 	var hero: Dictionary = heroes[current]
@@ -90,6 +101,7 @@ func switch(g: Node) -> void:
 	g.knocked_down = 0
 	g.player.show()
 	other.hide()
+	other.set_meta("gesture","")
 	g.on_flyover = hero.get("upper",false)
 	outfit(g)
 	g.focus = g.ground(g.pos)
@@ -217,13 +229,53 @@ func train(skill: int,amount: float) -> void:
 	var values: Array = heroes[current].skills
 	values[skill] = minf(100,values[skill]+amount)
 
-func update(g: Node,dt: float) -> void:
+# Sample a whole walk once, then only check passing traffic near the next
+# step. This keeps the off-duty hero local without bouncing against a wall.
+func _walk_to(g: Node,old: Vector2,upper: bool) -> Vector2:
+	for attempt in 8:
+		var target := routine+Vector2.from_angle(stroll.randf()*TAU)*stroll.randf_range(2.1,7.8)
+		if upper:
+			target.x = clampf(target.x,571.12,580.88)
+			target.y = clampf(target.y,-87.5,87.5)
+		elif g.Terrain.street(target) or g.Terrain.road_distance(target)<5.0: continue
+		if old.distance_squared_to(target)<4 or not g._foot_space(target,upper): continue
+		var clear := true
+		if not upper:
+			var steps := ceili(old.distance_to(target)/0.42)
+			for i in range(1,steps):
+				var point := old.lerp(target,float(i)/steps)
+				if g.island.resolve(point,0.34,Vector2.INF)!=point:
+					clear = false
+					break
+		if clear: return target
+	return Vector2.INF
+
+func _wander(g: Node,dt: float) -> void:
 	var inactive: Dictionary = heroes[1-current]
-	var next := routine+Vector2(sin(g.clock*0.16)*7,cos(g.clock*0.29)*2)
+	var upper: bool = inactive.get("upper",false)
 	var old: Vector2 = inactive.pos
-	inactive.pos = g.island.resolve(old.move_toward(next,dt*1.35),0.34,old)
-	other.visible = inactive.pos.distance_to(g.pos)<39
-	if other.visible: g.People.pose(other,inactive.pos,inactive.pos-old,old.distance_to(inactive.pos)/maxf(dt,0.001),g.clock)
+	rest = maxf(0,rest-dt)
+	if rest<=0:
+		if not destination.is_finite():
+			destination = _walk_to(g,old,upper)
+			pace = stroll.randf_range(1.08,1.98)
+		if destination.is_finite():
+			var point := old.move_toward(destination,pace*dt)
+			if g._car_clear(point,upper,g.traffic.near_cars(point)): inactive.pos = point
+			else: destination = Vector2.INF
+		if not destination.is_finite() or inactive.pos==destination:
+			destination = Vector2.INF
+			rest = stroll.randf_range(0.7,3.9)
+	other.visible = inactive.pos.distance_squared_to(g.pos)<1521
+	if other.visible:
+		var direction: Vector2 = inactive.pos-old
+		var greet: bool = rest>1.8 and old.distance_squared_to(g.pos)<24 and not g.riding and upper==g.on_flyover
+		other.set_meta("gesture","wave" if greet else "")
+		g.People.pose(other,inactive.pos,old.direction_to(g.pos) if greet else direction,direction.length()/maxf(dt,0.001),g.clock)
+		if upper: other.position.y = g.Terrain.flyover(inactive.pos)+0.08
+
+func update(g: Node,dt: float) -> void:
+	_wander(g,dt)
 	if defense!="" and VENUES[defense].distance_to(g.pos)<25 and not gps.is_finite():
 		gps = VENUES[defense]
 	if appearance!=g.sandbox.disguise: outfit(g)

@@ -74,6 +74,13 @@ func open(g: Node) -> void:
 	g.riding.velocity = Vector2.ZERO
 	g.audio.motor(false,0)
 
+# The turntable affects presentation only. The physics heading stays parked.
+func preview(g: Node,dt: float) -> void:
+	g.riding.rotation.y += dt*0.9
+	g.people.drivers(g)
+	g.daylight.align_headlights(g)
+	g.weather.lamps(g,g.clock)
+
 func snapshot(car: Car) -> Dictionary:
 	return {"kind":car.kind,"paint":car.tint,"mods":car.mods.duplicate(),"trunk":car.trunk.duplicate()}
 
@@ -88,6 +95,7 @@ func shop_key(g: Node,key: Key) -> void:
 	if key in [KEY_ESCAPE,KEY_G]:
 		car.heading = original
 		car.sync()
+		preview(g,0)
 		shop = false
 	elif key in [KEY_UP,KEY_DOWN]:
 		selection = posmod(selection+(1 if key==KEY_DOWN else -1),MODS.size())

@@ -66,7 +66,7 @@ func update(game: Node,dt: float) -> void:
 	var sunlight := Color("fff9e7").lerp(low,sunset).lerp(Color("9184e4"),night)
 	game.camera.environment.background_energy_multiplier = lerpf(0.88,0.025,night)*(1-0.45*game.weather.rain)
 	game.camera.environment.background_color = sunlight
-	game.fleet.catalog.daylight(night,sunset,seconds,game.weather.rain)
+	game.fleet.catalog.daylight(night,sunset,game.clock,game.weather.rain)
 	game.sun.light_color = sunlight
 	game.sun.light_energy = lerpf(1.0,0.52,night)*(1-0.22*game.weather.rain+game.weather.flash*0.19)
 	# Keep shadow texels stable while the daylight palette changes.
@@ -166,7 +166,8 @@ func align_headlights(game: Node) -> void:
 				continue
 			light.transform = car.transform*Transform3D(Basis(Vector3.UP,PI)*Basis(Vector3.RIGHT,-0.29),mount)
 			var origin := Vector2(light.position.x,light.position.z)
-			var reach := 15.0 if car.upper_deck else beam_range(game.island,origin,car.forward())
+			var direction := Vector2(-light.basis.z.x,-light.basis.z.z).normalized()
+			var reach := 15.0 if car.upper_deck else beam_range(game.island,origin,direction)
 			light.spot_range = reach
 			light.spot_angle = 32 if car.category=="bike" else 29
 			# The visible near-field taper overlaps the projected light's first pool.

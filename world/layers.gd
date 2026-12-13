@@ -1,7 +1,7 @@
 extends Node3D
 const Regions := preload("res://world/regions.gd")
 const Geometry := preload("res://art/geometry.gd")
-const ROOFS := [Vector2(544,-64),Vector2(608,-64)]
+const ROOFS := Regions.ROOFS
 var roof := Vector2.INF
 var bridge := MeshInstance3D.new()
 var proxies := {}

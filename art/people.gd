@@ -1,4 +1,5 @@
 extends RefCounted
+const Car := preload("res://simulation/car.gd")
 const Terrain := preload("res://world/terrain.gd")
 
 const MASK := preload("res://art/people.gdshader")
@@ -18,13 +19,14 @@ var catalog: RefCounted
 const Civilian := preload("res://art/civilian.gd")
 
 func civilian(id: int,role := "street") -> Sprite3D:
-	var sprite := spawn(id)
+	# The rig has real geometry. Preserve the frame index for gameplay
+	# queries without baking and immediately discarding a 2D costume.
+	var sprite := Sprite3D.new()
+	sprite.hframes = 16
+	sprite.vframes = ROWS
 	sprite.set_meta("role",role)
 	sprite.set_meta("variant",id)
 	sprite.set_meta("catalog",catalog)
-	sprite.material_override = null
-	sprite.texture = null
-	sprite.rotation = Vector3.ZERO
 	return sprite
 
 static func palette(id: int) -> Dictionary:
@@ -134,7 +136,8 @@ static func seat(actor: Sprite3D,car: Node3D,clock: float,local: bool) -> void:
 	rig.drive_pose(grip-Vector3(0,offset.y,offset.z),car.category=="bike" or car.kind=="atv")
 
 func drivers(game: Node) -> void:
-	for car: Node in game.cars:
+	for car: Car in game.cars:
+		if car!=game.riding and not car.driver and car.pilot.is_empty(): continue
 		var open: bool = car.category=="bike" or SEATS.has(car.kind)
 		var active: bool = open and not car.wreck and not car.pilot.is_empty() and car.visible
 		if car==game.riding:

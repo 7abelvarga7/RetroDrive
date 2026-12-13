@@ -64,6 +64,12 @@ func run() -> void:
 		game.People.pose(game.player,game.pos,dir,0,0,true)
 		angles[game.player.frame] = true
 	check(angles.size() == 16,"all aiming frames reachable")
+	check(game.people.sheets.is_empty(),"3D actors do not allocate unused sprite sheets")
+	for variant in 12:
+		var sprite := game.people.spawn(variant)
+		# Let Godot finish the Sprite3D's deferred mesh initialization.
+		root.add_child(sprite)
+		sprite.queue_free()
 	check(game.people.sheets.size() == 12,"three body templates and four accessory sets")
 	for sheet: ImageTexture in game.people.sheets.values():
 		check(sheet.get_size() == Vector2(512,352),"sheet has all animations")
