@@ -117,9 +117,6 @@ func capture(game: Game,view: String) -> void:
 	print(view," palette=",colors.size()," calls=",draws)
 	DirAccess.make_dir_recursive_absolute("res://.godot/captures")
 	img.save_png("res://.godot/captures/"+view+".png")
-	if OS.has_environment("GITHUB_ACTIONS") and view in ["freight","skyline_pass","ridge_town","coast_east","port_arrival"]:
-		var data := Marshalls.raw_to_base64(img.save_jpg_to_buffer(0.84))
-		for i in range(0,data.length(),6000): print("Preview-",view," ",data.substr(i,6000))
 
 func story_views() -> void:
 	var game: Game = Scene.instantiate()
@@ -209,12 +206,15 @@ func regional_views() -> void:
 	game.wanted.clear(game)
 	var streets := {"port_arrival":Vector2(50,-384),"freight":Vector2(50,-512),
 		"ridge_town":Vector2(44,-1425),"skyline_pass":Vector2(-597,-1494),
-		"coast_east":Game.Terrain.routes[0][160],"dolphin_bay":Vector2(3234,-172)}
+		"coast_east":Game.Terrain.routes[0][160],"dolphin_bay":Vector2(3234,-172),
+		"ramp_night":game.stream.regions.villages.landings[0][0],"airport":Vector2(50,-706),
+		"freight_aisle":Vector2(102,-585),"west_bay":Vector2(-704,-127)}
 	for view: String in streets:
 		game.pos = streets[view]
-		game.daylight.seconds = 1140 if view=="port_arrival" else 650
-		game.weather.mode = 2 if view=="port_arrival" else 0
-		game.weather.rain = 1 if view=="port_arrival" else 0
+		var rain := view in ["port_arrival","ramp_night"]
+		game.daylight.seconds = 1140 if rain else 650
+		game.weather.mode = 2 if rain else 0
+		game.weather.rain = 1 if rain else 0
 		game.weather.update(game,0.1)
 		game.stream.focus(game.pos,true)
 		game.stream.update(game,0.6)

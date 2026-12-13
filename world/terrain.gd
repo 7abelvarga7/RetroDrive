@@ -212,7 +212,7 @@ static func _vertex(q: Vector2i) -> float:
 	var cover := shore.get_pixelv(q).r
 	if cover<0.73:
 		var edge_height := SEA*2.0*(1.0-smoothstep(0.27,0.73,cover))
-		if not id or edge_height<0: return edge_height
+		return edge_height
 	if not id: return 0.0
 	var w := SIZE.x/2
 	var i := (q.y/2)*w+q.x/2
@@ -297,7 +297,9 @@ static func bake(key: Vector2i,geo: Geometry,poses: Array,streets: RefCounted = 
 				if biome==4:
 					color = Color("a9a291")
 					tint = tint.lerp(Color("c3ba95"),smoothstep(21,52,level))
-				tint = tint.lightened(0.11+0.11*noise.get_noise_2dv(p*2))
+				var patch := noise.get_noise_2dv(p*2.7)
+				tint = tint.lightened(0.095+0.13*patch)
+				if patch< -0.29: tint = tint.lerp(Color("657c41"),0.17)
 				color = color.lerp(tint,beach)
 			geo.colors.append(color)
 			geo.normals.append(Vector3.UP)
@@ -331,17 +333,21 @@ static func _grove(key: Vector2i,poses: Array) -> void:
 		var edge := shore.get_pixelv(Vector2i(((p+HALF)/STEP).round())).r
 		var field := noise.get_noise_2dv(p*1.4)
 		var kind := "grass"
-		if edge<0.77 and id in [1,5]:
+		if edge<0.79 and id in [1,5]:
 			kind = "umbrella" if i%4==0 else ("palm" if i%2 else "grass")
+		elif id==2 and edge<0.94:
+			kind = "reeds"
 		elif i%3==0:
 			kind = "bush"
 		elif i%3==1 and field> -0.42:
 			kind = tree_kind(id,i)
 		var scale := rng.randf_range(0.78,1.2) if urban else rng.randf_range(0.72,1.38)
 		poses.append([p,scale,kind])
-		if kind in ["bush","grass"]:
+		if not urban and kind in ["pine","leaf","palm"] and i%2==0:
+			poses.append([p+Vector2.from_angle(i)*3.2,0.92,"bush"])
+		if kind in ["bush","grass","reeds"]:
 			for j in 2:
-				poses.append([p+Vector2.from_angle(i+j*1.7)*(1.2+j*0.6),scale*0.81,"grass"])
+				poses.append([p+Vector2.from_angle(i+j*1.7)*(1.2+j*0.6),scale*0.81,"reeds" if kind=="reeds" else "grass"])
 
 static func tree_kind(id: int,i: int) -> String:
 	if id==4: return "leaf" if i%5==0 else "pine"
@@ -364,7 +370,9 @@ static func _pave(geo: Geometry,path: PackedVector2Array,i: int,id: int,streets:
 	var rise := deck(a)
 	var end := deck(b)
 	var paint := Color("837a88") if bridge else Color("605b6a")
-	if id in [6,7] and not bridge: paint = Color("b58c65")
+	var mountain := id in [6,7] and not bridge and town(mid,90).is_empty()
+	if mountain: paint = Color("b58c65")
+	elif not bridge: paint = Color("655d6d")
 	for row in [[-6.4,6.4,paint],[-5.66,-5.49,Color("fff1be")],[5.49,5.66,Color("fff1be")],[-0.10,0.10,Color("ffc759")]]:
 		if row[0]!=-6.4:
 			if junction or (i%3==0 and row[0]==-0.10): continue
@@ -377,6 +385,8 @@ static func _pave(geo: Geometry,path: PackedVector2Array,i: int,id: int,streets:
 		var f: Vector2 = a+u*row[1]
 		geo.face(Vector3(c.x,h+rise,c.y),Vector3(d.x,h+end,d.y),Vector3(e.x,h+end,e.y),Vector3(f.x,h+rise,f.y),row[2])
 	if junction: return
+	if streets!=null and not bridge and maxf(rise,end)<0.04:
+		streets.shoulder(geo,path,i,id,mountain,y)
 	if bridge:
 		for sign_x: float in [-6.18,6.18]:
 			var c := a+u*sign_x

@@ -63,6 +63,23 @@ func add_wall(rect: Rect2,local: Array = []) -> void:
 				cells[cell] = []
 			cells[cell].append(rect)
 
+# A free-roam save may predate a newly built block. Retain its coordinates
+# unless the saved position is now inside a wall added by the expansion.
+func safe_return(p: Vector2,radius: float) -> Vector2:
+	var key := Vector2i((p/16).floor())
+	for rect: Rect2 in cells.get(key,[]):
+		if not oriented.has(rect) or not rect.grow(radius).has_point(p): continue
+		var local: Array = oriented[rect]
+		var xf: Transform2D = local[0]
+		var bounds: Rect2 = local[1]
+		if not bounds.grow(radius).has_point(xf*p): continue
+		var door := xf.affine_inverse()*Vector2(0,9.6)
+		if resolve(door,radius,Vector2.INF)==door: return door
+		for step in 16:
+			var at := p+Vector2.from_angle(step*TAU/16)*12
+			if resolve(at,radius,Vector2.INF)==at: return at
+	return p
+
 static func coast(x: float) -> float:
 	return 110.0 + sin(x*0.055)*4+cos(x*0.11)*2-maxf(0,absf(x)-157)*1.86
 

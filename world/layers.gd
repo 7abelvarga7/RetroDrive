@@ -60,7 +60,9 @@ func setup(g: Node) -> void:
 	reef.hide()
 	for i in 48:
 		var p := Vector2(-140+12*(i%24),-8.9 if i<24 else 8.9)
-		if i>=24: p.x += 630
+		if i>=24:
+			p.x += 630
+			if Regions.streets.on_grid(p,0.5): continue
 		var node := MeshInstance3D.new()
 		geo = Geometry.new()
 		var h: float = [1.0,4.3,1.3,1.1][i%4]

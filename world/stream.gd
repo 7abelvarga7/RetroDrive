@@ -54,6 +54,7 @@ func populate(game: Node,id: int) -> void:
 		for i in 8:
 			var start := c+Vector2(i*26-94,10*side)
 			var end := start+Vector2(20,0)
+			if not _walk_clear(game,start,end): continue
 			var sprite: Sprite3D = game.people.spawn(i+3)
 			game.scene.add_child(sprite)
 			var npc := {"pos":start,"sprite":sprite,"last":start,"next":end,"patrol":true,"fear":0.0,"down":0.0,"speed":1.6}
@@ -69,14 +70,38 @@ class Job:
 	var parts: Array
 	var geometry := Geometry.new()
 	var key: Vector2i
-	var poses := []
+	var trees: Array
+	var groups := {}
 	var task: int
 	func prepare() -> void:
+		var poses := []
 		Regions.Terrain.bake(key,geometry,poses,Regions.streets)
 		Regions.streets.bake(key,geometry,poses)
 		Regions.neighborhoods.bake(key,geometry,poses)
 		for part: Array in parts:
 			geometry.box(part[0],part[1],part[2],part[3],part[4])
+		poses.append_array(trees)
+		for row: Array in poses:
+			var p: Vector2 = row[0]
+			var kind: String = row[2]
+			var margin := 2.8 if kind in ["pine","palm","leaf","flame"] else 1.4
+			if Regions.streets.on_grid(p,margin) or Regions.Terrain.road_distance(p)<6.4+margin: continue
+			if row.size()<4 and Regions.neighborhoods.occupied(p,margin*0.58): continue
+			var y := Regions.Terrain.sample(p)
+			if y< -0.035: continue
+			if row.size()<4 and kind=="umbrella" and y<0.04:
+				var sand := Vector3(p.x,y+0.022,p.y)
+				var towel := Color("ff8062") if p.x>0 else Color("47d8c9")
+				geometry.box(sand,Vector3(1.72,0.03,3.23),towel)
+				for z: float in [-1.26,1.26]:
+					geometry.box(sand+Vector3(0,0.022,z),Vector3(1.71,0.025,0.16),Color("fff0bd"))
+				geometry.box(sand+Vector3(0.53,0.23,0.8),Vector3(0.62,0.47,0.46),Color("eb553f"))
+				geometry.box(sand+Vector3(0.53,0.48,0.8),Vector3(0.64,0.11,0.49),Color("fff0bd"))
+			var height: float = Foliage.HEIGHTS[kind]*row[1]
+			var basis := Basis.from_euler(Vector3(-0.61548,PI/4,0)).scaled(Vector3.ONE*height)
+			var origin := Vector3(p.x,y+0.06,p.y)+basis.y*0.5
+			if not groups.has(kind): groups[kind] = []
+			groups[kind].append(Transform3D(basis,origin))
 
 func setup(game: Node) -> void:
 	surface = game.street_material
@@ -136,6 +161,7 @@ func focus(p: Vector2,sync := false,window := 1) -> void:
 			var job := Job.new()
 			job.key = key
 			job.parts = regions.shapes.get(key,[])
+			job.trees = regions.trees.get(key,[])
 			job.task = WorkerThreadPool.add_task(job.prepare)
 			pending[key] = job
 	for key: Vector2i in pending.keys():
@@ -144,10 +170,10 @@ func focus(p: Vector2,sync := false,window := 1) -> void:
 			WorkerThreadPool.wait_for_task_completion(job.task)
 			pending.erase(key)
 			if wanted.has(key):
-				_install(key,job.geometry,job.poses)
+				_install(key,job.geometry,job.groups)
 				if not sync: break
 
-func _install(key: Vector2i,geometry: Geometry,poses: Array) -> void:
+func _install(key: Vector2i,geometry: Geometry,groups: Dictionary) -> void:
 	var node: Node3D
 	if pool.is_empty():
 		node = Node3D.new()
@@ -159,21 +185,6 @@ func _install(key: Vector2i,geometry: Geometry,poses: Array) -> void:
 	active[key] = node
 	var surface_node: MeshInstance3D = node.get_child(0)
 	if not geometry.indices.is_empty(): surface_node.mesh = geometry.build(surface)
-	poses.append_array(regions.trees.get(key,[]))
-	var groups := {}
-	for row: Array in poses:
-		var p: Vector2 = row[0]
-		var kind: String = row[2]
-		var margin := 2.8 if kind in ["pine","palm","leaf","flame"] else 1.4
-		if Regions.streets.on_grid(p,margin) or Regions.Terrain.road_distance(p)<6.4+margin: continue
-		if row.size()<4 and Regions.neighborhoods.occupied(p,margin*0.58): continue
-		var y := Regions.Terrain.sample(p)
-		if y< -0.035: continue
-		var height: float = Foliage.HEIGHTS[kind]*row[1]
-		var basis := Basis.from_euler(Vector3(-0.61548,PI/4,0)).scaled(Vector3.ONE*height)
-		var origin := Vector3(p.x,y+0.06,p.y)+basis.y*0.5
-		if not groups.has(kind): groups[kind] = []
-		groups[kind].append(Transform3D(basis,origin))
 	var slot := 0
 	for kind: String in groups:
 		slot += 1
@@ -273,16 +284,31 @@ func _market(game: Node) -> void:
 			car.cursor = idx
 			car.pilot = "traffic"
 			visitors.append(car)
-		for i in 6:
-			var a := c+Vector2(i*17-50,side*6.3)
-			var b := a+Vector2(13,0)
-			if not (Regions.Terrain.dry(a) and Regions.Terrain.dry(b)): continue
-			var sprite: Sprite3D = game.people.spawn(i+5)
-			game.scene.add_child(sprite)
-			var npc := {"pos":a,"sprite":sprite,"last":a,"next":b,"patrol":true,"fear":0.0,"down":0.0,"speed":1.45}
-			game.traffic.walkers.append(npc)
-			pedestrians.append(npc)
-			geometry_pose(game,npc)
+		# Choose a complete stretch of sidewalk. A route can cross the town at any
+		# angle, so testing just its ends used to put walkers in the middle of a lane.
+		var placed := 0
+		for offset: int in [0,55,-55]:
+			for j in 12:
+				var t := Vector2.RIGHT if j<6 else Vector2.DOWN
+				var a := c+t*(j%6*17-50)+t.orthogonal()*(offset+side*6.32)
+				var b := a+t*12
+				if not _walk_clear(game,a,b): continue
+				var sprite: Sprite3D = game.people.spawn(j+5)
+				game.scene.add_child(sprite)
+				var npc := {"pos":a,"sprite":sprite,"last":a,"next":b,"patrol":true,"fear":0.0,"down":0.0,"speed":1.45}
+				game.traffic.walkers.append(npc)
+				pedestrians.append(npc)
+				geometry_pose(game,npc)
+				placed+=1
+				if placed==6: break
+			if placed==6: break
+
+func _walk_clear(game: Node,a: Vector2,b: Vector2) -> bool:
+	for i in 9:
+		var p := a.lerp(b,i/8.0)
+		if Regions.streets.on_grid(p,0.4) or Regions.Terrain.road_distance(p)<7.25: return false
+		if game.island.resolve(p,0.32,Vector2.INF)!=p: return false
+	return true
 
 func _release(game: Node,actor: Node) -> void:
 	if not is_instance_valid(actor) or actor==game.riding or actor.pilot=="player" or actor==game.motor_pool.hitch: return
@@ -383,7 +409,7 @@ func _frontages(game: Node) -> void:
 			var walk := dir.orthogonal()
 			var at: Vector2 = row[4]
 			var end := at+walk*8.5
-			if game.island.resolve(at,0.32,Vector2.INF)==at and game.island.resolve(end,0.32,Vector2.INF)==end:
+			if _walk_clear(game,at,end):
 				var sprite: Sprite3D = game.people.spawn(serial%35+1)
 				game.scene.add_child(sprite)
 				var npc := {"pos":at,"last":at,"next":end,"patrol":true,"sprite":sprite,"speed":1.2,"fear":0.0,"down":0.0}

@@ -54,8 +54,9 @@ func bake(geo: Geometry,poses: Array,parcel: Array) -> void:
 		_store(kind,paint,accent)
 	else:
 		_home(kind,paint,ROOF[(seed_id/5)%4])
-	_plant(-7.3,-1.6,Terrain.tree_kind(biome,seed_id),1.12)
-	_plant(7.32,-3.1,Terrain.tree_kind(biome,seed_id+1),0.96)
+	# Place tall canopies near the frontage, away from roof ridges.
+	_plant(-7.85,6.85,Terrain.tree_kind(biome,seed_id),1.02)
+	_plant(7.89,-3.1,Terrain.tree_kind(biome,seed_id+1),0.81)
 	for i in 4: _plant(-7.2+i*0.22,2.2+i*1.24,"bush",0.76+0.13*(i%2))
 
 func _home(kind: String,paint: Color,roof: Color) -> void:
@@ -134,6 +135,21 @@ func _store(kind: String,paint: Color,accent: Color) -> void:
 	_sign(brand,3.67,accent)
 	_box(6.81,0.64,2.4,1.17,1.28,1.95,Color("24776a"))
 	_box(6.81,1.33,2.4,1.34,0.17,2.14,INK)
+
+func gateway(geo: Geometry,poses: Array,at: Transform2D,title: String) -> void:
+	g = geo
+	plants = poses
+	frame = at
+	rot = Basis(Vector3.UP,-frame.get_rotation())
+	var edge := title.length()*0.42
+	for x: float in [-edge,edge]:
+		_box(x,1.49,0,0.21,3.07,0.23,WOOD)
+		_plant(x,0.52,"bush",0.94)
+	_box(0,3.76,0,edge*2+0.44,0.12,0.35,CREAM)
+	for side: float in [-1,1]:
+		frame = Transform2D(at.x*side,at.y*side,at.origin-at.y*4.72*side)
+		rot = Basis(Vector3.UP,-frame.get_rotation())
+		_sign(title,2.85,Color("42dbbb"))
 
 func _sign(brand: String,y: float,accent: Color) -> void:
 	var width := float(brand.length())*0.96

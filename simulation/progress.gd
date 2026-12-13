@@ -94,6 +94,9 @@ func apply(g: Node,data: Dictionary) -> void:
 		var hero: Dictionary = life.heroes[i]
 		var h: Dictionary = data.heroes[i]
 		hero.pos = Vector2(h.pos[0],h.pos[1])
+		var driving := i==int(data.current) and not (data.ride as Dictionary).is_empty()
+		if not driving or data.ride.get("height",0)<0.5:
+			hero.pos = g.island.safe_return(hero.pos,2.7 if driving else 0.35)
 		for key in ["hp","look","hair","armor"]: hero[key] = int(h[key])
 		hero.skills = h.skills.duplicate()
 	life.current = int(data.current)

@@ -4,7 +4,6 @@ const STUCCO := [Color("f69483"),Color("6bc9bd"),Color("ecbd72"),Color("faf1db")
 const TILE := [Color("b85840"),Color("3d797a"),Color("486682")]
 const DECK := Color("b29070")
 const NIGHT := Color(1,0.84,0.46,0.62)
-const RING := 55
 var bays := {}
 var landings := []
 var buildings := 0
@@ -40,11 +39,19 @@ func layout(r: RefCounted) -> void:
 			var d := u.orthogonal()
 			var angle := atan2(d.x,d.y)
 			var pier := p+u*7.1
-			r.box(pier,0.01,3.8,0.17,11,DECK,Basis(Vector3.UP,angle))
+			var basis := Basis(Vector3.UP,angle)
+			var y := Terrain.deck(p)
+			r.box(pier,0.01+y,3.8,0.17,11,DECK,basis)
+			for plank in 16:
+				r.box(pier+d*(plank*0.69-5.14),y+0.102,3.8,0.017,0.054,Color("7f5849"),basis)
+			var pole := pier+u*1.6
+			r.box(pole,y+1.93,0.17,3.96,0.17,r.GLASS)
+			r.box(pole,y+4.02,0.61,0.28,0.61,NIGHT)
+			r.lamps.append(Vector3(pole.x,y+3.9,pole.y))
 			for sign_x: float in [-4.8,4.8]:
 				var post := pier+u*1.6+d*sign_x
-				r.box(post,0.5,0.28,2,0.28,r.GLASS)
-				r.box(post,1.56,0.42,0.34,0.42,r.LIT)
+				r.box(post,0.5+y*0.5,0.28,2+y,0.28,r.GLASS)
+				r.box(post,1.56+y,0.42,0.34,0.42,r.LIT)
 			landings.append([berth,angle])
 			last = p
 

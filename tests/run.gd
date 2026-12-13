@@ -38,6 +38,7 @@ func run() -> void:
 	check_coast(game)
 	check_streets(game)
 	check_frontages(game)
+	check_lanes(game)
 	check(game.regions.cell(Vector2(-1,128)) == Vector2i(-1,1),"signed grid")
 	for p in [Vector2(578,0),Vector2(-610,0),Vector2(50,-512),Vector2(50,-1100),Vector2(0,0)]:
 		game.stream.focus(p,true)
@@ -930,3 +931,38 @@ func check_frontages(game: Game) -> void:
 	game.stream._frontages(game)
 	check(game.stream.parked.is_empty() and game.stream.neighbours.is_empty(),"release regional parking and sidewalk patrols")
 	print("New parcels ",count," including ",layout.roadside," highway sites and ",parking," bays")
+
+func check_lanes(game: Game) -> void:
+	const t := Game.Terrain
+	var blocked := 0
+	var samples := 0
+	for path: PackedVector2Array in t.routes:
+		for i in range(1,path.size()-1):
+			var normal := t._edge(path,i)
+			for dx: float in [-4,-2,0,2,4]:
+				var p := path[i]+normal*dx
+				samples+=1
+				if game.island.resolve(p,1.25,Vector2.INF)!=p: blocked+=1
+	check(blocked==0 and samples>60000,"both coastal lanes and centre lines clear of structures")
+	for road: Rect2 in game.regions.streets.roads:
+		var tng := Vector2.DOWN if road.size.y>road.size.x else Vector2.RIGHT
+		var length := road.size.dot(tng)
+		for dist in range(0,int(length),2):
+			for dx: float in [-3.1,0,3.1]:
+				var p := road.get_center()+tng*(dist-length*0.5)+tng.orthogonal()*dx
+				samples+=1
+				if game.island.resolve(p,1.16,Vector2.INF)!=p: blocked+=1
+	check(blocked==0,"local streets and prison approach clear of structures")
+	print("Lane samples ",samples," blocked ",blocked)
+	var layout := game.regions.neighborhoods
+	var clear := true
+	var signs := 0
+	for group: Array in layout.signs.values(): signs+=group.size()
+	check(signs==t.towns.size(),"all towns have nameboards")
+	for bounds: Rect2 in layout.walls:
+		var center := bounds.get_center()
+		var at := game.island.safe_return(center,2.7)
+		if at==center or game.island.resolve(at,2.7,Vector2.INF)!=at: clear = false
+	check(clear,"pre-expansion vehicles can resume outside new buildings")
+	check(game.island.safe_return(Vector2(50,-512),0.35)==Vector2(50,-512),"retain unobstructed save position")
+	check(not game.stream._walk_clear(game,Vector2(42,-1425),Vector2(52,-1425)),"avoid the Ridgeview through lane")

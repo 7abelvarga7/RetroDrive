@@ -26,7 +26,7 @@ func _init(districts: Array,bridges: Array,prison: Rect2) -> void:
 			_add(c+Vector2(n,0),r.y*2,true,12,"trail" if id==4 else "city")
 	for z in [-706,-330]: _add(Vector2(50,z),600,false,28,"strip")
 	_add(Vector2(-576,-174),380,false,19,"strip")
-	_add(prison.get_center(),160,false,12,"service")
+	_add(prison.get_center()-Vector2(12,0),136,false,12,"service")
 	for c: Vector2 in Terrain.towns.values():
 		for n in [-55,0,55]:
 			_add(c+Vector2(0,n),122,false,10,"market")
@@ -177,3 +177,37 @@ func _utility(g: Geometry,p: Vector2,q: Vector2,side: Vector2) -> void:
 		var middle := (a+b)*0.5+u*offset-Vector3.UP*0.67
 		g.beam(start,middle,0.07,INK)
 		g.beam(middle,b+u*offset,0.07,INK)
+
+# Join the spline shoulders with the same edge normals as the carriageway.
+# Taper to gravel in the passes. Stop the trim before each intersecting road.
+func shoulder(g: Geometry,path: PackedVector2Array,i: int,id: int,mountain: bool,h: float) -> void:
+	var a := path[i-1]
+	var b := path[i]
+	var u := Terrain._edge(path,i-1)
+	var v := Terrain._edge(path,i)
+	var mid := (a+b)*0.5
+	var market := not Terrain.town(mid,94).is_empty()
+	var width := 8.75 if market else (7.58 if mountain else 7.28)
+	var color := Color("e7d4ae") if market else (Color("cfa777") if mountain else Color("b9ae96"))
+	for side: float in [-1,1]:
+		var p := mid+(u+v)*side*width*0.5
+		if not Terrain.dry(p) or on_grid(p,2.0) or Terrain.road_distance(p,id,i)<8.35: continue
+		var l := minf(side*width,side*6.38)
+		var r := maxf(side*width,side*6.38)
+		g.face(Vector3(a.x+u.x*l,0.023,a.y+u.y*l),Vector3(b.x+v.x*l,0.023,b.y+v.y*l),
+			Vector3(b.x+v.x*r,0.023,b.y+v.y*r),Vector3(a.x+u.x*r,0.023,a.y+u.y*r),color)
+		if i%3==0 and market:
+			_paint(g,a+u*side*7.55,u,0.036,2.28,0.09,Color("bca891"))
+	# Restrict the yield marking to the approaching lane at a fork.
+	for step in [-1,1]:
+		var k := clampi(i+int(step),0,path.size()-1)
+		if Terrain.road_distance(path[k],id,k)>9.0: continue
+		var dir: Vector2 = (b-a).normalized()*step
+		var sign_at := mid-dir.orthogonal()*(width+0.48)
+		if on_grid(sign_at,1.0) or Terrain.road_distance(sign_at)<7 or not Terrain.dry(sign_at): continue
+		_paint(g,mid-dir.orthogonal()*2.9,dir,h+0.021,0.26,4.85,CREAM)
+		var base := Vector3(sign_at.x,0,sign_at.y)
+		var rotation := Basis(Vector3.UP,atan2(dir.x,dir.y))*Basis(Vector3.BACK,PI/4)
+		g.box(base+Vector3.UP,Vector3(0.11,2,0.11),INK)
+		g.box(base+Vector3.UP*2,Vector3(0.96,0.96,0.1),INK,rotation)
+		g.box(base+Vector3.UP*2,Vector3(0.79,0.79,0.14),Color("ffbc42"),rotation)

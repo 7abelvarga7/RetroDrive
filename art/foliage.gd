@@ -3,7 +3,7 @@ const INK := Color("28223b")
 var rng := RandomNumberGenerator.new()
 var meshes := {}
 var groups := {}
-const HEIGHTS := {"pine":7.4,"palm":6.6,"leaf":6.0,"flame":5.6,"bush":1.3,"grass":0.47,"umbrella":2.8}
+const HEIGHTS := {"reeds":1.85,"pine":7.4,"palm":6.6,"leaf":6.0,"flame":5.6,"bush":1.3,"grass":0.47,"umbrella":2.8}
 
 func plant(kind: String, p: Vector2, size := 1.0) -> void:
 	var cell := Vector2i((p/38).floor())
@@ -80,6 +80,12 @@ func sprite(kind: String) -> Image:
 				var d := (Vector2(x,y)-Vector2(24,16))*Vector2(1,1.9)
 				if d.length() < 22:
 					im.set_pixel(x,y,Color("fff2cf") if posmod(floori(d.angle()*5/PI),2) else Color("ee4a48"))
+	elif kind == "reeds":
+		for i in 10:
+			var a := Vector2(5+i*1.4,23)
+			var b := Vector2(2+i*2,rng.randi_range(3,13))
+			line(im,a,b,0,Color("9fba4c") if i%2 else Color("598749"))
+			if i%3==1: line(im,b,b-Vector2(0,2),1,Color("af6d39"))
 	elif kind == "grass":
 		for i in 8:
 			line(im,Vector2(12,23),Vector2(rng.randi_range(2,21),rng.randi_range(3,17)),1,greens[i%4])

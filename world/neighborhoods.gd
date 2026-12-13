@@ -6,6 +6,7 @@ const Geometry := preload("res://art/geometry.gd")
 const Facade := preload("res://world/frontage.gd")
 var parcels := {}
 var parking := {}
+var signs := {}
 var clearances := {}
 var walls := {}
 var lighting: Array[Vector3] = []
@@ -65,6 +66,7 @@ func layout(r: RefCounted) -> void:
 			for side: float in [-1,1]:
 				serial += 1
 				_lot(p,axis.orthogonal()*side,row[2],serial,false)
+	_gateways()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 74
 	for path: PackedVector2Array in Terrain.routes:
@@ -76,10 +78,36 @@ func layout(r: RefCounted) -> void:
 			var p := path[i]
 			if not Terrain.dry(p) or plan.on_grid(p,2) or Terrain.deck(p)>0.02: continue
 			var local := not Terrain.town(p,320).is_empty()
-			var activity := 0.95 if local else clampf(0.50+Terrain.noise.get_noise_2dv(p*0.45)*0.68,0.22,0.83)
+			var activity := 0.95 if local else clampf(0.71+Terrain.noise.get_noise_2dv(p*0.45)*0.56,0.38,0.94)
 			for side: float in [-1,1]:
 				if rng.randf()>activity: continue
 				_lot(p,Terrain._edge(path,i)*side,6.4,rng.randi_range(0,60000),true)
+
+# Place a two-sided nameboard on clear land just before each market ring.
+func _gateways() -> void:
+	for name: String in Terrain.towns:
+		var center: Vector2 = Terrain.towns[name]
+		var done := false
+		for path: PackedVector2Array in Terrain.routes:
+			for i in range(1,path.size()-2,2):
+				var radial := path[i].distance_to(center)
+				if radial<87 or radial>116: continue
+				var u := Terrain._edge(path,i)
+				var front := u if u.x+u.y>0 else -u
+				var p := path[i]-front*10.2
+				if occupied(p,7) or plan.on_grid(p,7) or Terrain.road_distance(p)<9.8: continue
+				var a := p-front.orthogonal()*6
+				var b := p+front.orthogonal()*6
+				if not Terrain.dry(p) or not Terrain.dry(a) or not Terrain.dry(b): continue
+				if Terrain.road_distance(a)<8 or Terrain.road_distance(b)<8: continue
+				var key := _key(p)
+				if not signs.has(key): signs[key] = []
+				signs[key].append([Transform2D(front.orthogonal(),front,p),name])
+				_protect(p,5.8)
+				lighting.append(Vector3(p.x,4.1,p.y))
+				done = true
+				break
+			if done: break
 
 func _lot(p: Vector2,out: Vector2,half: float,serial: int,highway: bool) -> void:
 	var c := p+out*(half+13)
@@ -114,7 +142,9 @@ func _lot(p: Vector2,out: Vector2,half: float,serial: int,highway: bool) -> void
 	_reserve(frame*Rect2(-8.45,-5.1,16.9,15.4))
 	if highway:
 		roadside+=1
-		if shop or serial%2: lighting.append(Vector3(c.x+front.x*9,4.25,c.y+front.y*9))
+		if shop or serial%2:
+			var lamp := frame*Vector2(-6.92,11.8)
+			lighting.append(Vector3(lamp.x,4.25,lamp.y))
 	if shop:
 		var bulb := c+front*5.7
 		lighting.append(Vector3(bulb.x,3.5,bulb.y))
@@ -126,5 +156,7 @@ func _lot(p: Vector2,out: Vector2,half: float,serial: int,highway: bool) -> void
 	count+=1
 
 func bake(key: Vector2i,g: Geometry,poses: Array) -> void:
+	for signboard: Array in signs.get(key,[]):
+		Facade.new().gateway(g,poses,signboard[0],signboard[1])
 	for parcel: Array in parcels.get(key,[]):
 		Facade.new().bake(g,poses,parcel)
