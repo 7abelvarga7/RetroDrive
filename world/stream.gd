@@ -361,6 +361,12 @@ func _release(game: Node,actor: Node) -> void:
 	if DisplayServer.get_name()=="headless": actor.mesh = null
 	actor.queue_free()
 
+# Mix the route segment and direction independently. A fixed offset between
+# start and index previously made the 20-car table repeat every five cars.
+static func coastal_model(at: Vector2,side: int) -> String:
+	var seed_id := hash(Vector3i(roundi(at.x),roundi(at.y),side))
+	return PUBLIC_CARS[posmod(seed_id,PUBLIC_CARS.size())]
+
 func _coastal_traffic(game: Node) -> void:
 	var p: Vector2 = game.pos
 	var dock := -1
@@ -401,7 +407,7 @@ func _coastal_traffic(game: Node) -> void:
 	if road.is_empty(): return
 	for side: int in [-1,1]:
 		var start := index-22*side
-		if start<0 or start>=road.size() or p.distance_to(road[start])<42: continue
+		if start<0 or start>=road.size() or p.distance_to(road[start])<53 or game.layers.tall: continue
 		var clear := true
 		for car: Node in game.cars:
 			if car.pos.distance_squared_to(road[start])<34*34:
@@ -413,7 +419,11 @@ func _coastal_traffic(game: Node) -> void:
 			lane.append(road[k]-Regions.Terrain._edge(road,k)*3*side)
 		if lane.size()<14: continue
 		var dir := lane[1]-lane[0]
-		var actor: Node = game.spawn(PUBLIC_CARS[(start+index*3)%PUBLIC_CARS.size()],lane[0],atan2(dir.x,dir.y),start%6)
+		var model := coastal_model(road[start],side)
+		for other: Node in highway:
+			if other.kind==model:
+				model = PUBLIC_CARS[(PUBLIC_CARS.find(model)+7)%PUBLIC_CARS.size()]
+		var actor: Node = game.spawn(model,lane[0],atan2(dir.x,dir.y),posmod(hash(road[start]),8))
 		actor.pilot = "coast"
 		actor.cursor = 1
 		actor.path = lane

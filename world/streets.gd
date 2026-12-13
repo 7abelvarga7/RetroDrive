@@ -90,7 +90,35 @@ static func lamp(g: Geometry,p: Vector2,side: Vector2,y := 0.0) -> void:
 	g.beam(a+Vector3.UP*4.49,a+arm*1.46+Vector3.UP*4.49,0.15,INK)
 	g.box(a+Vector3.UP*4.36+arm*1.3,Vector3(0.58,0.22,0.58),BULB)
 
+# A low, painted traffic circle ties the six arms at South Light together.
+# Nothing protrudes into the coastal spline or the bus route.
+func _south_light(g: Geometry,center: Vector2) -> void:
+	var asphalt := Color("655d6d")
+	var hub := Vector3(center.x,0,center.y)
+	for i in 48:
+		var a := Vector3(cos(i*TAU/48),0,sin(i*TAU/48))
+		var b := Vector3(cos((i+1)*TAU/48),0,sin((i+1)*TAU/48))
+		var base := hub+Vector3.UP*0.026
+		g.face(base,base+b*15.3,base+a*15.3,base,Color("e7d4ae"))
+		base = hub+Vector3.UP*0.144
+		g.face(base,base+b*12.8,base+a*12.8,base,asphalt)
+		base += Vector3.UP*0.014
+		g.face(base,base+b*3.75,base+a*3.75,base,Color("a88069"))
+		g.face(base+a*3.75,base+b*3.75,base+b*4.2,base+a*4.2,CREAM if i%4<2 else Color("f5b553"))
+		if i%3!=0:
+			g.face(base+a*8.21,base+b*8.21,base+b*8.42,base+a*8.42,CREAM)
+	for i in 4:
+		var radial := Vector2.from_angle(PI*(0.25+i*0.5))
+		var heading := radial.orthogonal()
+		var at := center+radial*6.16
+		_paint(g,at,heading,0.169,2.4,0.3,CREAM)
+		for side: float in [-1,1]:
+			var wing := (heading+radial*side*0.72).normalized()
+			_paint(g,at+heading*1.22-wing*0.58,wing,0.177,1.26,0.28,CREAM)
+
 func bake(key: Vector2i,g: Geometry,poses: Array) -> void:
+	var junction: Vector2 = Terrain.towns["SOUTH LIGHT"]
+	if Vector2i((junction/128).floor())==key: _south_light(g,junction)
 	for row: Array in sections.get(key,[]):
 		var p: Vector2 = row[0]
 		var t: Vector2 = row[1]

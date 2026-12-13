@@ -98,11 +98,13 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 		var to_curve := maxf(0,car.pos.distance_to(path[car.cursor])-look)
 		target_speed = minf(target_speed,sqrt(6.2*6.2+16*to_curve))
 	var f := car.forward()
+	# Scripted chases intentionally close the gap for contact beats.
+	var ambient := car.pilot in ["traffic","coast"]
 	for other in cars:
 		if other == car or other.altitude > 1.5 or absf(other.position.y-car.position.y)>2.3:
 			continue
 		var d := other.pos-car.pos
-		if d.length_squared() > 100:
+		if d.length_squared() > (324 if ambient else 100):
 			continue
 		var range_ahead := d.dot(f)
 		if other.pilot == "traffic" and range_ahead > 0 and absf(f.dot(other.forward())) < 0.5:
@@ -110,16 +112,23 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 			var time := clampf(-d.dot(closing)/maxf(0.01,closing.length_squared()),0,0.95)
 			if (d+closing*time).length_squared() < 13 and car.get_instance_id() > other.get_instance_id():
 				target_speed = 0
-		if range_ahead > 0 and absf(d.cross(f)) < 1.95:
-			target_speed = minf(target_speed,maxf(0,(range_ahead-5.4)*2.1))
+		if not ambient:
+			if range_ahead>0 and absf(d.cross(f))<1.95:
+				target_speed = minf(target_speed,maxf(0,(range_ahead-5.4)*2.1))
+		elif range_ahead>0 and absf(d.cross(f))<car.radius+other.radius+0.18:
+			var length := car.half_axis+car.radius+other.radius+other.half_axis*absf(f.dot(other.forward()))
+			var gap := maxf(0,range_ahead-length-0.86)
+			var lead := maxf(0,other.velocity.dot(f))
+			target_speed = minf(target_speed,minf(gap*2.1,sqrt(lead*lead+20.0*gap)))
 	var delta := wrapf(atan2(dir.x,dir.y)-car.heading,-PI,PI)
 	if absf(delta) > 0.19:
 		target_speed = minf(target_speed,5.2)
-	car.stuck = car.stuck+dt if car.velocity.length() < 0.42 else 0.0
+	car.stuck = car.stuck+dt if (not ambient or target_speed>0.5) and car.velocity.length()<0.42 else 0.0
 	if car.stuck > 3.0 and loop:
 		car.cursor = (car.cursor+1)%path.size()
 		car.stuck = 0
 		car.velocity = -f*2.5
+		return
 	car.heading += clampf(delta,-dt*1.88,dt*1.88)
 	var accel := 14.0 if target_speed < car.velocity.length() else 8.0
 	var speed := move_toward(car.velocity.length(),target_speed,accel*dt)

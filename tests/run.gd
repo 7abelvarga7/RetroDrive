@@ -817,6 +817,17 @@ func test_highways(g: Game) -> void:
 	g.story.beat = g.story.Beat.FREE
 	g.campaign.active = false
 	check(v.buildings>=100 and v.landings.size()>=12,"settlements and boat access")
+	var sample := {}
+	var vans := 0
+	var total := 0
+	for path: PackedVector2Array in Game.Terrain.routes:
+		for i in range(22,path.size()-22,5):
+			for sign_x in [-1,1]:
+				var model := g.stream.coastal_model(path[i],sign_x)
+				sample[model] = true
+				total+=1
+				if model in ["ambulance","van"]: vans+=1
+	check(sample.size()==g.stream.PUBLIC_CARS.size() and vans*12<total,"coastal model variety and rare vans")
 	for name: String in Game.Terrain.towns:
 		var center: Vector2 = Game.Terrain.towns[name]
 		var trip := g.stream.regions.navigator.route(stop,center)
@@ -1064,6 +1075,22 @@ func controller_checks(g: Game) -> void:
 	car.pos = tree+Vector2(5,0)
 	var corrected := g._resolve_chassis(car,tree-Vector2(6,0))
 	check(corrected.x<tree.x-2 and corrected.x>tree.x-4,"high-speed tree impact")
+	car.pos = tree-Vector2(6,0)
+	car.velocity = Vector2(31,0)
+	car.sync()
+	g.pos = car.pos
+	g.interact()
+	pad_axis(g,JOY_AXIS_TRIGGER_RIGHT,1)
+	for step in 48: g._physics_process(1.0/60.0)
+	check(g.riding==car and car.pos.x<tree.x-2 and car.velocity.length()<0.1,"full throttle cannot drive through the palm")
+	var stopped := car.pos
+	pad_axis(g,JOY_AXIS_TRIGGER_RIGHT,0)
+	pad_axis(g,JOY_AXIS_TRIGGER_LEFT,1)
+	for step in 24: g._physics_process(1.0/60.0)
+	check(car.pos.x<stopped.x-0.2,"reverse away from a solid trunk")
+	g._connection_changed(6,false)
+	if g.riding: g.leave()
+	g.pos = start
 	g.cars.erase(car)
 	car.mesh = null
 	car.free()

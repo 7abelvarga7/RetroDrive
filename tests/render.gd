@@ -117,10 +117,7 @@ func capture(game: Game,view: String) -> void:
 	print(view," palette=",colors.size()," calls=",draws)
 	DirAccess.make_dir_recursive_absolute("res://.godot/captures")
 	img.save_png("res://.godot/captures/"+view+".png")
-	if view in ["modern","SOUTH_LIGHT","north_key","ramp_night","vice_canopy","runway_end","port_street","coastal_bridge","salt_creek_gps"]:
-		var data := Marshalls.raw_to_base64(img.save_jpg_to_buffer(0.91))
-		for i in range(0,data.length(),5600): print("Preview-",view," ",data.substr(i,5600))
-	if view in ["park","highway","modern","rail_turn","vice_canopy"]:
+	if view in ["park","highway","modern","rail_turn","vice_canopy","SOUTH_LIGHT","north_key","runway_end"]:
 		await temporal(game,view)
 
 func temporal(game: Game,view: String) -> void:
@@ -150,6 +147,46 @@ func temporal(game: Game,view: String) -> void:
 		failed = true
 		push_error("motion shimmer "+view)
 	game.hud.show()
+
+func _center_frame(game: Game) -> PackedByteArray:
+	for i in 3: await RenderingServer.frame_post_draw
+	return game.pixels.get_texture().get_image().get_region(Rect2i(201,100,238,160)).get_data()
+
+func occlusion(game: Game) -> void:
+	# Record positive controls first. A missing player or missing car must not pass.
+	game.hud.hide()
+	var car := game.spawn("ion",game.pos-Vector2(1.7,-1.7),PI*0.5,3)
+	var player_shadow := game.player.cast_shadow
+	car.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	game.player.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	game.People.pose(game.player,game.pos+Vector2(1.7,-1.7),Vector2.DOWN,0,0)
+	var wall := MeshInstance3D.new()
+	var panel := BoxMesh.new()
+	panel.size = Vector3(16,12,0.6)
+	wall.mesh = panel
+	wall.material_override = game.street_material
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	game.scene.add_child(wall)
+	wall.transform = Transform3D(game.camera.basis,game.ground(game.pos)+game.camera.basis.z*8)
+	for covered in [false,true]:
+		wall.visible = covered
+		car.hide()
+		game.player.hide()
+		var background := await _center_frame(game)
+		for actor: Node3D in [game.player,car]:
+			actor.show()
+			var result := await _center_frame(game)
+			if (background==result)!=covered:
+				push_error("Unexpected visibility for "+actor.name+" covered="+str(covered))
+				failed = true
+			actor.hide()
+	game.player.cast_shadow = player_shadow
+	game.player.show()
+	game.hud.show()
+	game.cars.erase(car)
+	car.free()
+	wall.free()
+	print("Occlusion compared player and car against open and covered backgrounds")
 
 func story_views() -> void:
 	var game: Game = Scene.instantiate()
@@ -245,6 +282,7 @@ func regional_views() -> void:
 		"freight_aisle":Vector2(102,-585),"west_bay":Vector2(-704,-127)}
 	for view: String in streets:
 		game.pos = streets[view]
+		game.sandbox.swim = not Game.Island.land(game.pos)
 		var rain := view in ["port_arrival","ramp_night"]
 		game.daylight.seconds = 1140 if rain else 650
 		game.weather.mode = 2 if rain else 0
@@ -277,8 +315,7 @@ func regional_views() -> void:
 		game.spawn(id,spot,PI if sample%2 else 0,sample%8)
 		sample+=1
 	await capture(game,"modern")
-	game.player.show()
-	game.hud.show()
+	await occlusion(game)
 	game.camera.size = 36
 	game.layers.zoom = 10
 	game.pos = Vector2(-72,151)

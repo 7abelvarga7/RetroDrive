@@ -84,21 +84,29 @@ func update(game: Node,dt: float) -> void:
 			lamp.visible = true
 		if lamp.visible:
 			lamp.light_energy = move_toward(lamp.light_energy,2.25*night,dt*9)
+	align_headlights(game)
+
+func align_headlights(game: Node) -> void:
 	var drivers: Array[Car] = []
 	if night > 0.08:
 		if game.riding:
 			drivers.append(game.riding)
+		var nearby: Array[Car] = []
 		for car: Car in game.cars:
-			if car != game.riding and not car.pilot.is_empty() and car.pos.distance_squared_to(game.pos) < 880:
-				drivers.append(car)
-				if drivers.size() >= 3:
-					break
+			if car!=game.riding and not car.pilot.is_empty() and car.visible and car.pos.distance_squared_to(game.pos)<1600:
+				nearby.append(car)
+		nearby.sort_custom(func(a: Car,b: Car) -> bool: return a.pos.distance_squared_to(game.pos)<b.pos.distance_squared_to(game.pos))
+		for car in nearby:
+			if drivers.size()>=3: break
+			drivers.append(car)
 	for j in headlights.size():
 		var i := j>>1
 		var light := headlights[j]
 		light.visible = i < drivers.size()
 		if light.visible:
 			var car := drivers[i]
-			light.position = car.position+car.transform.basis*Vector3(-0.62 if j%2 else 0.62,0.71,car.half_axis+car.radius-0.35)
+			var offset := car.radius*0.60*(-1 if j%2 else 1)
+			light.position = car.position+car.transform.basis*Vector3(offset,0.71,car.half_axis+car.radius-0.35)
 			light.rotation = Vector3(-0.205,car.heading+PI,0)
-			light.light_energy = 4.0*night
+			var fade := 1.0-smoothstep(25,40,car.pos.distance_to(game.pos)) if car!=game.riding else 1.0
+			light.light_energy = 4.0*night*fade

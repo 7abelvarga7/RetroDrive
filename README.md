@@ -28,9 +28,25 @@ Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --pat
 | F3 / F11 | Toggle the frame-rate and draw-call display / fullscreen. |
 | R | Recover at the current checkpoint. Chases restart at their staging areas. |
 
+## Controller
+
+Press a button or move a stick to switch to controller prompts. The layout uses Xbox button names. Keyboard and mouse remain available.
+
+| Input | Action |
+| --- | --- |
+| Left stick · RT · LT | Walk or steer, accelerate, brake or reverse |
+| A · B | Run on foot. In vehicles use A for the handbrake or a supply drop, B for installed nitro |
+| Y · X | Interact, board or leave a vehicle · use the vehicle utility or transfer items in the inventory |
+| Left stick click · right stick | Toggle crouch · aim or adjust altitude |
+| LB · RB | Tap LB to switch character or hold it and aim the right stick to select on the wheel. RB changes page |
+| D-pad ↑ ↓ ← → | Phone, inventory, enter property or use register, customs or bail |
+| Menu · View | Pause or open map |
+| Map | Left stick moves the pointer, right stick pans, LB/RB zoom, A sets GPS, X clears, Y switches maps, ↑ takes the bus, ↓ filters, B closes |
+| Menus | Left stick or D-pad navigates, A confirms, B returns. Use A/B for story choices |
+
 ## Island roads and water routes
 
-Press **M** to see the entire island chain. A cyan line follows the road network to your pin, with direct guidance for sea and air travel. The world grid covers 8.192 × 6.144 km including open sea. The new coastal routes alone measure about 43 km along their centerlines. The highlands, tidal flats and offshore keys stream in 128 m cells.
+Press **M** to see the entire island chain. A cyan line follows the road network to your pin, with direct guidance for sea and air travel. A claimed parking spot stays empty for at least three minutes of simulation time. It can refill only after you are more than 135 m away. The world grid covers 8.192 × 6.144 km including open sea. The new coastal routes alone measure about 43 km along their centerlines. The highlands, tidal flats and offshore keys stream in 128 m cells.
 
 - **Go straight to a new town** on foot before meeting Brian or while free roaming. Open **P → GPS**, cycle with the left and right arrows, pick **Sunset Key** or **Skyline**, press **Enter**, then **F** on the atlas. The bus sets you down by the covered parking spaces. Select the Key Lento pin to return to the trailers. Active jobs, pursuits and later Act 1 checkpoints disable the bus.
 - **Drive the coast** east through Bayside Vice to Coral Point. Follow the southern exit from the city toward Sunset Key for a chain of sea crossings. Head past Pinecrest Ridge to take the forest road to Skyline. Slow down on the steeper tracks or bring an off-roader.

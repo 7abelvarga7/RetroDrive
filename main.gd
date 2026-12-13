@@ -521,7 +521,6 @@ func _physics_process(dt: float) -> void:
 		campaign.update(self,dt)
 	missions.update(self,dt)
 	if missions.message != "" or (story and story.choosing): return
-	daylight.update(self,dt)
 	stream.update(self,dt)
 	layers.update(self,dt)
 	weather.update(self,dt)
@@ -614,6 +613,8 @@ func _physics_process(dt: float) -> void:
 			car.position.y += regions.elevation(car.pos,absf(car.forward().y)>0.66)
 	if riding:
 		pos = riding.pos
+	# Attach each cone to the current physics pose, including the collision response.
+	daylight.update(self,dt)
 	audio.motor(outcome == "" and riding != null,riding.velocity.length() if riding else 0,("jet" if riding.kind=="jet" else riding.category) if riding else "motor")
 	effects.update(dt)
 	follow(dt)
