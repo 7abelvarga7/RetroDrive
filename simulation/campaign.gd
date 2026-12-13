@@ -24,7 +24,7 @@ var victim := {}
 var gate := MeshInstance3D.new()
 
 func setup(g: Node) -> void:
-	passenger = g.people.spawn(22)
+	passenger = g.people.cast_member(22)
 	passenger.hide()
 	g.scene.add_child(passenger)
 	var m := preload("res://art/geometry.gd").new()
@@ -273,10 +273,10 @@ func update(g: Node,dt: float) -> void:
 			if not car or car.kind!="taxi" or car.velocity.length()>2: return
 			if leg==0: g.missions.notify(g,"PASSENGER ABOARD")
 		"medic":
-			if not car or car.kind!="ambulance": return
+			if not car or car.kind not in ["ambulance","medic"]: return
 			victim.down = 0
 		"fire":
-			if not car or car.kind!="firetruck": return
+			if not car or car.kind not in ["firetruck","brush"]: return
 			g.sandbox.quench(point())
 			g.motor_pool.action(g)
 		"vigilante":

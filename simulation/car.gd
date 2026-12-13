@@ -12,6 +12,7 @@ var disabled := 0.0
 var flat := false
 var door_open := false
 var flying := false
+var driver: Sprite3D
 var rotor: MeshInstance3D
 var kind: String
 var tint: int
@@ -34,18 +35,35 @@ var skid_sound := 0.0
 var pitch := 0.0
 var slide := 0.0
 var exhaust := 0.0
+var upper_deck := false
 var pilot := ""
 var path := PackedVector2Array()
 var cursor := 0
 var cooldown := 0.0
 var stuck := 0.0
 var blocked_time := 0.0
+var laden := 1.0
+var slip_factor := 1.0
+var brakes := false
+var dwell := 0.0
+var stop_index := 0
+var stop_list := PackedVector2Array()
 var collider: AnimatableBody3D
 
 func setup(bank: Fleet, model: String, at: Vector2, angle: float, paint: int) -> void:
+	if driver:
+		driver.free()
+		driver = null
 	fleet = bank
 	kind = model
 	category = Fleet.registry[kind].type
+	laden = float(Fleet.registry[kind].get("mass",1.0))
+	slip_factor = float(Fleet.registry[kind].get("drift",1.0))
+	blocked_time = 0
+	brakes = false
+	dwell = 0.0
+	stop_index = 0
+	stop_list.clear()
 	flying = category in ["plane","heli"]
 	flat = false
 	disabled = 0
@@ -60,6 +78,7 @@ func setup(bank: Fleet, model: String, at: Vector2, angle: float, paint: int) ->
 		add_child(rotor)
 	pos = at
 	heading = angle
+	upper_deck = Terrain.flyover(at)>0 and absf(cos(angle))>0.66
 	tint = paint
 	var spec: Array = Fleet.SPECS[kind]
 	radius = spec[0]*0.49
@@ -68,7 +87,7 @@ func setup(bank: Fleet, model: String, at: Vector2, angle: float, paint: int) ->
 	if collider:
 		collider.free()
 		collider = null
-	if Fleet.registry[kind].has("model"):
+	if Fleet.registry[kind].has("model") or kind=="metro":
 		collider = AnimatableBody3D.new()
 		collider.sync_to_physics = false
 		var shape := CollisionShape3D.new()
@@ -91,8 +110,9 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0, boos
 	var nose := forward()
 	var speed := nose.dot(velocity)
 	var plane := flying
-	var heavy := kind in ["tow","garbage","swat","ambulance"]
-	var grip := 2.15 if drift else (3.5 if plane else 13.5)
+	var heavy := laden>1.25 or kind in ["tow","garbage","swat","ambulance"]
+	brakes = drift or (speed*pedal< -0.3)
+	var grip := 2.15/slip_factor if drift else (3.5 if plane else 13.5)
 	if mods.has("DRIFT TIRES"): grip *= 0.72
 	if category=="boat": grip = 3.6
 	var previous_speed := speed
@@ -182,7 +202,7 @@ func tick(dt: float) -> void:
 			slide = 0.13
 			puff.emit(position+transform.basis.x*radius,Fleet.GOLD,0.26)
 	pos += velocity*dt
-	bounce -= (spring*90+bounce*9)*dt
+	bounce -= (spring*90+bounce*9)*dt/laden
 	spring += bounce*dt
 	if health <= 48:
 		exhaust -= dt
@@ -204,15 +224,28 @@ func tick(dt: float) -> void:
 			matte.albedo_color = Color("342942")
 			material_override = matte
 
+func _surface(at: Vector2) -> float:
+	if upper_deck: return Terrain.flyover(Vector2(576,at.y))+0.08
+	return Terrain.floor_level(at,true)
+
 func sync() -> void:
-	var level := 0.0 if category=="boat" else Terrain.floor_level(pos)
-	position = Vector3(pos.x,level+0.08+altitude+spring,pos.y)
+	# Choose the flyover at its ramps. Steering or spinning on the span must
+	# never switch level with the east-west traffic passing underneath.
+	var ramp := Terrain.flyover(pos)
+	if ramp<=0 or flying or category=="boat": upper_deck = false
+	elif ramp<0.6 and absf(forward().y)>0.55: upper_deck = true
+	var level := 0.08 if category=="boat" else _surface(pos)
 	var slope := Vector2.ZERO
-	if level>0.01 and altitude<0.3:
-		var along := forward()*1.5
-		var side := along.orthogonal()
-		slope.x = atan((Terrain.floor_level(pos-along)-Terrain.floor_level(pos+along))/3)
-		slope.y = atan((Terrain.floor_level(pos+side)-Terrain.floor_level(pos-side))/3)
+	if (level>0.13 or upper_deck) and altitude<0.3:
+		var reach := clampf((half_axis+radius)*0.62,0.56,2.9)
+		var along := forward()*reach
+		var side := forward().orthogonal()*radius*0.8
+		var front := _surface(pos+along)
+		var rear := _surface(pos-along)
+		slope.x = clampf(atan((rear-front)/(2*reach)),-0.39,0.39)
+		slope.y = clampf(atan((_surface(pos+side)-_surface(pos-side))/(1.6*radius)),-0.23,0.23)
+		level = maxf(level,minf(level+0.21,(rear+front)*0.5))
+	position = Vector3(pos.x,level+altitude+spring,pos.y)
 	rotation = Vector3(spring*0.45+pitch+slope.x,heading,tilt+slope.y)
 
 func sleeping() -> bool:

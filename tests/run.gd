@@ -19,6 +19,8 @@ func run() -> void:
 	root.add_child(game)
 	game.set_physics_process(false)
 	preload("res://tests/assets.gd").new().verify(game,check)
+	preload("res://tests/city.gd").new().verify(game,check)
+	preload("res://tests/streetlife.gd").new().verify(game,check)
 	check(game.regions.grammar.landmarks.size()==20 and game.regions.grammar.rules.size()==5,"district blocks")
 	check(game.regions.elevation(Vector2(576,0),true)==6 and game.regions.elevation(Vector2(576,0),false)==0,"two-level junction")
 	for side in [-1,1]:
@@ -197,6 +199,7 @@ func run() -> void:
 	pickup.heading = 0
 	game.pos = Game.Island.START
 	missions(game)
+	preload("res://tests/city.gd").new().impact(game,check)
 	game.free()
 	story_arc()
 	sandbox_checks()
@@ -423,6 +426,7 @@ func story_arc() -> void:
 	finish_lines(world)
 	world.leave()
 	world.pos = Arc.GRID + Vector2(0,-2)
+	check(world.nearest()==arc.pickup,"night grid pickup takes priority over public transit")
 	press(world,KEY_E)
 	arc.update(world,0.1)
 	finish_lines(world)

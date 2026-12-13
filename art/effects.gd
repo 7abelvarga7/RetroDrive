@@ -2,16 +2,24 @@ extends Node3D
 const Car := preload("res://simulation/car.gd")
 var live: Array[Dictionary] = []
 var cubes := {}
+var pool: Array[MeshInstance3D] = []
+
+func retire(node: MeshInstance3D) -> void:
+	node.hide()
+	node.mesh = null
+	pool.append(node)
 
 func particle(geometry: Mesh, at: Vector3, velocity: Vector3, life: float, falling: bool, size: Vector3) -> MeshInstance3D:
 	if live.size() >= 120:
-		live.pop_front().node.queue_free()
-	var node := MeshInstance3D.new()
+		retire(live.pop_front().node)
+	var node: MeshInstance3D = MeshInstance3D.new() if pool.is_empty() else pool.pop_back()
+	node.transform = Transform3D.IDENTITY
+	node.show()
 	node.mesh = geometry
 	node.position = at
 	node.scale = size
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
+	if not node.get_parent(): add_child(node)
 	live.append({"node":node,"v":velocity,"left":life,"life":life,"fall":falling,"size":size})
 	return node
 
@@ -43,7 +51,7 @@ func update(dt: float) -> void:
 		fx.left -= dt
 		if fx.left <= 0:
 			live.remove_at(i)
-			node.queue_free()
+			retire(node)
 			continue
 		node.position += fx.v*dt
 		if fx.fall:

@@ -54,6 +54,13 @@ Press **M** to see the entire island chain. A cyan line follows the road network
 - **Launch a boat** at one of the 19 light blue markers on the zoomed atlas. Use E beside a moored craft or swim up to it. Cross under the raised highway spans. A mini-sub can dive at the offshore wrecks.
 - **Race for $1,800** from **P → Contracts**. Coastal Express, Keys Marathon, Marsh Run and Ridge Ascent use road vehicles. Sky Islands starts at the airport and requires flight above 4 m. The approach timer gives you 15 minutes to reach the first marker. The race timer begins when you cross it.
 
+## City routes and scenery
+
+- Press **M** then **Space** for the Key Lento map. The orange lines show two bus circuits. Select a gold stop and press **F** or D-pad up while on foot to travel. The same stops appear at high atlas zoom. Pursuits and active jobs restrict travel.
+- Buses dwell at six stops. The traffic lights share a 38-second cycle with a pedestrian crossing interval. The train follows the rail curve using front and rear wheel positions.
+- Look for the two stepped promenades on the south beach, service courts behind the shops and the raised hairpins north of Pinecrest. The hospital entrance restores health while on foot with no wanted stars. The new paramedic and brush trucks support the existing rescue jobs.
+- Breakable bins, bags, wooden fences, barriers and beach furniture leave the collision grid on impact. Debris, pedestrians and unclaimed traffic reuse scene nodes. Foliage uses sharp-edged cutouts. Opaque pixels conceal actors at every camera distance.
+
 ## The Weight of No Chains
 
 1. **Brian's Ledger & Zero-Friction Highway** — Follow Dale's ice cream van to the north pier. Choose **1** for a $400 collection and two stars, or **2** to push the junk sedan off the pier and gain access to Mari's garage.
@@ -84,7 +91,7 @@ The safehouse costs $400. On the board, left/right changes the approach, up/down
 ## Free roam and saving
 
 - Jason has driving and combat bonuses. Mari gets faster gadget recovery and $75 upgrades instead of $100. Use the phone to locate a property, see skills, browse 23 contracts, or choose a radio station. Talk 88 uses synthesized sounds and captions.
-- The fleet has 86 entries including trailers. F toggles towing or trailer attachment, hydraulics, emergency vehicle utilities, or the mini-sub dive. Hold Shift with nitro installed. E in flight deploys the parachute. Modified vehicles are stored by model. Buy the safehouse for phone delivery on foot.
+- The fleet has 96 entries including trailers. F toggles towing or trailer attachment, hydraulics, emergency vehicle utilities, or the mini-sub dive. Hold Shift with nitro installed. E in flight deploys the parachute. Modified vehicles are stored by model. Buy the safehouse for phone delivery on foot.
 - Buy the auto shop, taxi depot, airboat dock or club at the counter. An operating business pays $150 every 90 seconds. If Chirp reports trouble, lose your wanted level and return to that counter.
 - The profile at **user://saves/leonida.json** saves every 15 seconds of play and at checkpoints. An existing Act 1 checkpoint migrates on the next save. Act 1 resumes at the story checkpoint. Later chapters preserve your position and current ride. Ambient traffic resets. The original two jobs remain available with **godot --path . -- --classic** from source.
 
@@ -113,7 +120,7 @@ godot --path . -s tests/display_benchmark.gd
 
 `data/asset_catalog.json` records source, scale and yaw. `art/catalog.gd` centres the true vertex bounds at ground level, applies nearest sampling and batches surfaces by texture. The forward axis is −Z, with a final half-turn for the +Z car simulation. Measured stock car widths range from 2.03 to 2.31 m. A shop doorway measures 1.85 × 2.55 m. The thrift and pawn shells measure 15.05 × 5.25 × 12.515 m including trim. Low Tide is 25.35 m wide. The brick modules use existing masonry textures because their original image files were missing.
 
-`world/landmarks.gd` registers the same wall sections in the driving grid and Godot physics. `art/civilian.gd` supplies ambient pedestrians and wanted officers. The original cast and mission logic remain separate. `art/vehicle_audio.gd` uses two synthesized idle variants with cylinder-specific pitch and shift profiles, separate heavy and motorbike clips, and separate player and roadside voices. The aircraft and watercraft retain their original audio.
+`world/landmarks.gd` registers the same wall sections in the driving grid and Godot physics. `art/civilian.gd` animates Jason, Mari, the story cast, pedestrians and officers on the same modular rigs. The leads retain their own outfits and hair. Open vehicles attach the driver to the suspension transform, with hand placement derived from the grips or wheel. Mission state remains independent of the animation rig. `art/vehicle_audio.gd` uses two synthesized idle variants with cylinder-specific pitch and shift profiles, separate heavy and motorbike clips, and separate player and roadside voices. The aircraft and watercraft retain their original audio.
 
 PSX Character Creator Free by heyheythere - https://heyheythere.itch.io/psx-character-creator - CC BY 4.0
 
@@ -121,8 +128,12 @@ PSX Character Creator Free by heyheythere - https://heyheythere.itch.io/psx-char
 
 ## Implementation
 
-The orthographic camera snaps its right and up coordinates to the 15-pixels-per-metre grid. The outline pass works at native resolution with four adjacent depth samples and a depth-derived normal change. Materials use three lighting bands. Fixed camera-facing foliage is batched by species and block, with cutout shadows. Static architecture uses chunked meshes with vertex colors. Cars share cached meshes by model, paint and missing panels. Sleeping cars skip integration, and a sweep along the highway limits collision pairs. Street lighting uses a pool of ten local lights plus six headlight beams.
+Regional walkers follow pavement circuits checked against the road network, walls and parking bays. Individual routines control their pace and stops. Key Lento uses its sidewalk graph and timed crossings. Structural variations in `world/frontage.gd` are seeded by the address, so the same shop or house keeps its layout when its cell reloads. Tree crowns are checked against building footprints before registering trunk collisions.
+
+The road surface queries in `world/terrain.gd` interpolate the same deck triangles used for the mesh. Bayside's upper road is selected at the ramps and stored separately from steering direction. The regression tests in `tests/streetlife.gd` run as part of the headless suite.
+
+The orthographic camera snaps its right and up coordinates to the active pixel grid, with 15 pixels per metre on foot and speed-dependent zoom while driving. The outline pass works at native resolution with four adjacent depth samples and a depth-derived normal change. Materials use three lighting bands. Fixed camera-facing foliage is batched by species and block, with cutout shadows. Static architecture uses chunked meshes with vertex colors. Cars share cached meshes by model, paint and missing panels. Sleeping cars skip integration, and a sweep along the highway limits collision pairs. Street lighting uses seven pooled lights, an emergency beacon and six headlight beams. Signal lenses and vehicle lights use instanced meshes.
 
 Run `godot --headless --path . -s tests/atlas.gd` to redraw the travel chart in `.godot/islands/LEONIDA-Atlas.png` from the game data.
 
-The mission script and color palettes are JSON. All meshes, sprite sheets, portraits, lettering and audio are generated in GDScript. The source tree contains no imported image, model, sound or font files.
+The mission script and color palettes are JSON. GDScript generates the original geometry, sprite sheets, portraits, lettering and synthesized sound. The asset catalog and engine audio bank extend these systems.

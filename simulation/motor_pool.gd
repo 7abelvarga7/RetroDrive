@@ -150,7 +150,7 @@ func action(g: Node) -> void:
 						g.story.breach(g,i)
 						return
 			g.missions.notify(g,"HITCH" if hook(g,car) else "NO LOAD IN RANGE")
-		"firetruck":
+		"firetruck","brush":
 			g.audio.play("spray",-14)
 			var target := car.pos+car.forward()*8
 			g.sandbox.quench(target)
@@ -163,11 +163,11 @@ func action(g: Node) -> void:
 				if npc.pos.distance_to(target)<6:
 					npc.down = 2
 					npc.pos += car.forward()*2
-		"ambulance","news":
+		"ambulance","medic","news":
 			g.audio.play("siren")
 			for npc: Dictionary in g.traffic.walkers:
 				if npc.pos.distance_to(car.pos)>13: continue
-				if car.kind=="ambulance": npc.down = 0
+				if car.kind in ["ambulance","medic"]: npc.down = 0
 				else:
 					npc.fear = 2
 					npc.escape = car.pos.direction_to(npc.pos)
@@ -236,10 +236,6 @@ func update(g: Node,dt: float) -> void:
 		if car.position.distance_to(hitch.position)>0.2:
 			cables.look_at(hitch.position+Vector3.UP)
 			cables.scale.z = car.position.distance_to(hitch.position)
-	if car.category in ["bike","quad"]:
-		g.player.visible = true
-		g.People.pose(g.player,car.pos,car.forward(),0,g.clock)
-		g.player.position.y += car.altitude+0.51
 	if car.flying: return
 	if car.altitude<=0:
 		for ramp: Vector2 in g.regions.RAMPS:

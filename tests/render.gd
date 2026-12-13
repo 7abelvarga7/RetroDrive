@@ -159,6 +159,10 @@ func occlusion(game: Game) -> void:
 	var player_shadow := game.player.cast_shadow
 	car.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	game.player.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var body_shadows := {}
+	for part: MeshInstance3D in game.player.find_children("*","MeshInstance3D",true,false):
+		body_shadows[part] = part.cast_shadow
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	game.People.pose(game.player,game.pos+Vector2(1.7,-1.7),Vector2.DOWN,0,0)
 	var wall := MeshInstance3D.new()
 	var panel := BoxMesh.new()
@@ -168,7 +172,14 @@ func occlusion(game: Game) -> void:
 	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	game.scene.add_child(wall)
 	wall.transform = Transform3D(game.camera.basis,game.ground(game.pos)+game.camera.basis.z*8)
-	for covered in [false,true]:
+	for cover: String in ["open","wall","banyan"]:
+		var covered := cover!="open"
+		if cover=="banyan":
+			# Put a dense part of the actual crown in front of both actors.
+			wall.material_override = null
+			wall.mesh = game.island.vegetation.mesh_for("banyan")
+			wall.position -= game.camera.basis.y*7.5
+			wall.scale = Vector3.ONE*60
 		wall.visible = covered
 		car.hide()
 		game.player.hide()
@@ -177,16 +188,17 @@ func occlusion(game: Game) -> void:
 			actor.show()
 			var result := await _center_frame(game)
 			if (background==result)!=covered:
-				push_error("Unexpected visibility for "+actor.name+" covered="+str(covered))
+				push_error("Unexpected visibility for "+actor.name+" cover="+cover)
 				failed = true
 			actor.hide()
 	game.player.cast_shadow = player_shadow
+	for part: MeshInstance3D in body_shadows: part.cast_shadow = body_shadows[part]
 	game.player.show()
 	game.hud.show()
 	game.cars.erase(car)
 	car.free()
 	wall.free()
-	print("Occlusion compared player and car against open and covered backgrounds")
+	print("Occlusion compared player and car against open, wall and banyan backgrounds")
 
 func story_views() -> void:
 	var game: Game = Scene.instantiate()

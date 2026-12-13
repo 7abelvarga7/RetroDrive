@@ -60,16 +60,19 @@ func _parking(r: RefCounted,p: Vector2,name: String,i: int) -> void:
 
 func _house(r: RefCounted,p: Vector2,id: int,i: int) -> void:
 	buildings += 1
-	var paint: Color = STUCCO[i%5]
-	var roof: Color = TILE[i%3]
+	var seed_id := posmod(hash(Vector2i(p)),999983)
+	var paint := preload("res://world/frontage.gd").wash(STUCCO[(i+seed_id)%5],seed_id)
+	var roof := preload("res://world/frontage.gd").wash(TILE[(seed_id/3)%3],seed_id/9)
+	var entry := 4.0*((seed_id/31)%3-1)
 	var floors := (3+i%6) if id==1 else (1+i%2)
-	if id==4: paint = Color("a76447")
+	if id==4: paint = paint.lerp(Color("a76447"),0.66)
 	var h := floors*3.1
 	r.box(p,0.034,18,0.07,17,DECK if id==2 else r.CONCRETE)
 	r.wall(p,13.5,h,10,paint)
 	for level in floors:
 		var y := level*3.1+1.54
 		for x in [-4,0,4]:
+			if level==0 and x==entry: continue
 			r.box(p+Vector2(x,0),y,2.4,1.7,10.08,r.GLASS)
 			r.box(p+Vector2(x,0),y-0.18,2.28,0.11,10.16,NIGHT)
 		r.box(p,y,13.6,1.54,6,r.GLASS)
@@ -78,14 +81,14 @@ func _house(r: RefCounted,p: Vector2,id: int,i: int) -> void:
 		if id==1:
 			r.box(p+Vector2(0,5.45),y-1.21,13.7,0.27,1.2,r.CONCRETE)
 			r.box(p+Vector2(0,6),y-0.52,13.7,0.18,0.13,r.TEAL)
-	r.box(p+Vector2(0,5.24),1.3,1.72,2.61,0.45,roof)
-	r.box(p+Vector2(0,5.65),2.71,6,0.23,2.1,roof)
+	r.box(p+Vector2(entry,5.24),1.3,1.72,2.61,0.45,roof)
+	r.box(p+Vector2(entry,5.65),2.71,6 if entry==0 else 4,0.23,2.1,roof)
 	if id==1:
 		r.box(p,h+0.4,14,0.82,11,r.CONCRETE)
 		r.box(p,h+0.8,14.3,0.15,11.3,r.LIT)
-		r.box(p,h+1.5,6,1.45,4,roof)
+		r.box(p+Vector2(entry*0.65,-1.3),h+1.5,6,1.45,4,roof)
 	else:
-		r.box(p,h+1.1,15.2,2.3,12.4,roof,Basis.IDENTITY,Vector2(0.76,0.08))
+		r.box(p,h+1.1,15.2,2.3,12.4,roof,Basis.IDENTITY,Vector2(0.76,0.08) if seed_id%2 else Vector2(0.12,0.83))
 		r.box(p+Vector2(4,-2),h+1.78,1.1,1.67,1,paint)
 		for x in [-6,6]: r.box(p+Vector2(x,6.8),0.55,3,1.1,1.9,Color("4b834d"))
 	for x in [-9,9]:

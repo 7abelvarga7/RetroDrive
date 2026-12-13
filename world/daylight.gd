@@ -55,12 +55,14 @@ func update(game: Node,dt: float) -> void:
 	var height := -cos(TAU*seconds/DAY)
 	night = 1-smoothstep(-0.31,0.08,height)
 	sunset = 1-smoothstep(0.0,0.45,absf(height-0.075))
-	var sunlight := Color.WHITE.lerp(Color("ffb77c"),sunset).lerp(Color("8b85de"),night)
+	var sunrise := seconds<DAY/2
+	var low := Color("ffcb98") if sunrise else Color("ff8b9a")
+	var sunlight := Color("fff9e7").lerp(low,sunset).lerp(Color("9184e4"),night)
 	game.camera.environment.background_energy_multiplier = lerpf(0.88,0.025,night)*(1-0.45*game.weather.rain)
 	game.camera.environment.background_color = sunlight
 	game.fleet.catalog.daylight(night,sunset,seconds,game.weather.rain)
 	game.sun.light_color = sunlight
-	game.sun.light_energy = lerpf(1.0,0.52,night)
+	game.sun.light_energy = lerpf(1.0,0.52,night)*(1-0.22*game.weather.rain+game.weather.flash*0.19)
 	# Keep shadow texels stable while the daylight palette changes.
 	water.set_shader_parameter("sunset",sunset)
 	water.set_shader_parameter("night",night)
@@ -100,14 +102,42 @@ func update(game: Node,dt: float) -> void:
 			lamp.light_energy = move_toward(lamp.light_energy,2.25*night,dt*9)
 	align_headlights(game)
 
+# Clip the spill against solid facades using the existing spatial index.
+# Use the parcel's actual orientation, rather than its larger axis-aligned bounds.
+static func beam_range(island: Node,origin: Vector2,dir: Vector2) -> float:
+	var reach := 15.0
+	var cell := Vector2i.MAX
+	for step in 5:
+		var key := Vector2i(((origin+dir*step*3.75)/16).floor())
+		if key==cell: continue
+		cell = key
+		for rect: Rect2 in island.cells.get(key,[]):
+			var p := origin
+			var v := dir
+			var box := rect
+			if island.oriented.has(rect):
+				var entry: Array = island.oriented[rect]
+				p = entry[0]*origin
+				v = entry[0].basis_xform(dir)
+				box = entry[1]
+			if minf(box.size.x,box.size.y)<1.5: continue
+			if absf(v.x)<0.00001: v.x = 0.00001
+			if absf(v.y)<0.00001: v.y = 0.00001
+			var a := (box.position-p)/v
+			var b := (box.end-p)/v
+			var start := maxf(minf(a.x,b.x),minf(a.y,b.y))
+			var end := minf(maxf(a.x,b.x),maxf(a.y,b.y))
+			if end>=maxf(start,0): reach = minf(reach,maxf(0.35,start+0.64))
+	return reach
+
 func align_headlights(game: Node) -> void:
 	var drivers: Array[Car] = []
 	if night > 0.08:
-		if game.riding:
+		if game.riding and not game.riding.wreck and not game.riding.flying:
 			drivers.append(game.riding)
 		var nearby: Array[Car] = []
 		for car: Car in game.cars:
-			if car!=game.riding and not car.pilot.is_empty() and car.visible and car.pos.distance_squared_to(game.pos)<1600:
+			if car!=game.riding and not car.wreck and not car.flying and not car.pilot.is_empty() and car.visible and car.pos.distance_squared_to(game.pos)<1600:
 				nearby.append(car)
 		nearby.sort_custom(func(a: Car,b: Car) -> bool: return a.pos.distance_squared_to(game.pos)<b.pos.distance_squared_to(game.pos))
 		for car in nearby:
@@ -119,8 +149,22 @@ func align_headlights(game: Node) -> void:
 		light.visible = i < drivers.size()
 		if light.visible:
 			var car := drivers[i]
-			var offset := car.radius*0.60*(-1 if j%2 else 1)
-			light.position = car.position+car.transform.basis*Vector3(offset,0.71,car.half_axis+car.radius-0.35)
-			light.rotation = Vector3(-0.205,car.heading+PI,0)
+			var mount := Car.Fleet.lens(car.kind)
+			if j%2: mount.x *= -1
+			if car.category=="bike" and j%2:
+				light.hide()
+				continue
+			light.transform = car.transform*Transform3D(Basis(Vector3.UP,PI)*Basis(Vector3.RIGHT,-0.29),mount)
+			var origin := Vector2(light.position.x,light.position.z)
+			var reach := 15.0 if car.upper_deck else beam_range(game.island,origin,car.forward())
+			light.spot_range = reach
+			light.spot_angle = 32 if car.category=="bike" else 29
+			# The visible near-field taper overlaps the projected light's first pool.
+			if light.get_child_count():
+				var shaft := light.get_child(0) as MeshInstance3D
+				var length := minf(4.7,reach*0.83)
+				shaft.scale = Vector3(length*0.24,length,length*0.135)
+				shaft.position.z = -length*0.5
 			var fade := 1.0-smoothstep(25,40,car.pos.distance_to(game.pos)) if car!=game.riding else 1.0
-			light.light_energy = 4.0*night*fade
+			light.light_energy = (5.9 if car.category=="bike" else 3.25)*night*fade
+			if light.get_child_count(): light.get_child(0).visible = night*fade>0.17

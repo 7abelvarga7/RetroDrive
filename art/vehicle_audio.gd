@@ -70,7 +70,7 @@ func change(car: Car) -> void:
 	vehicle = 0
 	if not car: return
 	vehicle = car.get_instance_id()
-	heavy = car.category=="truck" or car.kind in ["van","tow","swat","ambulance","garbage","firetruck"]
+	heavy = car.category=="truck" and car.kind not in ["surf","patrol4"] or car.kind in ["van","tow","swat","ambulance","garbage","firetruck"]
 	bike = car.category in ["bike","quad"]
 	cylinders = int(car.fleet.registry[car.kind].get("cylinders",8 if car.category=="exotic" else (6 if car.kind in ["taxi","pickup","suv","cruiser"] else 4)))
 	idle = "truck_idle" if heavy else ("motorbike_rev" if bike else "idle_loop")
@@ -98,7 +98,10 @@ func honk(game: Node) -> void:
 	event("truck_horn" if heavy else "horn",-14)
 	for npc: Dictionary in game.traffic.walkers:
 		var offset: Vector2 = npc.pos-game.pos
-		if offset.length_squared()<95 and npc.down<=0:
+		if offset.length_squared()<95 and npc.down<=0 and not npc.get("off_shift",false):
+			if game.riding.velocity.length_squared()<9 and int(npc.sprite.get_meta("variant",0))%3==0:
+				npc.greeting = 1.12
+				continue
 			npc.fear = 0.79
 			npc.escape = offset.normalized()
 
@@ -132,6 +135,7 @@ func update(game: Node,dt: float,throttle: float) -> void:
 	engine.volume_db = move_toward(engine.volume_db,gain,dt*36)
 	if heavy and last_speed>1.0 and speed<=1.0: event("air_brake",-12)
 	if previous_load>0.7 and load_factor<0.2 and car.mods.has("TURBO") and speed>14: event("turbo_blowoff",-13)
+	if shift_lock>0.1: engine.pitch_scale *= 1.0-0.12*sin(PI*minf(1.0,shift_lock/0.31))
 	if previous_load<0.15 and load_factor>0.8 and startup<=0 and not bike and cylinders:
 		if speed<1.8: event("rev",-25,pitch)
 		elif speed<8: event("accelerate",-24,pitch)
@@ -170,7 +174,7 @@ func _traffic(game: Node,dt: float) -> void:
 			voice.position = Vector3(view.x,view.y*0.56,-3-absf(view.y)*0.75)
 	if pass_lock>0 and traffic_lock>0: return
 	for car: Car in game.cars:
-		if car.pilot not in ["traffic","coast"] or car.pos.distance_squared_to(game.pos)>350: continue
+		if car.pilot not in ["traffic","coast","line","response"] or car.pos.distance_squared_to(game.pos)>350: continue
 		var approach: Vector2 = game.pos-car.pos
 		if pass_lock<=0 and car.velocity.length()>6 and car.velocity.dot(approach)>3 and absf(car.forward().cross(approach))<8:
 			_play_at(roadside[0],car,"drive_by" if car.velocity.length()<14 else "race_pass",-24)

@@ -63,31 +63,90 @@ func spawn(id: int) -> Sprite3D:
 	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	return sprite
 
+func cast_member(id: int) -> Sprite3D:
+	var actor := civilian(id,"cast")
+	style_actor(actor,id,0,0)
+	return actor
+
+static func style_actor(actor: Sprite3D,id: int,look: int,hair: int) -> void:
+	var colors_for_actor := palette(id)
+	var clothes := palette(look if look else id)
+	for key in ["shirt","pants","shoes"]: colors_for_actor[key] = clothes[key]
+	if hair: colors_for_actor.hair = palette(id+hair).hair
+	var style := {"palette":colors_for_actor,"hair":hair,"look":look}
+	if actor.get_meta("variant")==id and actor.get_meta("style",{})==style: return
+	actor.set_meta("variant",id)
+	actor.set_meta("style",style)
+	var old := actor.get_node_or_null("Civilian")
+	if old: old.free()
+
+static func rig_for(sprite: Sprite3D) -> Civilian:
+	var rig := sprite.get_node_or_null("Civilian") as Civilian
+	if not rig:
+		rig = Civilian.new()
+		rig.name = "Civilian"
+		sprite.add_child(rig)
+		rig.configure(sprite.get_meta("catalog"),sprite.get_meta("variant"),sprite.get_meta("role"),sprite.get_meta("style",{}))
+	return rig
+
 static func pose(sprite: Sprite3D, pos: Vector2, direction: Vector2, speed: float, clock: float, aiming := false, fallen := false) -> void:
-	if sprite.has_meta("role"):
-		sprite.position = Vector3(pos.x,Terrain.floor_level(pos)+0.025,pos.y)
-		if not sprite.visible: return
-		var rig := sprite.get_node_or_null("Civilian") as Civilian
-		if not rig:
-			rig = Civilian.new()
-			rig.name = "Civilian"
-			sprite.add_child(rig)
-			rig.configure(sprite.get_meta("catalog"),sprite.get_meta("variant"),sprite.get_meta("role"))
-		var action: String = sprite.get_meta("gesture","")
-		if fallen and action!="hit": action = "death"
-		rig.animate(direction,speed,clock,action)
-		return
 	var projected := direction.rotated(PI/4.0) * Vector2(1,0.57735)
 	var column := posmod(roundi(projected.angle()*8/PI),16)
 	var row := 0
 	if speed > 0.1:
 		row = (5 if speed > 4.0 else 1) + int(clock * (12 if speed > 4.0 else 8)) % 4
-	if aiming:
-		row = 10
-	if fallen:
-		row = 9
+	if aiming: row = 10
+	if fallen: row = 9
 	sprite.frame = row*16 + column
-	sprite.position = Vector3(pos.x,0.12+Terrain.floor_level(pos),pos.y)
+	if sprite.has_meta("role"):
+		sprite.transform = Transform3D(Basis.IDENTITY,Vector3(pos.x,Terrain.floor_level(pos)+0.04,pos.y))
+		if not sprite.visible: return
+		var action: String = sprite.get_meta("gesture","")
+		if fallen and action!="hit": action = "death"
+		rig_for(sprite).animate(direction,speed,clock,action,aiming and not fallen)
+	else:
+		sprite.position = Vector3(pos.x,0.12+Terrain.floor_level(pos),pos.y)
+
+# Seat coordinates are local to the chassis, including its suspension and bank.
+const SEATS := {
+	"vela":Vector3(0.4,0.31,-0.125), "roadster":Vector3(0.41,0.32,-0.275), "convertible":Vector3(0.41,0.32,-0.275),
+	"sunliner":Vector3(0.36,0.12,-0.24), "coral":Vector3(0.36,0.12,-0.24),
+	"breeze":Vector3(-0.22,0.28,0.18), "lagoon":Vector3(0,0.382,-0.145),
+	"rio":Vector3(0,0.48,-0.18), "atv":Vector3(0,0.49,-0.22)
+}
+
+static func seat(actor: Sprite3D,car: Node3D,clock: float,local: bool) -> void:
+	var offset: Vector3 = SEATS.get(car.kind,Vector3(0,0.47,-0.22))
+	actor.transform = Transform3D(Basis.IDENTITY,offset)
+	if not local: actor.transform = car.transform*actor.transform
+	var rig := rig_for(actor)
+	rig.rotation.y = 0
+	rig.animate(Vector2.DOWN,0,clock,"sit")
+	var grip := Vector3(0.18,1.04,0.27)
+	match car.kind:
+		"rio": grip = Vector3(0.41,1.31,0.35)
+		"lagoon": grip = Vector3(0.407,1.11,0.58)
+		"breeze": grip = Vector3(0.14,0.95,0.57)
+		"coral","sunliner": grip = Vector3(0.154,0.86,0.29)
+		"atv": grip = Vector3(0.36,1.14,0.37)
+		_:
+			if car.category=="bike": grip = Vector3(0.285,1.05,0.39)
+	rig.drive_pose(grip-Vector3(0,offset.y,offset.z),car.category=="bike" or car.kind=="atv")
+
+func drivers(game: Node) -> void:
+	for car: Node in game.cars:
+		var open: bool = car.category=="bike" or SEATS.has(car.kind)
+		var active: bool = open and not car.wreck and not car.pilot.is_empty() and car.visible
+		if car==game.riding:
+			game.player.visible = active
+			if active: seat(game.player,car,game.clock,false)
+		var ai: bool = active and car!=game.riding and car.pos.distance_squared_to(game.pos)<1800
+		if ai and not car.driver:
+			car.driver = civilian(20+car.tint%8)
+			car.add_child(car.driver)
+		if car.driver:
+			car.driver.visible = ai
+			if ai: seat(car.driver,car,game.clock,true)
 
 func rect(im: Image, x: int, y: int, w: int, h: int, col: Color) -> void:
 	im.fill_rect(Rect2i(x-1,y-1,w+2,h+2),INK)

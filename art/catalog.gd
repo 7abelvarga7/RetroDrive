@@ -90,6 +90,11 @@ func _read(id: String) -> Array:
 			xf = parent.transform*xf
 			label += "/"+str(parent.name)
 			parent = parent.get_parent()
+		# The display limo ships with a separate red carpet and two edge strips.
+		# Exclude the entire display before computing the vehicle pivot.
+		if id=="stretch-limousine" and "redcarpet" in label.to_lower():
+			piece.mesh = null
+			continue
 		xf = Transform3D(axis,Vector3.ZERO)*xf
 		for i in mesh.get_surface_count():
 			var mat := piece.get_active_material(i) as BaseMaterial3D
@@ -107,7 +112,7 @@ func _read(id: String) -> Array:
 	if "/vehicles/" in spec[0]: surfaces[id] = parts
 	return parts
 
-func model(id: String,paint := Color.WHITE,lost := 0,single := -1) -> ArrayMesh:
+func model(id: String,paint := Color.WHITE,lost := 0,single := -1,trim := "") -> ArrayMesh:
 	var car := paint!=Color.WHITE
 	if not car and models.has(id): return models[id]
 	var batches := {}
@@ -127,7 +132,11 @@ func model(id: String,paint := Color.WHITE,lost := 0,single := -1) -> ArrayMesh:
 			elif "door" in label: panel = 2 if "_l" in label or "_fl" in label else 3
 			if single>=0 and panel!=single: continue
 			if single<0 and panel>=0 and panel<lost: continue
-			if "taillight" in label or "tail_light" in label or "brake_light" in label or tag=="fire" or (tag=="paintred" and id not in ["red-wedge-sports-car","low-poly-hatchback"]):
+			if tag in ["lightred","lightblue"]:
+				color.a = 0.38
+			elif id in ["low-poly-ambulance","brush-fire-truck","inflatable-rescue-boat"] and tag in ["paintred","paintyellow","paintorange","fire"]:
+				color.a = 1.0
+			elif "taillight" in label or "tail_light" in label or "brake_light" in label or tag=="fire" or (tag=="paintred" and id in ["pastel-mini-ev","pearl-white-minivan"]):
 				color = Color(1,0.09,0.16,0.28)
 			elif "headlight" in label or "headlamp" in label or tag in ["headlight","lampglow"]:
 				color = Color(1,0.95,0.76,0.16)
@@ -141,6 +150,35 @@ func model(id: String,paint := Color.WHITE,lost := 0,single := -1) -> ArrayMesh:
 		elif texture: color *= Color("f7f4f2")
 		if not batches.has(texture): batches[texture] = Batch.new()
 		batches[texture].add(part[1],xf,color)
+	if single<0 and trim in ["surf","sunliner"]:
+		var detail := preload("res://art/geometry.gd").new()
+		var aqua := Color("2fc5ba")
+		var cream := Color("fff2c5")
+		var dark := Color("22263e")
+		if trim=="surf":
+			# Two strapped boards, staggered in the bed with kicked-up noses.
+			for side: int in [-1,1]:
+				var x := 0.31*side
+				var z := -1.28+side*0.08
+				var tint := aqua if side<0 else Color("ff724a")
+				for section in [[-0.91,0.25,0.22,0.07],[-0.66,0.48,0.31,0.025],[-0.02,0.55,1.0,0.0],[0.62,0.44,0.29,0.02],[0.85,0.22,0.18,0.04]]:
+					detail.box(Vector3(x,1.32+section[3],z+section[0]),Vector3(section[1],0.12,section[2]),tint)
+				detail.box(Vector3(x,1.39,z),Vector3(0.064,0.028,1.68),cream)
+			for z in [-1.82,-0.78]:
+				detail.box(Vector3(0,1.22,z),Vector3(1.89,0.12,0.14),dark)
+				detail.box(Vector3(0,1.43,z),Vector3(1.27,0.05,0.098),dark)
+				for side in [-1,1]: detail.box(Vector3(side*0.62,1.34,z),Vector3(0.055,0.21,0.097),dark)
+		else:
+			for side: int in [-1,1]:
+				for post in [-1,1]:
+					detail.box(Vector3(side*0.43+post*0.19,1.044,-0.62),Vector3(0.079,0.49,0.089),cream)
+				detail.box(Vector3(side*0.43,1.29,-0.62),Vector3(0.44,0.08,0.09),cream)
+				detail.box(Vector3(side*0.58,0.89,-1.83),Vector3(0.07,0.26,0.18),dark)
+			detail.box(Vector3(0,1.024,-1.83),Vector3(1.73,0.075,0.22),dark,Basis.IDENTITY,Vector2(0.96,0.87))
+			detail.box(Vector3(0,1.064,-1.87),Vector3(1.63,0.02,0.049),aqua)
+		# Both donor meshes use a single vertex-colour surface.
+		var body: Batch = batches.values()[0]
+		body.add(detail.build(ink(null)).surface_get_arrays(0),Transform3D.IDENTITY,Color.WHITE)
 	var result := ArrayMesh.new()
 	for texture: Variant in batches: batches[texture].finish(result,ink(texture))
 	if not car: models[id] = result

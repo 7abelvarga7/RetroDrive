@@ -2,6 +2,11 @@ extends RefCounted
 const Car := preload("res://simulation/car.gd")
 const People := preload("res://art/people.gd")
 const Island := preload("res://world/island.gd")
+const Junctions := preload("res://simulation/junctions.gd")
+const Regions := preload("res://world/regions.gd")
+var junctions := Junctions.new()
+var spare: Array[Sprite3D] = []
+var recovery := 0.0
 var allow_diner_stops := false
 var fearful := false
 var dining: Array[Car] = []
@@ -73,20 +78,66 @@ func populate(game: Node) -> void:
 	for i in 40:
 		var a: Vector2 = nodes[(i*7)%nodes.size()]
 		var b: Vector2 = sidewalks[a][rng.randi()%sidewalks[a].size()]
-		var sprite: Sprite3D = game.people.civilian(i+1,"visitor" if i<5 else ("beach" if i<12 else "street"))
-		game.scene.add_child(sprite)
+		var sprite: Sprite3D = acquire(game,i+1,"visitor" if i<5 or i in [18,19] else ("beach" if i<12 or i in [16,17] else "street"))
 		var p := a.lerp(b,rng.randf())
+		if a.distance_to(b)<=20: p = a
 		walkers.append({"sprite":sprite,"pos":p,"last":a,"next":b,"fear":0.0,"down":0.0,"speed":rng.randf_range(1.1,2.1)})
 		sprite.visible = p.distance_squared_to(game.pos)<1800
-		if i in [12,13]:
-			var seat := Vector2(-95 if i==12 else 105,25.05)
+		if i in range(12,20):
+			var seat: Vector2 = [Vector2(-95,25.05),Vector2(105,25.05),Vector2(-84,-11.9),Vector2(84,11.9),
+				Vector2(-32,Island.south(-31)-8),Vector2(32,Island.south(33)-8),Vector2(-18,-16),Vector2(-16.7,-16)][i-12]
+			if i>=18: walkers.back().chat = Vector2.RIGHT if i==18 else Vector2.LEFT
 			walkers.back().pos = seat
 			walkers.back().seat = true
 			sprite.set_meta("gesture","sit")
 			p = seat
 		People.pose(sprite,p,b-a,1.0,0.0)
 
+	junctions.setup(game)
+	junctions.deploy(game)
+
+func acquire(game: Node,id: int,role := "street") -> Sprite3D:
+	for actor in spare:
+		if actor.get_meta("role")==role and actor.get_meta("variant")==id:
+			spare.erase(actor)
+			actor.show()
+			return actor
+	var actor: Sprite3D = game.people.civilian(id,role)
+	game.scene.add_child(actor)
+	return actor
+
+func recycle(actor: Sprite3D) -> void:
+	actor.hide()
+	actor.set_meta("gesture","")
+	if spare.size()<24: spare.append(actor)
+	else: actor.queue_free()
+
+func eject(game: Node,car: Car) -> void:
+	var side := car.forward().orthogonal()
+	var p: Vector2 = game.island.resolve(car.pos+side*(car.radius+0.7),0.24,car.pos)
+	var actor := acquire(game,20+car.tint%8)
+	walkers.append({"pos":p,"last":p,"next":p+side*7,"patrol":true,"sprite":actor,"ttl":9.0,
+		"fear":1.5,"escape":side,"down":0.0,"speed":2.2,"resist":0.57 if car.tint%4==1 else 0.0})
+	People.pose(actor,p,side,4.8,game.clock)
+	car.door_open = false
+	car.dwell = 0.0
+
+static func _bypass(car: Car,obstacle: Car,cars: Array[Car]) -> Vector2:
+	var f := car.forward()
+	for side in [f.orthogonal(),-f.orthogonal()]:
+		var pass_at: Vector2 = obstacle.pos+side*(car.radius+obstacle.radius+0.7)
+		if not Regions.streets.on_grid(pass_at) and not (absf(pass_at.x)<155 and absf(pass_at.y)<7): continue
+		var clear := true
+		for other in cars:
+			if other==car or other==obstacle: continue
+			if Geometry2D.get_closest_point_to_segment(pass_at,other.pos,other.pos+other.velocity*1.2).distance_to(pass_at)<4.8:
+				clear = false
+				break
+		if clear: return car.pos.direction_to(pass_at+f*0.4)
+	return Vector2.ZERO
+
 static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, loop := true) -> void:
+	var obeying_stop := target_speed<0.5
 	var path := car.path
 	if path.is_empty() or car.wreck or car.health <= 0:
 		return
@@ -106,7 +157,7 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 		target_speed = minf(target_speed,sqrt(6.2*6.2+16*to_curve))
 	var f := car.forward()
 	# Scripted chases intentionally close the gap for contact beats.
-	var ambient := car.pilot in ["traffic","coast"]
+	var ambient := car.pilot in ["traffic","coast","line","response"]
 	for other in cars:
 		if other == car or other.altitude > 1.5 or absf(other.position.y-car.position.y)>2.3:
 			continue
@@ -123,6 +174,12 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 			if range_ahead>0 and absf(d.cross(f))<1.95:
 				target_speed = minf(target_speed,maxf(0,(range_ahead-5.4)*2.1))
 		elif range_ahead>0 and absf(d.cross(f))<car.radius+other.radius+0.18:
+			if other.wreck and range_ahead<12:
+				var around := _bypass(car,other,cars)
+				if around!=Vector2.ZERO:
+					dir = around
+					target_speed = minf(target_speed,4.0)
+					continue
 			var length := car.half_axis+car.radius+other.radius+other.half_axis*absf(f.dot(other.forward()))
 			var gap := maxf(0,range_ahead-length-0.86)
 			var lead := maxf(0,other.velocity.dot(f))
@@ -130,7 +187,7 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 	var delta := wrapf(atan2(dir.x,dir.y)-car.heading,-PI,PI)
 	if absf(delta) > 0.19:
 		target_speed = minf(target_speed,5.2)
-	car.blocked_time = car.blocked_time+dt if ambient and target_speed<0.45 and car.velocity.length()<0.6 else 0.0
+	car.blocked_time = car.blocked_time+dt if ambient and not obeying_stop and target_speed<0.45 and car.velocity.length()<0.6 else 0.0
 	car.stuck = car.stuck+dt if (not ambient or target_speed>0.5) and car.velocity.length()<0.42 else 0.0
 	if car.stuck > 3.0 and loop:
 		car.cursor = (car.cursor+1)%path.size()
@@ -138,11 +195,101 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 		car.velocity = -f*2.5
 		return
 	car.heading += clampf(delta,-dt*1.88,dt*1.88)
+	car.brakes = target_speed<car.velocity.length()-0.08 or target_speed<0.1
 	var accel := 14.0 if target_speed < car.velocity.length() else 8.0
 	var speed := move_toward(car.velocity.length(),target_speed,accel*dt)
 	car.velocity = car.forward()*speed
 
+# Pace and stops belong to a walker, independent of traffic's route RNG.
+func _stride(npc: Dictionary,dt: float) -> float:
+	if npc.has("destination"): return npc.speed
+	if not npc.has("rhythm"):
+		var rhythm := RandomNumberGenerator.new()
+		rhythm.seed = hash([npc.last,npc.next,npc.sprite.get_meta("variant",0)])
+		npc.rhythm = rhythm
+		npc.pace = npc.speed
+		npc.stride = npc.speed
+		npc.pause = 0.0
+		npc.activity = ""
+		npc.change_in = rhythm.randf_range(1.2,4.5)
+	var rng_walk: RandomNumberGenerator = npc.rhythm
+	npc.pause = maxf(0,npc.pause-dt)
+	npc.change_in -= dt
+	if npc.fear>0 or npc.down>0:
+		npc.pause = 0.0
+		npc.change_in = 3.0
+	if npc.change_in<=0:
+		npc.change_in = rng_walk.randf_range(3.1,7.9)
+		npc.pace = clampf(npc.speed*rng_walk.randf_range(0.68,1.28),0.85,2.35)
+		if not npc.has("destination") and not npc.has("ttl") and not npc.has("seat"):
+			var safe: bool = npc.has("route") or (npc.last.distance_to(npc.next)>20 and npc.pos.distance_to(npc.next)>3)
+			if safe and rng_walk.randf()<0.34:
+				npc.pause = rng_walk.randf_range(0.9,3.1)
+				npc.activity = "wave" if rng_walk.randf()<0.18 else "idle"
+				npc.look = npc.pos.direction_to(npc.next).rotated(rng_walk.randf_range(-1.36,1.36))
+	var target: float = 0 if npc.pause>0 else npc.pace
+	if npc.has("route") and npc.pos.distance_to(npc.next)<0.85: target *= 0.76
+	npc.stride = move_toward(npc.stride,target,dt*2.65)
+	return npc.stride
+
+# Let walkers meeting on the pavement pass on the right. Offset only
+# towards walkable space, and stay on the centreline through crossings.
+func _pass(game: Node,npc: Dictionary,dir: Vector2) -> Vector2:
+	if npc.has("destination") or npc.has("ttl") or npc.has("seat"): return dir
+	if not npc.has("route") and npc.last.distance_to(npc.next)<20: return dir
+	if npc.pos.distance_squared_to(npc.next)<1.5: return dir
+	var side := dir.orthogonal()
+	for other in walkers:
+		if other==npc or not other.sprite.visible or other.down>0: continue
+		var delta: Vector2 = other.pos-npc.pos
+		if delta.length_squared()>2.7 or absf(delta.dot(side))>0.58: continue
+		if delta.dot(dir)<0.07: continue
+		if delta.dot(side)>0.15: side = -side
+		var q: Vector2 = npc.pos+side*0.43+dir*0.46
+		if game.island.resolve(q,0.33,Vector2.INF)!=q: return dir
+		if npc.has("route"):
+			if Regions.streets.on_grid(q,0.42) or Regions.Terrain.road_distance(q)<7.25: return dir
+		elif Geometry2D.get_closest_point_to_segment(q,npc.last,npc.next).distance_to(q)>0.79:
+			return dir
+		return (dir+side*0.65).normalized()
+	return dir
+
+func _arrive(npc: Dictionary) -> void:
+	var previous: Vector2 = npc.last
+	npc.last = npc.next
+	if npc.has("route"):
+		npc.index = (npc.index+1)%npc.route.size()
+		npc.next = npc.route[npc.index]
+		var after: Vector2 = npc.route[(npc.index+1)%npc.route.size()]
+		var incoming: Vector2 = previous.direction_to(npc.last)
+		if incoming.dot(npc.last.direction_to(npc.next))<0.4 and npc.rhythm.randf()<0.44:
+			npc.pause = npc.rhythm.randf_range(0.7,2.6)
+			npc.activity = "idle"
+			npc.look = incoming.lerp(npc.last.direction_to(npc.next),0.42)
+		# Only skip collinear intermediate points on the same checked stretch.
+		if npc.last.direction_to(npc.next).dot(npc.next.direction_to(after))>0.99999 and npc.rhythm.randf()<0.6:
+			npc.index = (npc.index+1)%npc.route.size()
+			npc.next = after
+	elif npc.has("ttl"):
+		npc.next = npc.pos+npc.escape*6
+	else:
+		var choices: Array = sidewalks[npc.last].duplicate()
+		if choices.size()>1: choices.erase(previous)
+		npc.next = choices[npc.rhythm.randi()%choices.size()]
+
 func update(game: Node,dt: float) -> void:
+	junctions.tick(game.clock)
+	if not game.riding and game.health<100 and game.health>0 and game.wanted.stars==0 and game.pos.distance_squared_to(Vector2(252,-575))<42:
+		recovery += dt*12
+		game.health = mini(100,game.health+int(recovery))
+		recovery -= int(recovery)
+	for i in range(walkers.size()-1,-1,-1):
+		var actor := walkers[i]
+		if not actor.has("ttl"): continue
+		actor.ttl -= dt
+		if actor.ttl<=0 and actor.pos.distance_squared_to(game.pos)>1800 and actor!=game.sandbox.witness:
+			recycle(actor.sprite)
+			walkers.remove_at(i)
 	for car: Car in game.cars:
 		if car.pilot == "ferry":
 			if absf(car.pos.x)>245:
@@ -151,7 +298,11 @@ func update(game: Node,dt: float) -> void:
 			if car.pos.distance_squared_to(game.pos)<900 and fmod(game.clock,0.15)<dt:
 				game.effects.puff(car.position-car.transform.basis.z*3,Color("d5ffff"),0.46)
 		elif car.pilot=="coast":
-			steer(car,dt,game.cars,14.0,false)
+			steer(car,dt,game.cars,junctions.cap(car,14.0),false)
+		elif car.pilot=="line":
+			steer(car,dt,game.cars,junctions.cap(car,junctions.bus_speed(car,dt)))
+		elif car.pilot=="response":
+			steer(car,dt,game.cars,junctions.cap(car,10.5))
 		elif car.pilot == "diner":
 			steer(car,dt,game.cars,6.0,false)
 			if car.pos.distance_to(car.path[-1]) < 0.6:
@@ -162,12 +313,15 @@ func update(game: Node,dt: float) -> void:
 			elif game.sandbox.red and absf(car.pos.y)<8 and absf(absf(wrapf(car.pos.x,-50,50))-40)<1.5:
 				car.velocity = Vector2.ZERO
 			else:
-				steer(car,dt,game.cars,10.2)
+				steer(car,dt,game.cars,junctions.cap(car,10.2))
 	for npc: Dictionary in walkers:
 		var sprite: Sprite3D = npc.sprite
-		sprite.visible = npc.pos.distance_squared_to(game.pos) < 1800
+		var distance: float = npc.pos.distance_squared_to(game.pos)
+		if distance>1800 or not npc.has("off_shift"):
+			npc.off_shift = game.daylight.night>0.68 and sprite.get_meta("role","")!="police" and int(sprite.get_meta("variant",0))%3==1 and not npc.has("ttl")
+		sprite.visible = distance<1800 and not npc.off_shift
 		var dir: Vector2 = npc.pos.direction_to(npc.next)
-		var speed: float = npc.speed
+		var speed := _stride(npc,dt)
 		npc.down = maxf(0,npc.down-dt)
 		npc.fear = maxf(0,npc.fear-dt)
 		if sprite.visible and npc.down <= 0:
@@ -192,46 +346,75 @@ func update(game: Node,dt: float) -> void:
 			dir = npc.escape
 			speed = 5.4
 		var action := ""
-		if npc.down>0 or npc.fear>0: npc.erase("seat")
+		if npc.down>0 or npc.fear>0:
+			npc.erase("seat")
+			npc.erase("chat")
+		npc.greeting = maxf(0,npc.get("greeting",0.0)-dt)
 		if npc.down > 0:
 			speed = 0
 			action = "hit" if npc.down>4.25 else "death"
 			if npc.down>4.5: action = "hit"
 			if npc.down>4.18 and npc.has("escape"):
 				npc.pos = game.island.resolve(npc.pos+npc.escape*dt*2.4,0.24,npc.pos)
+		elif npc.get("resist",0)>0:
+			npc.resist -= dt
+			if npc.pos.distance_squared_to(game.pos)<6.25:
+				speed = 0
+				dir = npc.pos.direction_to(game.pos)
+				action = "attack"
+			else: npc.resist = 0.0
 		elif npc.fear > 0.61 and npc.fear<0.81:
 			action = "cower"
 			speed = 0
+		elif npc.greeting>0 and npc.fear<=0:
+			dir = npc.pos.direction_to(game.pos)
+			speed = 0
+			action = "wave"
+		elif npc.has("chat"):
+			speed = 0
+			dir = npc.chat
+			action = "talk" if fmod(game.clock+dir.x*1.6,5.0)<4.1 else "wave"
 		elif npc.has("seat"):
 			speed = 0
 			dir = Vector2.UP
 			action = "sit"
 		elif npc.fear<=0 and npc.has("destination") and npc.pos.distance_to(npc.next)<0.25:
 			action = "wave" if int(game.clock+sprite.get_instance_id()%9)%12<2 else "talk"
-		elif npc.fear<=0 and not npc.has("destination") and sprite.has_meta("role"):
-			# A short greeting on a sidewalk, never on a crossing.
-			var phase := fmod(game.clock+float(sprite.get_meta("variant"))*3.8,34.0)
-			if phase<1.6 and absf(npc.pos.y)>9 and absf(wrapf(npc.pos.x,-50,50))<37:
-				speed = 0
-				action = "wave" if sprite.get_meta("role")=="visitor" else "idle"
+		elif not npc.has("destination") and npc.pause>0 and npc.fear<=0 and speed<0.1:
+			dir = npc.look
+			action = npc.activity
+		if npc.down<=0 and npc.fear<=0 and not npc.has("patrol") and not npc.has("destination") and not npc.has("seat") and npc.last.distance_to(npc.next)<=20:
+			speed = 0 if junctions.wait_to_cross(npc) else maxf(speed,2.45)
+			action = ""
 		if sprite.visible: sprite.set_meta("gesture",action)
-		npc.pos = game.island.resolve(npc.pos+dir*speed*dt,0.24,npc.pos)
-		if npc.pos.distance_to(npc.next) < 0.25:
-			if npc.has("patrol"):
-				var old: Vector2 = npc.last
-				npc.last = npc.next
-				npc.next = old
-			elif npc.has("destination"):
-				speed = 0.0
+		var before: Vector2 = npc.pos
+		if sprite.visible and speed>0 and npc.fear<=0 and npc.down<=0:
+			dir = _pass(game,npc,dir)
+		var travel := speed*dt
+		if npc.fear<=0: travel = minf(travel,npc.pos.distance_to(npc.next))
+		if travel>0: npc.pos = game.island.resolve(before+dir*travel,0.24,before)
+		# Rejoin the pavement after dodging a car instead of pushing into a wall.
+		if npc.has("route") and npc.fear<=0 and travel>0.001:
+			var progress: float = before.distance_to(npc.next)-npc.pos.distance_to(npc.next)
+			npc.stalled = npc.get("stalled",0.0)+dt if progress<travel*0.15 else 0.0
+			if npc.stalled>0.72:
+				npc.stalled = 0.0
+				var best := INF
+				for i in npc.route.size():
+					var point: Vector2 = npc.route[i]
+					var d := before.distance_squared_to(point)
+					if d<best and point!=npc.next and game.stream._walk_clear(game,before,point):
+						best = d
+						npc.index = i
+				npc.next = npc.route[npc.index]
+		if npc.down<=0 and npc.fear<=0 and npc.pos.distance_to(npc.next)<0.18:
+			if npc.has("destination"):
 				dir = Vector2.DOWN
-			else:
-				var choices: Array = sidewalks[npc.next].duplicate()
-				if choices.size() > 1:
-					choices.erase(npc.last)
-				npc.last = npc.next
-				npc.next = choices[rng.randi()%choices.size()]
+			elif not npc.has("seat"):
+				_arrive(npc)
 		if sprite.visible:
-			People.pose(sprite,npc.pos,dir,speed,game.clock,false,npc.down > 0)
+			var realized := before.distance_to(npc.pos)/maxf(0.001,dt)
+			People.pose(sprite,npc.pos,dir,realized,game.clock,false,npc.down>0)
 
 
 func open_beaches(game: Node) -> void:
@@ -258,5 +441,6 @@ func open_beaches(game: Node) -> void:
 			end = start+Vector2(2,10)
 		npc.pos = start
 		npc.next = end
+		npc.erase("rhythm")
 		npc.destination = end
 		npc.speed = 2.8

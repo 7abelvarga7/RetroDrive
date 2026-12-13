@@ -13,6 +13,8 @@ const Foliage := preload("res://art/foliage.gd")
 var vegetation: Foliage
 var rail := MeshInstance3D.new()
 var rail_progress := 0.0
+var rail_speed := 6.5
+var spare_cars: Array[Node] = []
 var aboard := false
 var reptiles: Array[MeshInstance3D] = []
 var key_groups := {}
@@ -28,7 +30,7 @@ var vacant_until := {}
 var parking_time := 0.0
 const PUBLIC_CARS := ["solace","sedan","kite","altair","compact","cascade","pickup","strata",
 	"vela","taxi","ion","summit","suv","talon","mistral","regent","lowrider","pulse","van","wagon",
-	"coral","bayline","sierra","orbit","dune","arrow","lilac","pearl","lagoon","sable","rio","breeze"]
+	"coral","bayline","sierra","orbit","dune","arrow","lilac","pearl","lagoon","sable","rio","breeze","sunliner","surf","parcel"]
 
 var neighbours := {}
 var visitors: Array[Node] = []
@@ -41,7 +43,7 @@ func populate(game: Node,id: int) -> void:
 	visitors.clear()
 	for npc: Dictionary in pedestrians:
 		game.traffic.walkers.erase(npc)
-		npc.sprite.queue_free()
+		game.traffic.recycle(npc.sprite)
 	pedestrians.clear()
 	if town_name!="":
 		_market(game)
@@ -53,25 +55,60 @@ func populate(game: Node,id: int) -> void:
 		for i in 4:
 			var index := i*9
 			var p := path[index-1].lerp(path[index],0.46)
-			var car: Node = game.spawn(PUBLIC_CARS[(id*3+i*7+side*4)%PUBLIC_CARS.size()],p,atan2(path[index].x-p.x,path[index].y-p.y),i)
+			var car: Node = _vehicle(game,PUBLIC_CARS[(id*3+i*7+side*4)%PUBLIC_CARS.size()],p,atan2(path[index].x-p.x,path[index].y-p.y),i)
 			car.path = path
 			car.cursor = index
 			car.pilot = "traffic"
 			visitors.append(car)
 		for i in 8:
 			var start := c+Vector2(i*26-94,10*side)
+			if id==3 and i==0: start = Vector2(-48,-312+side*2)
 			var end := start+Vector2(20,0)
 			if not _walk_clear(game,start,end): continue
-			var sprite: Sprite3D = game.people.civilian(i+3)
-			game.scene.add_child(sprite)
+			var sprite: Sprite3D = game.traffic.acquire(game,i+3,"police" if id==3 and i==0 else ("visitor" if id==1 else "street"))
 			var npc := {"pos":start,"sprite":sprite,"last":start,"next":end,"patrol":true,"fear":0.0,"down":0.0,"speed":1.6}
 			geometry_pose(game,npc)
 			game.traffic.walkers.append(npc)
 			pedestrians.append(npc)
 
-func geometry_pose(game: Node,npc: Dictionary) -> void:
-	game.People.pose(npc.sprite,npc.pos,Vector2.RIGHT,1,game.clock)
+# Extend a frontage to the next clear corner. Walk back via a different
+# pavement edge, adding a side street or plaza detour when space permits.
+func walking_route(game: Node,a: Vector2,b: Vector2) -> PackedVector2Array:
+	var t := a.direction_to(b)
+	var lane := PackedVector2Array([a,a.lerp(b,0.43),b])
+	for i in 4:
+		var p := lane[-1]+t*5.5
+		if not _walk_clear(game,lane[-1],p): break
+		lane.append(p)
+	for i in 3:
+		var p := lane[0]-t*5.5
+		if not _walk_clear(game,lane[0],p): break
+		lane.insert(0,p)
+	var path := lane.duplicate()
+	var side := t.orthogonal()
+	if hash(Vector2i(a.round()))%2: side = -side
+	for i in range(lane.size()-1,-1,-1):
+		var found := false
+		var offset := 1.14+posmod(hash(lane[i]),46)*0.01
+		for width: float in [4.8,-4.8,offset,-offset,0.58,-0.58]:
+			var q := lane[i]+side*width
+			var after := lane[maxi(i-1,0)]
+			if _walk_clear(game,path[-1],q) and _walk_clear(game,q,after):
+				path.append(q)
+				found = true
+				break
+		if not found and path[-1]!=lane[i]:
+			path.append(lane[i])
+	if path[-1]==path[0]: path.resize(path.size()-1)
+	return path
 
+func geometry_pose(game: Node,npc: Dictionary) -> void:
+	npc.route = walking_route(game,npc.last,npc.next)
+	if posmod(hash(npc.pos),2): npc.route.reverse()
+	npc.index = (npc.route.find(npc.last)+1)%npc.route.size()
+	npc.next = npc.route[npc.index]
+	npc.speed = 1.08+posmod(hash(npc.pos),84)*0.01
+	game.People.pose(npc.sprite,npc.pos,npc.next-npc.pos,npc.speed,game.clock)
 
 class Job:
 	var parts: Array
@@ -115,12 +152,16 @@ class Job:
 		for row: Array in poses:
 			var p: Vector2 = row[0]
 			var kind: String = row[2]
-			var margin := 2.8 if kind in ["pine","palm","leaf","flame"] else 1.4
+			var margin := 2.8 if kind in Foliage.TREES else 1.4
 			if Regions.streets.on_grid(p,margin) or Regions.Terrain.road_distance(p)<6.4+margin: continue
 			if row.size()<4 and Regions.neighborhoods.occupied(p,margin*0.58): continue
+			var clearance := margin*0.7
+			if kind in Foliage.TREES:
+				clearance = Foliage.setback(kind,Foliage.HEIGHTS[kind]*row[1])
+				if not Regions.neighborhoods.canopy_clear(p,clearance): continue
 			var inside := false
 			for plot: Rect2 in plots:
-				if plot.grow(margin*0.7).has_point(p):
+				if plot.grow(clearance).has_point(p):
 					inside = true
 					break
 			if inside: continue
@@ -144,7 +185,7 @@ class Job:
 				geometry.box(sand+Vector3(0.53,0.23,0.8),Vector3(0.62,0.47,0.46),Color("eb553f"))
 				geometry.box(sand+Vector3(0.53,0.48,0.8),Vector3(0.64,0.11,0.49),Color("fff0bd"))
 			var height: float = Foliage.HEIGHTS[kind]*row[1]
-			var basis := Basis.from_euler(Vector3(-0.61548,PI/4,0)).scaled(Vector3.ONE*height)
+			var basis := Foliage.plant_basis(kind,height)
 			var origin := Vector3(p.x,y+0.06,p.y)+basis.y*0.5
 			if not groups.has(kind): groups[kind] = []
 			groups[kind].append(Transform3D(basis,origin))
@@ -297,12 +338,15 @@ func update(game: Node,dt: float) -> void:
 	var to_stop := INF
 	for i in 4:
 		to_stop = minf(to_stop,absf(wrapf(rail_progress-Regions.station_distance(i),-Regions.LAP*0.5,Regions.LAP*0.5)))
-	rail_progress = fposmod(rail_progress+dt*lerpf(6.5,19,smoothstep(4,30,to_stop)),Regions.LAP)
-	var pose := Regions.track(rail_progress)
-	var heading := atan2(pose.x.x,pose.x.y)
-	rail.position = Vector3(pose.origin.x,9.72,pose.origin.y)
-	rail.rotation.y = heading
-	if aboard: game.pos = pose.origin
+	rail_speed = move_toward(rail_speed,lerpf(6.5,19,smoothstep(4,36,to_stop)),dt*6.8)
+	rail_progress = fposmod(rail_progress+dt*rail_speed,Regions.LAP)
+	# A rigid coach rides on two bogies. Their chord eases yaw through arc joins.
+	var front := Regions.track(rail_progress+4.45).origin
+	var back := Regions.track(rail_progress-4.45).origin
+	var centerline := (front+back)*0.5
+	rail.position = Vector3(centerline.x,9.72,centerline.y)
+	rail.rotation.y = atan2(front.x-back.x,front.y-back.y)
+	if aboard: game.pos = centerline
 	for i in reptiles.size():
 		var x: float = -795+i*83+sin(game.clock*0.64+i)*17
 		var pos := Vector2(x,Regions.river(x)+sin(game.clock+i)*7)
@@ -324,7 +368,7 @@ func _market(game: Node) -> void:
 		if occupied: continue
 		if vacant_until.has(p): continue
 		var models := ["pickup","ion","kite","offroad","cascade","solace","regent","mistral"]
-		var car: Node = game.spawn(models[visitors.size()+posmod(int(c.x),4)],p,0,visitors.size()+3)
+		var car: Node = _vehicle(game,models[visitors.size()+posmod(int(c.x),4)],p,0,visitors.size()+3)
 		visitors.append(car)
 	for side: float in [-1,1]:
 		var corners := PackedVector2Array()
@@ -335,7 +379,7 @@ func _market(game: Node) -> void:
 		for i in 3:
 			var idx := i*12+5
 			var dir := path[idx]-path[idx-1]
-			var car: Node = game.spawn(PUBLIC_CARS[posmod(int(c.x)+i*7+int(side)*5,PUBLIC_CARS.size())],path[idx-1],atan2(dir.x,dir.y),i)
+			var car: Node = _vehicle(game,PUBLIC_CARS[posmod(int(c.x)+i*7+int(side)*5,PUBLIC_CARS.size())],path[idx-1],atan2(dir.x,dir.y),i)
 			car.path = path
 			car.cursor = idx
 			car.pilot = "traffic"
@@ -349,8 +393,7 @@ func _market(game: Node) -> void:
 				var a := c+t*(j%6*17-50)+t.orthogonal()*(offset+side*6.32)
 				var b := a+t*12
 				if not _walk_clear(game,a,b): continue
-				var sprite: Sprite3D = game.people.civilian(j+5,"visitor")
-				game.scene.add_child(sprite)
+				var sprite: Sprite3D = game.traffic.acquire(game,j+5,"visitor")
 				var npc := {"pos":a,"sprite":sprite,"last":a,"next":b,"patrol":true,"fear":0.0,"down":0.0,"speed":1.45}
 				game.traffic.walkers.append(npc)
 				pedestrians.append(npc)
@@ -360,15 +403,57 @@ func _market(game: Node) -> void:
 			if placed==6: break
 
 func _walk_clear(game: Node,a: Vector2,b: Vector2) -> bool:
-	for i in 9:
-		var p := a.lerp(b,i/8.0)
+	# Include reserved bays even before a parked car streams in.
+	var low := Regions.cell(a.min(b)-Vector2.ONE*3.25)
+	var high := Regions.cell(a.max(b)+Vector2.ONE*3.25)
+	for x in range(low.x,high.x+1):
+		for z in range(low.y,high.y+1):
+			if _crosses_bay(Vector2i(x,z),a,b): return false
+	var steps := maxi(1,ceili(a.distance_to(b)/0.48))
+	for i in steps+1:
+		var p := a.lerp(b,float(i)/steps)
 		if Regions.streets.on_grid(p,0.4) or Regions.Terrain.road_distance(p)<7.25: return false
 		if game.island.resolve(p,0.32,Vector2.INF)!=p: return false
 	return true
 
+func _crosses_bay(key: Vector2i,a: Vector2,b: Vector2) -> bool:
+	for row: Array in Regions.neighborhoods.parking.get(key,[]):
+		var bay: Vector2 = row[0]
+		if bay.distance_squared_to(a)>900: continue
+		var axle := Vector2(sin(row[1]),cos(row[1]))*1.64
+		var near := Geometry2D.get_closest_points_between_segments(a,b,bay-axle,bay+axle)
+		if near[0].distance_squared_to(near[1])<1.93: return true
+	return false
+
+func _vehicle(game: Node,kind: String,at: Vector2,angle: float,tint: int) -> Node:
+	if spare_cars.is_empty() or game.fleet.registry[kind].type=="boat":
+		return game.spawn(kind,at,angle,tint)
+	var actor: Node = spare_cars.pop_back()
+	actor.setup(game.fleet,kind,at,angle,tint)
+	actor.show()
+	game.cars.append(actor)
+	return actor
+
 func _release(game: Node,actor: Node) -> void:
 	if not is_instance_valid(actor) or actor==game.riding or actor.pilot=="player" or actor==game.motor_pool.hitch: return
 	game.cars.erase(actor)
+	if spare_cars.size()<16 and actor.category!="boat" and actor.health==100 and actor.fuse<0 and not actor.wreck:
+		actor.hide()
+		actor.pilot = ""
+		actor.path = PackedVector2Array()
+		actor.cursor = 0
+		actor.velocity = Vector2.ZERO
+		actor.cooldown = 0
+		actor.stuck = 0
+		actor.spring = 0
+		actor.bounce = 0
+		actor.tilt = 0
+		actor.pitch = 0
+		actor.mods.clear()
+		actor.trunk.clear()
+		if actor.collider: actor.collider.collision_layer = 0
+		spare_cars.append(actor)
+		return
 	if DisplayServer.get_name()=="headless": actor.mesh = null
 	actor.queue_free()
 
@@ -396,7 +481,7 @@ func _coastal_traffic(game: Node) -> void:
 			for boat: Node in game.cars:
 				if boat.category=="boat" and boat.pos.distance_squared_to(row[0])<20:
 					return
-			moored = game.spawn(["jetski","speedboat","airboat","submarine"][dock%4],row[0],row[1],dock%6)
+			moored = _vehicle(game,["jetski","speedboat","airboat","submarine","skipper","rescue"][dock%6],row[0],row[1],dock%6)
 	for i in range(highway.size()-1,-1,-1):
 		var actor: Node = highway[i]
 		if not is_instance_valid(actor) or actor==game.riding or actor.pilot!="coast":
@@ -434,7 +519,7 @@ func _coastal_traffic(game: Node) -> void:
 		for other: Node in highway:
 			if other.kind==model:
 				model = PUBLIC_CARS[(PUBLIC_CARS.find(model)+7)%PUBLIC_CARS.size()]
-		var actor: Node = game.spawn(model,lane[0],atan2(dir.x,dir.y),posmod(hash(road[start]),8))
+		var actor: Node = _vehicle(game,model,lane[0],atan2(dir.x,dir.y),posmod(hash(road[start]),8))
 		actor.pilot = "coast"
 		actor.cursor = 1
 		actor.path = lane
@@ -473,7 +558,7 @@ func _frontages(game: Node) -> void:
 		if focus.distance_squared_to(at)>95*95:
 			var npc: Dictionary = neighbours[at]
 			game.traffic.walkers.erase(npc)
-			npc.sprite.queue_free()
+			game.traffic.recycle(npc.sprite)
 			neighbours.erase(at)
 	if parked.size()>=12 and neighbours.size()>=8: return
 	var candidates: Array = []
@@ -490,8 +575,7 @@ func _frontages(game: Node) -> void:
 			var at: Vector2 = row[4]
 			var end := at+walk*8.5
 			if _walk_clear(game,at,end):
-				var sprite: Sprite3D = game.people.civilian(serial%35+1)
-				game.scene.add_child(sprite)
+				var sprite: Sprite3D = game.traffic.acquire(game,serial%35+1)
 				var npc := {"pos":at,"last":at,"next":end,"patrol":true,"sprite":sprite,"speed":1.2,"fear":0.0,"down":0.0}
 				game.traffic.walkers.append(npc)
 				neighbours[p] = npc
@@ -507,4 +591,4 @@ func _frontages(game: Node) -> void:
 		var model: String = PUBLIC_CARS[variety%PUBLIC_CARS.size()]
 		if row[3]==4 and variety%4==1: model = "offroad"
 		if row[3]==3 and variety%5==1: model = "pickup" if variety%2 else "summit"
-		parked[p] = game.spawn(model,p,row[1],(variety/23)%8)
+		parked[p] = _vehicle(game,model,p,row[1],(variety/23)%8)

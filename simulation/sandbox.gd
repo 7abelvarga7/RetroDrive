@@ -76,6 +76,7 @@ func report(g: Node,amount: float) -> void:
 		var best := 26.0
 		if crouch: best -= 6+float(g.life.heroes[g.life.current].skills[4])*0.07+(4 if g.life.current==1 else 0)
 		for npc: Dictionary in g.traffic.walkers:
+			if npc.get("off_shift",false): continue
 			var d: float = npc.pos.distance_to(g.pos)
 			if d<best and npc.down<=0 and g.clear_path(npc.pos,g.pos):
 				witness = npc

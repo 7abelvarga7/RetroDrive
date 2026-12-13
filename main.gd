@@ -42,6 +42,7 @@ var cars: Array[Car] = []
 var simulating: Array[Car] = []
 var player: Sprite3D
 var pos := Vector2.ZERO
+var on_flyover := false
 var facing := Vector2.DOWN
 var riding: Car
 var clock := 0.0
@@ -96,7 +97,7 @@ func _ready() -> void:
 	_build()
 	daylight.setup(self)
 	weather.setup(self)
-	player = people.spawn(0)
+	player = people.cast_member(0)
 	scene.add_child(player)
 	if OS.get_cmdline_user_args().has("--classic"):
 		missions = Missions.new()
@@ -270,10 +271,12 @@ static func ground(at: Vector2) -> Vector3:
 
 func follow(dt: float) -> void:
 	var target := ground(pos)+Vector3.UP*(8.5 if stream.aboard else 0.0)
+	if on_flyover and not riding: target.y = Terrain.flyover(pos)
 	if layers.roof.is_finite(): target.y = 22
 	if motor_pool.air_time>0: target.y = motor_pool.air_time*4
 	if motor_pool.depth>0: target.y -= motor_pool.depth
 	if riding:
+		if riding.upper_deck: target.y = Terrain.flyover(pos)
 		target += Vector3(riding.velocity.x,0,riding.velocity.y)*0.32+Vector3.UP*riding.altitude*0.54
 	focus = focus.lerp(target,1-exp(-dt*8))
 	var basis := camera.transform.basis
@@ -434,11 +437,17 @@ func nearest() -> Car:
 	var found: Car
 	for car in cars:
 		if car==sandbox.chopper or not car.visible: continue
+		if car.upper_deck!=on_flyover and Terrain.flyover(car.pos)>1.4: continue
 		if story and not story.can_board(car):
 			continue
 		if car == missions.van and missions.stage <= Missions.Stage.CHASE:
 			continue
 		var d := pos.distance_to(car.pos)
+		if story and story.beat==Story.Beat.PICKUP and car==story.pickup and d<3.85 and not car.wreck and car.health>0:
+			return car
+		if car.kind in ["metro","bus"]:
+			var aisle := car.forward()*car.half_axis
+			d = pos.distance_to(Geometry2D.get_closest_point_to_segment(pos,car.pos-aisle,car.pos+aisle))
 		if car.category in ["boat","plane","heli"]:
 			d = maxf(0.0,d-1.3)
 		if d < best and not car.wreck and car.altitude < 0.5 and car.health > 0:
@@ -463,6 +472,7 @@ func interact() -> void:
 		return
 	riding = nearest()
 	if riding:
+		if riding.pilot in ["traffic","coast","line","response"]: traffic.eject(self,riding)
 		stream.claim(riding)
 		sandbox.lose_id(self)
 		if riding.category=="exotic" and not sandbox.unlocked and sandbox.disguise!="VALET JACKET":
@@ -493,12 +503,19 @@ func leave() -> void:
 		landing = Island.PIER
 	pos = island.resolve(landing,0.32,riding.pos) if Island.land(landing) else landing
 	sandbox.swim = not Island.land(pos)
+	on_flyover = riding.upper_deck
+	if on_flyover: pos.x = clampf(pos.x,571.08,580.92)
 	riding.pilot = ""
 	motor_pool.hitch = null
 	motor_pool.cables.hide()
 	weather.search.hide()
 	riding = null
 	player.visible = true
+	People.pose(player,pos,facing,0,clock)
+	if on_flyover: player.position.y += Terrain.flyover(pos)
+	if not layers.tall:
+		layers.zoom = 15.0
+		layers.project(self)
 
 func axis(positive: Key, negative: Key) -> float:
 	return float(Input.is_key_pressed(positive))-float(Input.is_key_pressed(negative))
@@ -579,13 +596,20 @@ func _physics_process(dt: float) -> void:
 				motor_pool.air_time = 5.5
 				motor_pool.canopy.show()
 		else:
+			var previous := pos
 			sandbox.move(self,walk,speed,dt)
+			if on_flyover and absf(previous.x-576)<5.65 and absf(pos.y)<88:
+				pos.x = clampf(pos.x,571.08,580.92)
+			var elevation := Terrain.flyover(pos)
+			if elevation<=0: on_flyover = false
+			elif elevation<0.53 and absf(walk.y)>0.3: on_flyover = true
 			_on_foot_contacts()
+		player.set_meta("gesture","cower" if sandbox.crouch and walk.is_zero_approx() and not combat.aiming else "")
 		People.pose(player,pos,facing,walk.length()*speed,clock,combat.aiming,knocked_down > 0.0)
 		if layers.roof.is_finite(): player.position.y += 22.4
 		player.position.y += maxf(0,motor_pool.air_time*4)
 		if sandbox.swim: player.position.y -= 0.96+0.08*sin(clock*6)
-		elif sandbox.crouch: player.position.y -= 0.36
+		elif on_flyover: player.position.y += Terrain.flyover(pos)
 	traffic.update(self,dt)
 	simulating.clear()
 	for car in cars:
@@ -604,6 +628,7 @@ func _physics_process(dt: float) -> void:
 		elif car.flying or car.altitude>1.5:
 			car.pos = car.pos.clamp(-Terrain.LIMIT,Terrain.LIMIT)
 		elif car.pos != before and not (story and car == story.junk and story.beat == Story.Beat.DECOY):
+			stream.landmarks.strike(self,car,before)
 			var corrected := _resolve_chassis(car,before)
 			if not corrected.is_equal_approx(car.pos):
 				var n := car.pos.direction_to(corrected)
@@ -622,25 +647,25 @@ func _physics_process(dt: float) -> void:
 							knocked_down = 1.3
 							hurt(18)
 						if car.flying or car.category=="boat": audio.play("impact")
-						else: audio.road.crash(hit)
+						else: audio.collision(hit)
 						shake = 2.5
 	_collisions()
 	for car in simulating:
 		car.sync()
 		if car==riding and car.kind=="submarine": car.position.y -= motor_pool.depth
-		if car.altitude<=0 and car.category!="boat":
-			car.position.y += regions.elevation(car.pos,absf(car.forward().y)>0.66)
 	if riding:
 		pos = riding.pos
 	# Attach each cone to the current physics pose, including the collision response.
+	people.drivers(self)
 	daylight.update(self,dt)
+	weather.lamps(self,clock)
 	audio.update_vehicle(self,dt,-input.y)
 	effects.update(dt)
 	follow(dt)
 
 func _on_foot_contacts() -> void:
 	for car in cars:
-		if pos.distance_squared_to(car.pos) > 25 or car.position.y-Terrain.floor_level(pos)>1.5:
+		if pos.distance_squared_to(car.pos)>25 or absf(car.position.y-(Terrain.flyover(pos) if on_flyover else Terrain.floor_level(pos)))>1.5:
 			continue
 		var direction := car.forward()
 		var nearest_point := car.pos+direction*clampf((pos-car.pos).dot(direction),-car.half_axis,car.half_axis)
@@ -658,6 +683,9 @@ func _on_foot_contacts() -> void:
 		pos = island.resolve(nearest_point+normal*(car.radius+0.34+extra),0.32,pos)
 
 func _resolve_chassis(car: Car,previous: Vector2) -> Vector2:
+	if car.upper_deck and car.altitude<0.3 and absf(car.pos.y)<88:
+		var span := maxf(0.0,5.3-car.radius-absf(car.forward().x)*car.half_axis)
+		return Vector2(clampf(car.pos.x,576-span,576+span),car.pos.y)
 	var travel := car.pos-previous
 	var steps := maxi(1,ceili(travel.length()/maxf(0.27,car.radius*0.78)))
 	var nose := car.forward()*car.half_axis
@@ -665,7 +693,11 @@ func _resolve_chassis(car: Car,previous: Vector2) -> Vector2:
 	for i in steps:
 		var target := previous+travel*(float(i+1)/steps)
 		var result := island.resolve(target,car.radius,previous)
-		for offset: Vector2 in [nose,-nose]:
+		var ends := [nose,-nose]
+		if car.half_axis>car.radius*1.8 and not car.flying:
+			ends.append(nose*0.5)
+			ends.append(nose*-0.5)
+		for offset: Vector2 in ends:
 			var point := result+offset
 			var resolved := island.resolve(point,car.radius,previous+offset)
 			if not point.is_equal_approx(resolved): result += resolved-point
@@ -682,17 +714,21 @@ func _collisions() -> void:
 			continue
 		for j in range(i+1,sorted.size()):
 			var b := sorted[j]
-			if b.pos.x-a.pos.x > 8.4:
+			if b.pos.x-a.pos.x > 9.1:
 				break
-			if (a.pilot.is_empty() and b.pilot.is_empty()) or b.altitude > 1.5 or a.pos.distance_squared_to(b.pos) > 70:
+			if (a.pilot.is_empty() and b.pilot.is_empty()) or b.altitude > 1.5 or a.pos.distance_squared_to(b.pos) > 82:
 				continue
 			if absf(a.position.y-b.position.y)>2.3: continue
 			var normal := Vector2.ZERO
 			var overlap := 0.0
-			for ai in [-1,0,1]:
-				var pa := a.pos+a.forward()*a.half_axis*int(ai)
-				for bi in [-1,0,1]:
-					var diff := pa-b.pos-b.forward()*b.half_axis*int(bi)
+			var axis_a := a.forward()*a.half_axis
+			var axis_b := b.forward()*b.half_axis
+			var samples_a := 2 if a.half_axis>a.radius*1.8 and not a.flying else 1
+			var samples_b := 2 if b.half_axis>b.radius*1.8 and not b.flying else 1
+			for ai in range(-samples_a,samples_a+1):
+				var pa := a.pos+axis_a*(float(ai)/samples_a)
+				for bi in range(-samples_b,samples_b+1):
+					var diff := pa-b.pos-axis_b*(float(bi)/samples_b)
 					var depth := a.radius+b.radius-diff.length()
 					if depth > overlap:
 						overlap = depth
@@ -725,7 +761,7 @@ func _collisions() -> void:
 						car.damage(impact*1.8)
 				if pos.distance_to(a.pos) < 26:
 					shake = minf(impact*0.15,3)
-					audio.road.crash(impact)
+					audio.collision(impact)
 
 
 func _by_x(a: Car,b: Car) -> bool:

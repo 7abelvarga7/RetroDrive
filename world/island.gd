@@ -1,6 +1,7 @@
 extends Node3D
 const Language := preload("res://ui/language.gd")
 const Geometry := preload("res://art/geometry.gd")
+const Facade := preload("res://world/frontage.gd")
 const Trees := preload("res://art/foliage.gd")
 const FontBits := preload("res://art/letters.gd")
 const SAND := Color("f2d18b")
@@ -50,6 +51,16 @@ func paving(x: float,z: float,w: float,d: float,y: float,col: Color) -> void:
 
 func solid(x: float,z: float,w: float,d: float) -> void:
 	add_wall(Rect2(x-w/2,z-d/2,w,d))
+
+func remove_wall(rect: Rect2) -> void:
+	oriented.erase(rect)
+	solids.erase(rect)
+	var start := Vector2i((rect.position/16).floor())
+	var end := Vector2i((rect.end/16).floor())
+	for i in range(start.x-1,end.x+2):
+		for j in range(start.y-1,end.y+2):
+			var key := Vector2i(i,j)
+			if cells.has(key): cells[key].erase(rect)
 
 func add_wall(rect: Rect2,local: Array = []) -> void:
 	if not local.is_empty(): oriented[rect] = local
@@ -131,6 +142,7 @@ func build(mat: Material,stream: Node) -> void:
 	_north_bridge()
 	_local_detail(mat)
 	_regional_signs()
+	preload("res://world/streetscape.gd").bake(self)
 	for key: Vector2i in chunks:
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = chunks[key].build(mat)
@@ -184,8 +196,17 @@ func _roads() -> void:
 		var width := 16 if hw else 9
 		paving(0,z,length,width,0.041,ROAD)
 		for x in range(-150,151,100):
+			# Wrap both pavements around the block. At the four outer bends
+			# the original short strips stopped before they met each other.
+			var deep := 21.6 if hw else 14.28
+			paving(x,z,14.24,deep,0.031,Color("e7d4ae"))
 			if not hw:
 				paving(x,z,9,9,0.046,ROAD)
+				if absi(x)==150:
+					for n in 5:
+						var a := PI*0.5*(n+0.5)/5
+						var q := Vector2(x,z)+Vector2(signi(x)*(cos(a)*4.2-3.88),signi(z)*(sin(a)*4.2-3.88))
+						batch(x,z).box(Vector3(q.x,0.056,q.y),Vector3(1.12,0.01,0.14),YELLOW,Basis(Vector3.UP,a*signi(z)*signi(x)-PI*0.5))
 		for x in range(-258 if hw else -150,259 if hw else 151,6):
 			if absf(absf(x)-50)<6 or absf(absf(x)-150)<6:
 				continue
@@ -207,9 +228,10 @@ func _roads() -> void:
 					if hw:
 						_pole(x,line+side*1.62,k<3)
 					if not hw or k%2:
-						vegetation.plant("palm",Vector2(x+3,line+side*2.45),rng.randf_range(0.8,1.1))
+						vegetation.plant("royal" if hw else "palm",Vector2(x+3,line+side*2.45),rng.randf_range(0.8,1.1))
 	for x in CROSS:
 		paving(x,0,9,120,0.043,ROAD)
+		paving(x,0,13.98,118,0.029,Color("e7d4ae"))
 		for z in [-31,31]:
 			for side in [-1,1]:
 				paving(x+side*5.84,z,2.4,46,0.034,Color("e7d4ae"))
@@ -307,14 +329,25 @@ func _park(x: float,z: float,angle: float) -> void:
 
 func _store(x: float,z: float,w: float,title: String,paint: Color) -> void:
 	var s := -signf(z)
-	var height := 5.8 if title in ["BANK","POLICE"] else 4.25
-	block(x,height/2,z,w,height,11,CREAM)
+	var key := posmod(hash(Vector2i(x,z)),999983)
+	var style := key%4
+	var height := 5.8 if title in ["BANK","POLICE"] else 4.11+style*0.24
+	var wash := Facade.wash(CREAM.lerp(paint,0.18+(key%11)*0.029),key)
+	block(x,height/2,z,w,height,11,wash)
 	solid(x,z,w,11)
 	block(x,height,z,w+0.35,0.35,11.3,paint)
-	block(x,height+0.21,z,w-0.62,0.13,10.54,Color("a88d85"))
-	for i in 2:
-		block(x+w*0.28-i*1.6,height+0.57,z,1.3,0.63,1.6,STEEL)
-		block(x+w*0.28-i*1.6,height+0.94,z,0.9,0.12,1.3,LOT)
+	block(x,height+0.21,z,w-0.62,0.13,10.54,wash.darkened(0.26))
+	if style==1:
+		batch(x,z).box(Vector3(x,height+1.22,z),Vector3(w-0.5,2.11,10.47),paint,Basis.IDENTITY,Vector2(0.91,0.075))
+	elif style==2:
+		for offset in [-0.29,0,0.29]:
+			block(x+offset*w,height+0.39,z-1,w*0.222,0.29,4.34,STEEL)
+			block(x+offset*w,height+0.55,z-1,w*0.20,0.06,3.98,Color("6eb4c8"))
+	else:
+		for i in 1+(key/17)%3:
+			var at := x+(1 if style else -1)*(w*0.27-i*1.68)
+			block(at,height+0.57,z,1.31,0.63,1.6,STEEL)
+			block(at,height+0.94,z,1.02,0.12,1.3,LOT)
 	for side in [-1,1]:
 		block(x+side*w/2,1.7,z,0.13,1.7,6,Color("33627a"))
 		block(x+side*w/4,1.56,z+5.53*s,w*0.38,1.93,0.17,Color("24506e"))
@@ -324,8 +357,14 @@ func _store(x: float,z: float,w: float,title: String,paint: Color) -> void:
 	block(x,1.29,z+5.56*s,1.85,2.55,0.18,STEEL)
 	block(x,1.55,z+5.7*s,1.53,1.64,0.14,AQUA)
 	block(x,0.19,z+5.9*s,w,0.3,0.88,CREAM)
-	for i in int(w):
-		block(x-w/2+i+0.5,2.85,z+6*s,1,0.28,1.73,paint if i%2 else CREAM)
+	if style==0:
+		for i in int(w): block(x-w/2+i+0.5,2.85,z+6*s,1,0.28,1.73,paint if i%2 else CREAM)
+	elif style==1:
+		for side in [-1,1]: block(x+side*w*0.25,2.85,z+6*s,w*0.41,0.29,1.47,paint)
+	else:
+		var span := w*0.96 if style==2 else 5.31
+		block(x,2.96,z+6.13*s,span,0.36,2.18,paint)
+		block(x,2.87,z+7.23*s,span,0.14,0.089,CREAM)
 	var sign_z := z+5.45*s
 	_sign(x,height+0.85,sign_z,title,paint)
 	for side in [-1,1]:
@@ -377,9 +416,14 @@ func _homes() -> void:
 				if (center == 0 and s == -1 and j == 2) or (trailer and j == 2):
 					paving(x,80*s,12,26,0.025,LOT)
 					continue
-				var w := 6.0 if trailer else 10.4
+				var key := posmod(hash(Vector2i(x,z)),999983)
+				var style := (key/31+j)%5
+				var w := 6.0 if trailer else 9.25+style*0.29
+				var door := (-1.08+0.53*style) if not trailer else 0.0
 				var wall: Color = [Color("f6b380"),Color("81c3bd"),CREAM,Color("d78883"),Color("97c8d4")][(j+absi(center/100))%5]
 				var roof: Color = [AQUA,Color("ae5d47"),STEEL][j%3]
+				wall = Facade.wash(wall,key)
+				roof = Facade.wash(roof,key/11)
 				block(x,1.54,z,w,3.04,9,wall)
 				solid(x,z,w,9)
 				for h in 4:
@@ -388,14 +432,25 @@ func _homes() -> void:
 					block(x,3.12,z,w+0.37,0.24,9.44,CREAM)
 					block(x,3.47,z+2,1.8,0.43,1.5,LOT)
 				else:
-					batch(x,z).box(Vector3(x,3.85,z),Vector3(w+0.95,1.8,10),roof,Basis.IDENTITY,Vector2(0.8,0.08))
-					block(x+2.46,4.59,z+1,0.84,1.34,0.89,WOOD)
+					var height := 1.53+0.16*style
+					var taper := Vector2(0.84,0.06) if style%2 else Vector2(0.08,0.76)
+					if style==4: taper = Vector2(0.51,0.43)
+					block(x,3.09,z,w+1,0.17,9.98,CREAM)
+					batch(x,z).box(Vector3(x,3.07+height/2,z),Vector3(w+0.95,height,9.98),roof,Basis.IDENTITY,taper)
+					if style!=3:
+						var chimney := x+2.46*(1 if style%2 else -1)
+						block(chimney,4.22,z+1,0.84,2.24,0.89,WOOD)
+						block(chimney,5.35,z+1,1.02,0.22,1.06,CREAM)
+					var porch := 3.16+0.6*style
+					block(x+door,2.75,z-5.2*s,porch,0.23,1.78,roof)
+					for side in [-1,1]: block(x+door+side*(porch/2-0.19),1.37,z-5.87*s,0.13,2.7,0.13,CREAM)
+					paving(x+door,70*s,1.39,6.64,0.029,CREAM)
 				for side in [-1,1]:
 					block(x+side*w/2,1.76,z,0.15,1.35,3,STEEL)
 					block(x+side*w*0.29,1.76,z-4.53*s,1.57,1.33,0.14,STEEL)
 					block(x+side*w*0.29,1.76,z-4.63*s,0.1,1.33,0.11,CREAM)
-				block(x,1.2,z-4.52*s,1.35,2.4,0.16,WOOD)
-				block(x,0.19,z-5*s,3.3,0.36,1.08,CREAM)
+				block(x+door,1.2,z-4.52*s,1.35,2.4,0.16,WOOD)
+				block(x+door,0.19,z-5*s,3.3,0.36,1.08,CREAM)
 				block(x-5,0.63,s*68,0.15,1.24,0.15,WOOD)
 				block(x-5,1.24,s*68,0.49,0.39,0.56,RED)
 				paving(x+4.5,70*s,3.86,6.7,0.028,LOT)
@@ -403,8 +458,8 @@ func _homes() -> void:
 					_park(x+4.5,s*70,0 if s==-1 else PI)
 				for k in 14:
 					block(x-7+k,0.63,z+6*s,0.94,1.26,0.1,WOOD)
-				vegetation.plant("leaf" if j%2 else "flame",Vector2(x-6,z-5*s))
-				vegetation.plant("palm",Vector2(x+6,z+3*s))
+				vegetation.plant(["banyan","jacaranda","citrus","flame"][j%4],Vector2(x-6.65,z-8.6*s),0.79)
+				if style%2: vegetation.plant("palm",Vector2(x+6.52,z+8.6*s),0.87)
 				for k in 4:
 					vegetation.plant("bush",Vector2(x-5+k,z-5.8*s),rng.randf_range(0.7,1.2))
 			for k in 12:
@@ -429,10 +484,10 @@ func _shore() -> void:
 			block(bx,0.86,-118,2.5,0.2,6.6,AQUA if x%2 else RED)
 			block(bx,1.39,-118,2,1,2.46,STEEL)
 			block(bx,1.95,-118,2.32,0.22,2.84,CREAM)
-		vegetation.plant("palm",Vector2(x+4,-98))
+		vegetation.plant("coconut",Vector2(x+4,-98))
 	for x in range(-150,151,10):
 		var z := south(x)-11.0
-		if absf(absf(x)-BEACH.x) < 12 or absf(x) < 10:
+		if absf(absf(x)-BEACH.x) < 12 or absf(x) < 10 or absf(x)>106 or x in [-60,-30,30,70]:
 			continue
 		if x%40 == 0:
 			for side in [-1,1]:

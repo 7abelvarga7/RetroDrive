@@ -38,12 +38,13 @@ var service_car: Node
 var captions := ""
 
 func setup(g: Node) -> void:
-	other = g.people.spawn(16)
+	other = g.people.cast_member(16)
+	other.hide()
 	g.scene.add_child(other)
 	if g.story and not g.story.peaceful: g.story.cast[16].hide()
 	g.scene.add_child(interior)
 	interior.hide()
-	clerk = g.people.spawn(25)
+	clerk = g.people.cast_member(25)
 	g.scene.add_child(clerk)
 	clerk.hide()
 	heroes[0].pos = g.pos
@@ -55,27 +56,20 @@ func post(line: String) -> void:
 
 func outfit(g: Node) -> void:
 	appearance = g.sandbox.disguise
-	if DisplayServer.get_name()=="headless": return
 	for i in 2:
 		var actor: Sprite3D = g.player if i==current else other
 		var hero: Dictionary = heroes[i]
-		var id := int(hero.id)
 		var style := int(hero.look)
 		if i==current and not appearance.is_empty():
 			style = 23 if appearance=="VALET JACKET" else 99
-		var sheet := (id%3)*4+int(hero.hair)%4
-		actor.texture = g.people.sheets[sheet]
-		var mat: ShaderMaterial = g.people.outfits[id].duplicate()
-		mat.set_shader_parameter("sheet",actor.texture)
-		var palette: Dictionary = g.People.palette(style if style else id)
-		for key in ["shirt","pants","shoes"]:
-			mat.set_shader_parameter(key,palette[key])
-		mat.set_shader_parameter("hair",g.People.palette(id+int(hero.hair)).hair)
-		actor.material_override = mat
+		g.People.style_actor(actor,hero.id,style,hero.hair)
+		if actor.visible:
+			g.People.pose(actor,g.pos if i==current else hero.pos,g.facing if i==current else Vector2.DOWN,0,g.clock)
 
 func remember(g: Node) -> void:
 	var hero: Dictionary = heroes[current]
 	hero.pos = door if inside!="" else g.pos
+	hero.upper = g.on_flyover
 	hero.hp = g.health
 	hero.armor = g.sandbox.armor
 
@@ -95,6 +89,8 @@ func switch(g: Node) -> void:
 	g.sandbox.disguise = ""
 	g.knocked_down = 0
 	g.player.show()
+	other.hide()
+	g.on_flyover = hero.get("upper",false)
 	outfit(g)
 	g.focus = g.ground(g.pos)
 	g.follow(0)
@@ -227,7 +223,7 @@ func update(g: Node,dt: float) -> void:
 	var old: Vector2 = inactive.pos
 	inactive.pos = g.island.resolve(old.move_toward(next,dt*1.35),0.34,old)
 	other.visible = inactive.pos.distance_to(g.pos)<39
-	if other.visible: g.People.pose(other,inactive.pos,next-old,1.35,g.clock)
+	if other.visible: g.People.pose(other,inactive.pos,inactive.pos-old,old.distance_to(inactive.pos)/maxf(dt,0.001),g.clock)
 	if defense!="" and VENUES[defense].distance_to(g.pos)<25 and not gps.is_finite():
 		gps = VENUES[defense]
 	if appearance!=g.sandbox.disguise: outfit(g)

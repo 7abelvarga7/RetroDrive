@@ -32,6 +32,9 @@ func _init() -> void:
 
 func paint(kind: String, index: int) -> Color:
 	if index >= 16: return Color(FINISH[index%8])
+	if kind in ["patrol4","interceptor"]: return INK
+	if kind=="surf": return Color("f8a648")
+	if kind=="sunliner": return Color("ef597f")
 	if kind == "firetruck": return RED
 	if kind in ["swat","limo","cruiser"]:
 		return INK
@@ -54,8 +57,12 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 	var l: float = s[1]
 	var h: float = s[2]
 	var c := paint(kind,index)
+	if kind=="metro" and single<0:
+		_coach(m,w,l,lost)
+		cache[key] = m.build(material)
+		return cache[key]
 	if registry[kind].has("model"):
-		var mesh := catalog.model(registry[kind].model,c,lost,single)
+		var mesh := catalog.model(registry[kind].model,c,lost,single,kind)
 		if mesh.get_surface_count()>0:
 			cache[key] = mesh
 			return mesh
@@ -81,11 +88,22 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 	elif single == -1:
 		m.box(Vector3(0,0.38,0),Vector3(w*0.96,0.34,l),c)
 		m.box(Vector3(0,(belt+0.48)/2,0),Vector3(w*0.96,belt-0.48,l*0.97),c)
-		m.box(Vector3(0,(top+belt)/2,cab),Vector3(w*0.94,top-belt,roof),GLASS,Basis.IDENTITY,Vector2(0.84,0.73 if not truck else 0.94))
-		m.box(Vector3(0,top,cab),Vector3(w*0.84,0.1,roof*(0.97 if truck else 0.76)),TRIM if kind == "cruiser" else c)
+		var open := kind in ["roadster","convertible"]
+		if open:
+			var base := roof*0.5+cab
+			m.box(Vector3(0,belt+0.018,cab-0.19),Vector3(w*0.81,0.062,roof*0.75),INK)
+			m.box(Vector3(0,(belt+top)/2,base-0.33),Vector3(w*0.807,0.089,Vector2(top-belt,0.66).length()),GLASS,Basis(Vector3.RIGHT,atan2(top-belt,0.66)))
+			m.box(Vector3(0,top,base-0.66),Vector3(w*0.83,0.085,0.074),CHROME)
+			m.box(Vector3(0,belt+0.085,-l*0.28),Vector3(w*0.77,0.196,0.43),INK)
+		else:
+			m.box(Vector3(0,(top+belt)/2,cab),Vector3(w*0.94,top-belt,roof),GLASS,Basis.IDENTITY,Vector2(0.84,0.73 if not truck else 0.94))
+			m.box(Vector3(0,top,cab),Vector3(w*0.84,0.1,roof*(0.97 if truck else 0.76)),TRIM if kind == "cruiser" else c)
 		for side in [-1.0,1.0]:
 			var x: float = side*w
-			m.box(Vector3(x*0.42,(top+belt)/2,cab),Vector3(0.13,top-belt,0.12),c)
+			if open:
+				m.box(Vector3(x*0.21,belt+0.141,-0.55),Vector3(0.52,0.41,0.23),Color("cd854f"),Basis(Vector3.RIGHT,-0.18))
+				m.beam(Vector3(x*0.423,belt,roof*0.5+cab),Vector3(x*0.401,top,roof*0.5+cab-0.66),0.083,c)
+			else: m.box(Vector3(x*0.42,(top+belt)/2,cab),Vector3(0.13,top-belt,0.12),c)
 			m.box(Vector3(x*0.51,belt,cab+0.53),Vector3(0.22,0.16,0.16),INK)
 			m.box(Vector3(x*0.34,belt*0.79,l*0.5),Vector3(0.45,0.21,0.08),Color(1,0.94,0.67,0.35))
 			m.box(Vector3(x*0.34,0.56,-l*0.5),Vector3(0.48,0.22,0.06),RED)
@@ -212,10 +230,71 @@ func _plane(m: Geometry) -> void:
 		m.beam(Vector3(0,1.15,0),Vector3(side*1.1,0.33,0.5),0.18,INK)
 		m.beam(Vector3(0,1.15,0),Vector3(side*3.7,2.42,0.8),0.12,INK)
 
+# Positive Z in chassis space is the nose. Lens centres also drive the
+# near-field light and beam so a turn cannot separate them from the body.
+static func lens(kind: String) -> Vector3:
+	var s: Array = SPECS[kind]
+	var l: float = s[1]
+	var w: float = s[0]
+	var h: float = s[2]
+	match kind:
+		"sable": return Vector3(0.66,0.55,3.115)
+		"sunliner","coral": return Vector3(0.59,0.65,2.06)
+		"breeze": return Vector3(0.28,0.47,1.38)
+		"lagoon": return Vector3(0,1.06,0.821)
+		"rio": return Vector3(0,0.98,0.81)
+		"monster": return Vector3(0.84,1.43,2.58)
+		"buggy": return Vector3(0.52,0.81,1.54)
+	if registry[kind].type=="bike": return Vector3(0,0.78,l*0.42+0.09)
+	if registry[kind].type=="quad": return Vector3(w*0.19,0.78,l*0.42+0.09)
+	if Modern.SHAPE.has(kind):
+		var belt := h*(0.665 if kind in ["talon","altair","vela"] else 0.606)
+		return Vector3(w*0.306,belt*Modern.SHAPE[kind][5]-0.028,l*0.482)
+	return Vector3(w*0.32,minf(0.85,h*0.445),l*0.5+0.024)
+
+func _offroad(m: Geometry,kind: String,c: Color,w: float,l: float,h: float) -> void:
+	var big := kind=="monster"
+	var tire := 0.73 if big else 0.407
+	var belt := h*0.579
+	var cab := -l*0.061
+	var steel := Color("8490a7")
+	var lower := belt*0.56
+	var lamp := lens(kind)
+	m.box(Vector3(0,lower,0),Vector3(w*0.54,0.22,l*0.8),INK)
+	m.box(Vector3(0,(lower+belt)*0.5,0),Vector3(w*0.735,belt-lower,l*0.96),c,Basis.IDENTITY,Vector2(0.94,0.96))
+	m.box(Vector3(0,belt*1.01,l*0.332),Vector3(w*0.65,0.13,l*0.237),c.lightened(0.1),Basis.IDENTITY,Vector2(0.88,0.87))
+	m.box(Vector3(0,belt+(h-belt)*0.46,cab),Vector3(w*0.67,(h-belt)*0.92,l*0.46),GLASS,Basis.IDENTITY,Vector2(0.81,0.65))
+	m.box(Vector3(0,h-0.068,cab),Vector3(w*0.58,0.136,l*0.33),c)
+	m.box(Vector3(0,belt+0.03,-l*0.369),Vector3(w*0.575,0.08,l*0.144),INK)
+	m.box(Vector3(0,lamp.y,l*0.483),Vector3(w*0.38,h*0.128,0.09),INK)
+	for n in 4:
+		m.box(Vector3((n-1.5)*w*0.087,lamp.y,l*0.492),Vector3(0.058,h*0.106,0.032),steel)
+	for axle: float in [-1,1]:
+		var z := axle*l*0.33
+		m.box(Vector3(0,tire,z),Vector3(w*0.82,0.18,0.25),INK)
+		m.box(Vector3(0,lower+0.056,l*0.483*axle),Vector3(w*0.77,0.172,0.16),steel)
+		for side: float in [-1,1]:
+			var x := side*w
+			var p := Vector3(x*0.411,tire,z)
+			for tread in 12:
+				var rot := Basis(Vector3.RIGHT,tread*PI/6)
+				m.box(p+rot.y*tire*0.89,Vector3(w*0.176,tire*0.22,tire*0.47),INK,rot)
+			Modern._wheel(m,p+Vector3.RIGHT*side*(w*0.088-0.13),side,tire*0.858,CHROME)
+			m.beam(p,Vector3(x*0.24,belt*0.93,z*0.6),0.113,steel)
+			m.box(Vector3(x*0.34,2.03*tire,z),Vector3(w*0.14,0.13,l*0.29),c.darkened(0.16))
+			m.beam(Vector3(x*0.336,belt,cab+axle*l*0.225),Vector3(x*0.265,h-0.09,cab+axle*l*0.14),0.107,c)
+			m.box(Vector3(x*0.353,belt+0.092,l*0.11),Vector3(0.212,0.129,0.135),INK)
+			var light := Vector3(lamp.x*side,lamp.y,axle*(lamp.z-0.049))
+			m.box(light,Vector3(w*0.123,0.15,0.12),TRIM if axle>0 else RED)
+			if big: m.box(Vector3(x*0.361,belt*0.866,0.52*axle),Vector3(0.081,0.18,1.04),GOLD)
+
 func _special(m: Geometry,kind: String,category: String,c: Color,w: float,l: float,h: float) -> void:
 	match category:
 		"bike","quad":
-			var r := 0.84 if kind=="monster" else 0.36
+			if kind in ["buggy","monster"]:
+				_offroad(m,kind,c,w,l,h)
+				return
+			var r := 0.36
 			m.box(Vector3(0,r*1.65,0),Vector3(w*0.7,r,l*0.85),c)
 			m.box(Vector3(0,r*2.3,-0.22),Vector3(w*0.62,r*0.46,l*0.38),INK)
 			m.box(Vector3(0,r*2.8,l*0.22),Vector3(w,0.12,0.13),CHROME)
@@ -227,9 +306,11 @@ func _special(m: Geometry,kind: String,category: String,c: Color,w: float,l: flo
 					for j in 4:
 						m.box(p,Vector3(r*0.78,2*r,r*0.77),INK,Basis(Vector3.RIGHT,j*PI/4))
 					m.box(p,Vector3(r*0.86,r,r),CHROME)
-			if kind in ["buggy","monster"]:
-				m.box(Vector3(0,r*2.74,0),Vector3(w*0.72,r*1.3,1.64),GLASS,Basis.IDENTITY,Vector2(0.78,0.73))
-				m.box(Vector3(0,r*3.4,0),Vector3(w*0.6,0.14,1.4),c)
+			for side: float in [-1,1]:
+				m.beam(Vector3(side*0.104,r,l*0.31),Vector3(side*0.104,1.04,l*0.211),0.065,CHROME)
+				m.box(Vector3(side*w*0.4,1.022,l*0.207),Vector3(0.175,0.089,0.106),INK)
+				m.box(Vector3(side*w*0.35,0.39,-l*0.29),Vector3(0.115,0.115,l*0.36),CHROME)
+			m.box(Vector3(0,0.69,-l*0.428),Vector3(w*0.46,0.137,0.085),RED)
 		"boat":
 			var hull := []
 			for row in [[-0.50,0.73],[-0.395,0.98],[0.12,1.0],[0.34,0.71],[0.50,0.09]]:
@@ -274,3 +355,43 @@ func _special(m: Geometry,kind: String,category: String,c: Color,w: float,l: flo
 						m.box(Vector3(side*2.3,2.8,0),Vector3(5.8,0.21,1.6),RED,wing)
 						m.box(Vector3(side*4,2,0),Vector3(0.12,1.56,0.12),CHROME)
 				m.box(Vector3(0,1.46,-l*0.43),Vector3(4,0.16,1),RED)
+
+# Low-floor transit coach. Rounded shoulders, inset glazing, twin-leaf doors,
+# destination boards, climate pods and wheel faces bake into one draw.
+func _coach(m: Geometry,w: float,l: float,lost: int) -> void:
+	var jade := Color("15a5a2")
+	var orange := Color("f48b35")
+	var ivory := Color("fff0c9")
+	var glass := Color("20344f")
+	var led := Color(1,0.61,0.13,0.13)
+	var sections := []
+	for row in [[-0.5,0.90],[-0.475,1.0],[0.451,1.0],[0.493,0.945],[0.5,0.82]]:
+		var half: float = w*row[1]*0.5
+		var z: float = l*row[0]
+		var ring := PackedVector3Array()
+		for point in [[-0.94,0.31],[0.94,0.31],[1,0.53],[1,1.17],[1,1.33],[1,2.54],[0.91,2.89],[0.79,3.01],[-0.79,3.01],[-0.91,2.89],[-1,2.54],[-1,1.33],[-1,1.17],[-1,0.53]]:
+			ring.append(Vector3(half*point[0],point[1],z))
+		sections.append(ring)
+	m.loft(sections,[INK,jade,jade,orange,ivory,ivory,TRIM,ivory,TRIM,ivory,ivory,orange,jade,jade])
+	for side: float in [-1,1]:
+		for index in 8:
+			var z := index*0.99-3.44
+			var door := side<0 and index in [3,7]
+			m.box(Vector3(side*1.26,1.48 if door else 1.99,z),Vector3(0.036,2.02 if door else 1.03,0.908),glass)
+			m.box(Vector3(side*1.29,2.35,z),Vector3(0.034,0.13,0.85),Color("487a8c"))
+			if door: m.box(Vector3(side*1.293,1.43,z),Vector3(0.045,2.04,0.052),CHROME)
+			else: m.box(Vector3(side*1.27,1.65,z),Vector3(0.043,0.07,0.82),Color("375375"))
+		for z in [-2.85,2.79]:
+			Modern._wheel(m,Vector3(side*1.22,0.45,z),side,0.45,CHROME)
+		m.box(Vector3(side*1.22,2.13,4.06),Vector3(0.25,0.35,0.18),INK)
+		m.box(Vector3(side*0.79,0.78,4.41),Vector3(0.38,0.21,0.052),Color(1,0.98,0.77,0.14))
+		m.box(Vector3(side*0.96,0.94,-4.414),Vector3(0.17,0.62,0.042),Color(1,0.04,0.08,0.47))
+	for z in [-2.2,0.54]:
+		m.box(Vector3(0,3.035,z),Vector3(1.56,0.16,1.73),CHROME)
+		for i in 6: m.box(Vector3(0,3.126,z-0.55+i*0.22),Vector3(1.23,0.032,0.09),GLASS)
+	m.box(Vector3(0,1.91,4.42),Vector3(2.1,1.26,0.065),glass)
+	m.box(Vector3(0,2.62,4.41),Vector3(1.82,0.34,0.092),INK)
+	for i in 10: m.box(Vector3(-0.65+i*0.14,2.62,4.47),Vector3(0.085,0.17 if i%3 else 0.104,0.052),led)
+	m.box(Vector3(0,1.93,-4.415),Vector3(1.93,0.93,0.07),GLASS)
+	for i in 5: m.box(Vector3(0,0.62+0.108*i,-4.42),Vector3(1.36,0.065,0.084),INK)
+	if lost==0: m.box(Vector3(0,0.39,4.4),Vector3(w*0.91,0.23,0.2),CHROME)

@@ -50,9 +50,7 @@ static func underpass(p: Vector2) -> bool:
 	return (absf(p.x)>268 or p.y< -164 or p.y>134) and not Terrain.dry(p)
 
 static func deck(p: Vector2) -> float:
-	if absf(p.x-576)<5.6:
-		return clampf((88-absf(p.y))*0.15,0,6)
-	return 0
+	return Terrain.flyover(p)
 
 # CPU descriptions are immutable while jobs are running.
 static var grammar: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/blocks.json"))
@@ -187,6 +185,12 @@ func _city() -> void:
 		var a := deck(Vector2(576,z))
 		var b := deck(Vector2(576,z+4))
 		box(Vector2(576,z+2),(a+b)*0.5-0.12,11.3,0.36,sqrt(16+(a-b)*(a-b)),ROAD,Basis(Vector3.RIGHT,atan((a-b)/4)))
+		var pitch := Basis(Vector3.RIGHT,atan((a-b)/4))
+		var length := Vector2(4,a-b).length()
+		for side in [-1,1]:
+			box(Vector2(576+side*5.47,z+2),(a+b)*0.5+0.23,0.34,0.34,length+0.02,CONCRETE,pitch)
+			box(Vector2(576+side*4.94,z+2),(a+b)*0.5+0.081,0.14,0.02,length,LEMON,pitch)
+		if z%8==0: box(Vector2(576,z+2),(a+b)*0.5+0.081,0.14,0.02,length*0.82,LEMON,pitch)
 		if z%16 == 0 and abs(z)>10:
 			box(Vector2(572,z),a/2,0.7,maxf(a,0.1),1,CONCRETE)
 
@@ -253,9 +257,33 @@ func _port() -> void:
 		box(p+Vector2(15,0),9,5,3,3,LIT)
 		var tank := Vector2(-248,z)
 		obstacles.append(Rect2(tank-Vector2.ONE*5.6,Vector2.ONE*11.2))
-		for j in 5:
-			box(tank,4,12,8,4,CONCRETE,Basis(Vector3.UP,j*PI/5))
-		box(tank,6,12.1,0.5,5,LIT)
+		_storage_tank(tank,posmod(z/45,4))
+
+func _storage_tank(p: Vector2,index: int) -> void:
+	var paint := CONCRETE.lerp(Color("8193a1"),0.17*index)
+	var stripe: Color = [TEAL,LEMON,Color("ef6146"),Color("519ab3")][index]
+	# Apothem of the ten-sided drum. Bands and handrail follow the perimeter.
+	var radius := 5.91
+	var span := 2*radius*tan(PI/10)
+	for j in 5:
+		var axis := Basis(Vector3.UP,j*PI/5)
+		box(p,4,2*radius,8,span,paint,axis)
+		for h: float in [0.31,2.34,5.94,7.84]:
+			box(p,h,2*radius+0.13,0.49 if h==5.94 else 0.123,span+0.056,stripe if h==5.94 else GLASS,axis)
+		box(p,8.09,2*radius+0.24,0.19,span+0.09,paint.lightened(0.11),axis)
+	for j in 10:
+		var yaw := j*TAU/10
+		var edge := p+Vector2(cos(yaw),-sin(yaw))*(radius-0.43)
+		box(edge,8.94,0.085,0.11,span-0.24,LEMON,Basis(Vector3.UP,yaw))
+		box(edge,8.52,0.093,0.81,0.093,GLASS)
+	for dx in [-0.46,0.46]:
+		box(p+Vector2(dx,radius+0.19),4.55,0.105,9.1,0.11,LEMON)
+	for j in 20: box(p+Vector2(0,radius+0.19),0.4+j*0.44,0.96,0.078,0.1,GLASS)
+	box(p,8.35,2,0.53,2,GLASS)
+	box(p,8.64,2.2,0.16,2.2,stripe)
+	for i in 2:
+		box(p+Vector2(2.56+i*0.83,-1.2),8.63,0.36,1.03,0.36,GLASS)
+		box(p+Vector2(2.56+i*0.83,-1.2),9.17,0.47,0.18,0.47,LIT)
 
 func _ridge() -> void:
 	for side in [-1,1]:
@@ -285,10 +313,20 @@ func _blocks() -> void:
 								p = Vector2.INF
 								break
 						if not p.is_finite() or Terrain.height(p)>0.02: continue
-						wall(p,15,4,10,color)
-						box(p,5,17,2,12,GLASS,Basis.IDENTITY,Vector2(0.93,0.26 if rule.kind=="suburb" else 0.95))
-						for x in [-5,0,5]:
-							box(p+Vector2(x,5),2,2,2.2,0.22,LEMON)
+						var style := posmod(hash(Vector2i(p)),7)
+						var paint := preload("res://world/frontage.gd").wash(color,style*233)
+						var frontage := (style%3-1)*4.6
+						var roof: Color = [GLASS,Color("af5146"),Color("498e8b"),Color("866982")][style%4]
+						wall(p,15,4,10,paint)
+						box(p,4,15.9,0.3,10.9,CONCRETE)
+						var taper := Vector2(0.91,0.95)
+						if rule.kind=="suburb": taper = Vector2(0.93,0.12) if style%2 else Vector2(0.12,0.87)
+						box(p,4.92,16.2,1.92,11.2,roof,Basis.IDENTITY,taper)
+						for x in [-4.6,0,4.6]:
+							var door: bool = is_equal_approx(x,frontage)
+							box(p+Vector2(x,5),1.32 if door else 2,2 if door else 2.95,2.64 if door else 1.78,0.22,GLASS if door else LIT)
+							box(p+Vector2(x,5.19),2.95,3.29,0.19,0.42,CONCRETE)
+						box(p+Vector2(frontage,5.72),3.21,4.08,0.22,1.77,roof)
 					"beach":
 						if streets.on_grid(p,3) or Terrain.road_distance(p)<10 or not Terrain.dry(p): continue
 						box(p,1.3,0.13,2.6,0.13,GLASS)

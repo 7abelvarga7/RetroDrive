@@ -97,6 +97,24 @@ static func _static_init() -> void:
 	_blur(shore,4)
 	_blur(shore,2)
 	_grade_hills()
+	# Index exactly the two triangles used by _pave. An arch has one elevation
+	# across its width, even where the coastline changes abruptly underneath.
+	for rows: Array in nearby.values():
+		for row: Array in rows:
+			var a: Vector2 = row[0]
+			var b: Vector2 = row[1]
+			var h0 := deck(a)
+			var h1 := deck(b)
+			row.append(Vector2(h0,h1))
+			if maxf(h0,h1)<=0: continue
+			var path: PackedVector2Array = routes[row[2]]
+			var u := _edge(path,row[3]-1)*6.4
+			var v := _edge(path,row[3])*6.4
+			var tri := Transform2D(b-v-a+u,b+v-a+u,a-u)
+			var other := Transform2D(b+v-a+u,2*u,a-u)
+			if absf(tri.determinant())>0.0001 and absf(other.determinant())>0.0001:
+				row.append(tri.affine_inverse())
+				row.append(other.affine_inverse())
 	_launches()
 	_cartography()
 
@@ -307,15 +325,54 @@ static func deck(p: Vector2) -> float:
 	var f := uv-Vector2(q)
 	var north := lerpf(relief.get_pixelv(q).r,relief.get_pixelv(q+Vector2i.RIGHT).r,f.x)
 	var south := lerpf(relief.get_pixelv(q+Vector2i.DOWN).r,relief.get_pixelv(q+Vector2i.ONE).r,f.x)
-	return 3.7*(1.0-smoothstep(0.04,0.48,lerpf(north,south,f.y)))
+	# A stepped climb across the two hairpins. The terrain and A* routes
+	# use the very same control points as the centreline painted below.
+	var grade := 0.0
+	if p.x>120 and p.x<423 and p.y< -1440 and p.y> -1850:
+		grade = 19.5*smoothstep(1440,1760,-p.y)*(1.-smoothstep(1760,1850,-p.y))
+		grade *= smoothstep(120,186,p.x)*(1.-smoothstep(345,423,p.x))
+	var arch := 3.7*(1.0-smoothstep(0.04,0.48,lerpf(north,south,f.y)))
+	return maxf(grade,arch)
 
-static func floor_level(p: Vector2) -> float:
-	var base := height(p)
-	if base>0 or not nearby.has(Vector2i((p/32).floor())): return base
+const PROMENADES := [Vector2(-125,94),Vector2(132,94)]
+static func promenade(p: Vector2) -> float:
+	for center: Vector2 in PROMENADES:
+		var q := (p-center).abs()
+		if q.x>15 or q.y>4.8: continue
+		var rise := minf(1.0,minf((15-q.x)/4.0,(4.8-q.y)/3.0))
+		if q.x<2.1 and q.y>1.8: rise = floorf(rise*6)/6
+		return rise*0.96
+	return 0.0
+
+static func flyover(p: Vector2) -> float:
+	if absf(p.x-576)<5.65: return clampf((88-absf(p.y))*0.15,0,6)
+	return 0
+
+static func floor_level(p: Vector2,tires := false) -> float:
+	var clearance := 0.08 if tires else 0.0
+	if absf(p.x)<164 and p.y>89 and p.y<99:
+		var walk := promenade(p)
+		if walk>0: return walk+clearance
+	var base := height(p)+clearance
+	var key := Vector2i((p/32).floor())
+	if not nearby.has(key): return base
 	var pier := pier_height(p)
-	if pier>=0: return pier
-	if road_distance(p)>6.4: return base
-	return deck(p)
+	if pier>=0: return pier+clearance
+	for row: Array in nearby[key]:
+		var lift: float = 0.078+row[2]*0.004 if tires else 0
+		if row.size()<7:
+			if lift>base and Geometry2D.get_closest_point_to_segment(p,row[0],row[1]).distance_squared_to(p)<40.96:
+				base = lift
+			continue
+		var uv: Vector2 = row[5]*p
+		var t := uv.x+uv.y
+		if uv.x< -0.0001 or uv.y< -0.0001 or t>1.0001:
+			uv = row[6]*p
+			if uv.x< -0.0001 or uv.y< -0.0001 or uv.x+uv.y>1.0001: continue
+			t = uv.x
+		var heights: Vector2 = row[4]
+		base = maxf(base,lerpf(heights.x,heights.y,clampf(t,0,1))+lift)
+	return base
 
 static func dry(p: Vector2) -> bool:
 	return sample(p)>=SEA
@@ -390,7 +447,7 @@ static func _grove(key: Vector2i,poses: Array) -> void:
 		var field := noise.get_noise_2dv(p*1.4)
 		var kind := "grass"
 		if edge<0.79 and id in [1,5]:
-			kind = "umbrella" if i%4==0 else ("palm" if i%2 else "grass")
+			kind = "umbrella" if i%4==0 else ("coconut" if i%2 else "dune")
 		elif id==2 and edge<0.94:
 			kind = "reeds"
 		elif i%3==0:
@@ -408,6 +465,11 @@ static func _grove(key: Vector2i,poses: Array) -> void:
 static func tree_kind(id: int,i: int) -> String:
 	if id==4: return "leaf" if i%5==0 else "pine"
 	if id==2: return "palm" if i%4==0 else "leaf"
+	if id==5: return "coconut" if i%3 else "banyan"
+	if i%7==0: return "jacaranda"
+	if i%6==0: return "citrus"
+	if i%4==0: return "royal"
+	if i%3==0: return "banyan"
 	if i%5==0: return "flame"
 	return "leaf" if i%2 else "palm"
 
@@ -422,10 +484,28 @@ static func _pave(geo: Geometry,path: PackedVector2Array,i: int,id: int,streets:
 	var y := 0.072+id*0.004
 	var mid := (a+b)*0.5
 	var junction: bool = road_distance(mid,id,i)<9.0 or (streets!=null and streets.on_grid(mid,2.0))
-	var bridge := not dry(mid)
 	var rise := deck(a)
 	var end := deck(b)
+	var bridge := not dry(mid) or maxf(rise,end)>0.1
 	var paint := Color("655d6d")
+	if bridge:
+		# Closed deck with a shaded fascia and an arched rib between piers.
+		for side: float in [-1,1]:
+			var edge_a := a+u*side*6.35
+			var edge_b := b+v*side*6.35
+			var top := Vector3(edge_a.x,rise+y,edge_a.y)
+			var far := Vector3(edge_b.x,end+y,edge_b.y)
+			var shelf := Vector3.DOWN*0.49
+			geo.face(top,far,far+shelf,top+shelf,Color("7d7883"))
+			geo.face(far,top,top+shelf,far+shelf,Color("7d7883"))
+			if minf(rise,end)>1.35:
+				var rib_a := top+shelf*1.1+Vector3.DOWN*pow(cos((i-1)*PI/6),4)*1.28
+				var rib_b := far+shelf*1.1+Vector3.DOWN*pow(cos(i*PI/6),4)*1.28
+				geo.beam(rib_a,rib_b,0.29,Color("bfb3a5"))
+				if i%6==0:
+					geo.box(rib_b-Vector3.UP*end*0.5,Vector3(0.82,end+0.65,0.82),Color("70697a"))
+				else:
+					geo.beam(far,rib_b,0.13,Color("af9b8a"))
 	var mountain := id in [6,7] and not bridge and town(mid,90).is_empty()
 	if mountain: paint = Color("b58c65")
 	for row in [[-6.4,6.4,paint],[-5.66,-5.49,Color("fff1be")],[5.49,5.66,Color("fff1be")],[-0.10,0.10,Color("ffc759")]]:
@@ -446,7 +526,7 @@ static func _pave(geo: Geometry,path: PackedVector2Array,i: int,id: int,streets:
 		for sign_x: float in [-6.18,6.18]:
 			var c := a+u*sign_x
 			var d := b+v*sign_x
-			if road_distance((c+d)*0.5,id,i)<8: continue
+			if road_distance((c+d)*0.5,id,i)<5.4: continue
 			if sign_x>0 and pier_height(mid+(u+v)*3.9)>=0: continue
 			geo.beam(Vector3(c.x,0.62+rise,c.y),Vector3(d.x,0.62+end,d.y),0.15,Color("d4c6ae"))
 			geo.beam(Vector3(c.x,rise-0.17,c.y),Vector3(d.x,end-0.17,d.y),0.4,Color("71687a"))

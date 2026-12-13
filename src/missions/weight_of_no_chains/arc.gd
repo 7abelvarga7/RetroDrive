@@ -55,7 +55,7 @@ func setup(game: Node) -> void:
 	props.setup(game.street_material)
 	game.island.solid(-75,39,9,5)
 	for id in [24,7,16,12,30,99]:
-		var sprite: Sprite3D = game.people.spawn(id)
+		var sprite: Sprite3D = game.people.cast_member(id)
 		game.scene.add_child(sprite)
 		cast[id] = sprite
 	brian = cast[24]
@@ -67,7 +67,7 @@ func setup(game: Node) -> void:
 	_actor(30,Vector2(121,-26))
 	_actor(99,Vector2(5,25))
 	for i in 2:
-		var officer: Sprite3D = game.people.spawn(99)
+		var officer: Sprite3D = game.people.cast_member(99)
 		game.scene.add_child(officer)
 		officer.visible = false
 		beat_cops.append(officer)

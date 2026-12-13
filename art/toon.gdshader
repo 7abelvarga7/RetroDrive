@@ -54,9 +54,15 @@ void light() {
 		float d = dot(NORMAL, LIGHT);
 		vec3 lit = mix(vec3(0.84,0.78,0.89),vec3(1.04,1.0,0.96),smoothstep(0.53,0.61,d));
 		float exposure = smoothstep(-0.18,-0.1,d)*smoothstep(0.03,0.97,ATTENUATION);
+		if (world_height<0.20 && NORMAL.y>0.75 && ATTENUATION<0.99) {
+			vec2 cell = floor(grid*10.);
+			float grain = mod(cell.x+cell.y,2.)-0.5;
+			exposure = clamp(exposure+grain*0.105,0.,1.);
+		}
 		vec3 band = mix(vec3(0.48,0.41,0.76),lit,exposure);
 		DIFFUSE_LIGHT += band * LIGHT_COLOR / PI;
 	} else {
-		DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * max(dot(NORMAL,LIGHT),0.18);
+		float bounce = (world_height<0.16 && NORMAL.y>0.65) ? storm*0.16 : 0.;
+		DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * (max(dot(NORMAL,LIGHT),0.18)+bounce);
 	}
 }

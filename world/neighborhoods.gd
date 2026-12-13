@@ -9,6 +9,28 @@ var parking := {}
 var signs := {}
 var clearances := {}
 var walls := {}
+var roofs := {}
+
+func _roof(bounds: Rect2) -> void:
+	var low := Vector2i((bounds.grow(8).position/32).floor())
+	var high := Vector2i((bounds.grow(8).end/32).floor())
+	for x in range(low.x,high.x+1):
+		for z in range(low.y,high.y+1):
+			var cell := Vector2i(x,z)
+			if not roofs.has(cell): roofs[cell] = []
+			roofs[cell].append(bounds)
+
+func canopy_clear(p: Vector2,margin: float) -> bool:
+	for rect: Rect2 in roofs.get(Vector2i((p/32).floor()),[]):
+		var at := p
+		var wall := rect
+		if walls.has(rect):
+			at = walls[rect][0]*p
+			wall = walls[rect][1]
+		if at.distance_to(at.clamp(wall.position,wall.end))<margin: return false
+	return true
+
+
 var lighting: Array[Vector3] = []
 var plan: Streets
 var count := 0
@@ -38,7 +60,9 @@ func _protect(p: Vector2,r: float) -> void:
 
 func layout(r: RefCounted) -> void:
 	plan = r.streets
-	for rect: Rect2 in r.obstacles: _reserve(rect)
+	for rect: Rect2 in r.obstacles:
+		_reserve(rect)
+		if minf(rect.size.x,rect.size.y)>=3.0: _roof(rect)
 	for bays: Array in r.villages.bays.values():
 		for p: Vector2 in bays: _protect(p,10)
 	for p: Vector2 in r.RAIL: _protect(p,5)
@@ -139,6 +163,7 @@ func _lot(p: Vector2,out: Vector2,half: float,serial: int,highway: bool) -> void
 	var local := Rect2(-6,-4.5,12,9) if shop else Rect2(-6,-4.5,9.5,9)
 	var bounds := frame*local
 	walls[bounds] = [frame.affine_inverse(),local]
+	_roof(bounds)
 	_reserve(frame*Rect2(-8.45,-5.1,16.9,15.4))
 	if highway:
 		roadside+=1

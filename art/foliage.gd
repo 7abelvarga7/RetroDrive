@@ -3,7 +3,17 @@ const INK := Color("28223b")
 var rng := RandomNumberGenerator.new()
 var meshes := {}
 var groups := {}
-const HEIGHTS := {"reeds":1.85,"pine":7.4,"palm":6.6,"leaf":6.0,"flame":5.6,"bush":1.3,"grass":0.47,"umbrella":2.8}
+const HEIGHTS := {"royal":8.7,"coconut":6.2,"banyan":7.1,"jacaranda":5.5,"citrus":4.4,"hedge":1.26,"palmetto":1.08,"dune":0.53,"reeds":1.85,"pine":7.4,"palm":6.6,"leaf":6.0,"flame":5.6,"bush":1.3,"grass":0.47,"umbrella":2.8}
+
+# Keep tree trunks vertical in depth. The original camera-facing quad tilted
+# the crowns into the next roof. Compensate for the fixed camera's projection.
+static func plant_basis(kind: String,height: float) -> Basis:
+	if kind in TREES:
+		return Basis(Vector3.UP,PI/4).scaled(Vector3(height,height*1.224745,height))
+	return Basis.from_euler(Vector3(-deg_to_rad(35.264),PI/4,0)).scaled(Vector3.ONE*height)
+
+static func setback(kind: String,height: float) -> float:
+	return 0.57+height*(0.23 if kind=="pine" else 0.43)
 
 func plant(kind: String, p: Vector2, size := 1.0) -> void:
 	var cell := Vector2i((p/38).floor())
@@ -12,7 +22,7 @@ func plant(kind: String, p: Vector2, size := 1.0) -> void:
 	if not groups[cell].has(kind):
 		groups[cell][kind] = []
 	var scale_factor: float = HEIGHTS[kind]*size
-	var basis := Basis.from_euler(Vector3(-deg_to_rad(35.264),PI/4,0)).scaled(Vector3.ONE*scale_factor)
+	var basis := plant_basis(kind,scale_factor)
 	groups[cell][kind].append(Transform3D(basis,Vector3(p.x,0.06,p.y)+basis.y*0.5))
 
 func mesh_for(kind: String) -> QuadMesh:
@@ -29,6 +39,18 @@ func bake(root: Node3D) -> void:
 	for cell: Vector2i in groups:
 		for kind: String in groups[cell]:
 			var poses: Array = groups[cell][kind]
+			if kind in TREES:
+				for i in range(poses.size()-1,-1,-1):
+					var pose: Transform3D = poses[i]
+					var foot := pose.origin-pose.basis.y*0.5
+					var p := Vector2(foot.x,foot.z)
+					var margin := setback(kind,pose.basis.x.length())
+					for wall: Rect2 in root.cells.get(Vector2i((p/16).floor()),[]):
+						if minf(wall.size.x,wall.size.y)<3.0: continue
+						if p.distance_to(p.clamp(wall.position,wall.end))<margin:
+							poses.remove_at(i)
+							break
+			if poses.is_empty(): continue
 			register(Vector2i.MAX,kind,poses)
 			var multi := MultiMesh.new()
 			multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -44,7 +66,7 @@ func bake(root: Node3D) -> void:
 
 func oval(img: Image, p: Vector2, rx: int, ry: int, col: Color) -> void:
 	for y in range(-ry,ry+1):
-		var extent := roundi(rx*sqrt(1.0-float(y*y)/float(ry*ry)))
+		var extent := roundi(rx*sqrt(1.0-float(y*y)/maxf(1.0,ry*ry)))
 		img.fill_rect(Rect2i(roundi(p.x)-extent,roundi(p.y)+y,extent*2+1,1),col)
 
 func line(img: Image, a: Vector2, b: Vector2, r: int, color: Color) -> void:
@@ -53,11 +75,14 @@ func line(img: Image, a: Vector2, b: Vector2, r: int, color: Color) -> void:
 		oval(img,a.lerp(b,float(i)/maxi(1,steps)),r,r,color)
 
 func sprite(kind: String) -> Image:
-	var dim := 96 if kind in ["flame","leaf","palm","pine"] else (48 if kind == "umbrella" else 24)
+	var dim := 96 if kind in TREES else (48 if kind == "umbrella" else 24)
 	var im := Image.create(dim,dim,false,Image.FORMAT_RGBA8)
 	rng.seed = 914
 	var greens := [Color("21514d"),Color("367254"),Color("68a44e"),Color("a5c95e"),Color("d2df72")]
-	if kind == "pine":
+	if kind in ["coconut","royal"]: fan(im,kind=="coconut")
+	elif kind in ["banyan","jacaranda","citrus"]: canopy(im,kind)
+	elif kind in ["hedge","palmetto","dune"]: understory(im,kind)
+	elif kind == "pine":
 		# Layered boughs with dark undersides, sunlit needles and a bare lower trunk.
 		im.fill_rect(Rect2i(45,57,6,39),Color("603b39"))
 		im.fill_rect(Rect2i(46,58,2,38),Color("cb8754"))
@@ -136,7 +161,7 @@ func sprite(kind: String) -> Image:
 
 # Use the exact roots of the drawn billboards. The index is owned by the
 # main thread and follows the lifetime of each streamed batch.
-const TREES := ["palm","leaf","flame","pine"]
+const TREES := ["palm","leaf","flame","pine","royal","coconut","banyan","jacaranda","citrus"]
 var trunks := {}
 var leases := {}
 
@@ -146,7 +171,7 @@ func register(owner_key: Vector2i,kind: String,poses: Array) -> void:
 	for pose: Transform3D in poses:
 		var base := pose.origin-pose.basis.y*0.5
 		var root := Vector2(base.x,base.z)
-		var radius := clampf(pose.basis.y.length()*0.052,0.22,0.51)
+		var radius := clampf(pose.basis.x.length()*0.052,0.22,0.51)
 		var lo := Vector2i(((root-Vector2.ONE*3)/12).floor())
 		var hi := Vector2i(((root+Vector2.ONE*3)/12).floor())
 		var trunk := Vector3(root.x,root.y,radius)
@@ -176,3 +201,76 @@ func resolve(p: Vector2,radius: float,previous: Vector2) -> Vector2:
 		if normal==Vector2.ZERO: normal = Vector2.RIGHT
 		p = at+normal*(distance+0.001)
 	return p
+
+# Draw the species at native pixel scale, then reuse one cutout per species.
+func fan(im: Image,coastal: bool) -> void:
+	var crown := Vector2(59,28) if coastal else Vector2(48,24)
+	var base := Vector2(48,95)
+	for j in 27:
+		var t := float(j)/26
+		var p := base.lerp(crown,t)
+		if coastal: p.x -= 10*sin(t*PI)
+		oval(im,p,3 if j<9 else 2,2,Color("744039") if j%3 else Color("402939"))
+		oval(im,p+Vector2(1,0),1,1,Color("e29857") if j%2 else Color("a76445"))
+	var shades := [Color("153d47"),Color("206055"),Color("2e8261"),Color("73ac45"),Color("cadb57")]
+	for j in 16:
+		var a := j*2.4
+		var side := cos(a)
+		var radius := (42.0 if not coastal or side<0 else 32.0)*rng.randf_range(0.77,1.0)
+		var drop := sin(a)*14+(30 if coastal else 20)
+		var last := crown
+		for i in 25:
+			var f := i/24.0
+			var p := crown+Vector2(f*radius*side,f*f*drop-18*sin(f*PI))
+			var length := sin(f*PI)*rng.randf_range(4.0,9.5)
+			var tip := p+Vector2(-side*length*0.48,length)
+			line(im,p,tip,1,shades[0 if j<6 else 1])
+			line(im,p,tip-Vector2(0,2),0,shades[2+j%2])
+			line(im,last,p,0,shades[3+j%2])
+			last = p
+	for i in 4: oval(im,crown+Vector2(-4+i*2,4+i%2*3),1,2,Color("ad6835"))
+
+func canopy(im: Image,kind: String) -> void:
+	var flowers := kind=="jacaranda"
+	var gold := kind=="citrus"
+	var tones := [Color("183e49"),Color("29614d"),Color("488b47"),Color("89b34d"),Color("c6d75d")]
+	if flowers: tones = [Color("42295b"),Color("803874"),Color("cc4983"),Color("fa7692"),Color("ffbd94")]
+	for side in [-1,1]:
+		for j in 3:
+			var end := Vector2(48+side*(10+j*10),40+j*4)
+			line(im,Vector2(48,81-j*5),end,2,Color("573443"))
+			if kind=="banyan":
+				line(im,end,end+Vector2(2,39-j*5),0,Color("6a4740"))
+		line(im,Vector2(48+side*7,95),Vector2(48,78),1,Color("753e34"))
+	line(im,Vector2(48,95),Vector2(47,36),4,Color("573342"))
+	line(im,Vector2(50,94),Vector2(49,45),1,Color("b5704a"))
+	for j in 55:
+		var a := j*2.4
+		var offset := Vector2(cos(a)*(24 if gold else 32),sin(a)*(23 if gold else 18))*sqrt(rng.randf())
+		var p := Vector2(48,36)+offset
+		var index := clampi(roundi(1.6-offset.y*0.075+offset.x*0.018),0,3)
+		var width := rng.randi_range(8,13)
+		oval(im,p+Vector2(0,3),width,10,tones[maxi(index-1,0)])
+		oval(im,p,width,9,tones[index])
+		for i in 8:
+			oval(im,p+Vector2(rng.randf_range(-7,7),rng.randf_range(-8,1)),1,0,tones[index+1])
+		if gold and j%2==0: oval(im,p+Vector2(2,4),1,1,Color("ffb538"))
+
+func understory(im: Image,kind: String) -> void:
+	if kind=="hedge":
+		im.fill_rect(Rect2i(1,7,22,17),Color("235550"))
+		for x in range(3,22,3):
+			oval(im,Vector2(x,rng.randi_range(7,10)),3,5,Color("559543"))
+			oval(im,Vector2(x,6),2,2,Color("a4cd58"))
+	else:
+		var sand := kind=="dune"
+		for j in 15:
+			var a := PI*(j+1)/16
+			var length := rng.randf_range(0.52,1)
+			var end := Vector2(12+cos(a)*11*length,22-sin(a)*(11 if sand else 20)*length)
+			var mid := end.lerp(Vector2(12,23),0.48)
+			line(im,Vector2(12,23),mid,1,Color("245953"))
+			line(im,mid,end,0,Color("dbc26d") if sand else Color("78b350"))
+			line(im,mid+Vector2.RIGHT,end,0,Color("d6da73") if j%2 else Color("529e6b"))
+		if sand:
+			for i in 5: oval(im,Vector2(i*4+3,21+i%2),1,1,Color("d9aa79"))

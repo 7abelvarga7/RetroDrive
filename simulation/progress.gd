@@ -35,7 +35,7 @@ func snapshot(g: Node) -> Dictionary:
 	var ride := {}
 	if g.riding and g.riding.health>0 and g.story.beat==g.story.Beat.FREE:
 		ride = g.motor_pool.snapshot(g.riding)
-		ride.merge({"heading":g.riding.heading,"hp":g.riding.health,"height":g.riding.altitude,"flat":g.riding.flat})
+		ride.merge({"heading":g.riding.heading,"upper":g.riding.upper_deck,"hp":g.riding.health,"height":g.riding.altitude,"flat":g.riding.flat})
 		if not g.riding.mods.is_empty(): g.motor_pool.store_car(g.riding)
 	return {"version":1,"heroes":heroes,"current":life.current,"owned":life.owned,"defense":life.defense,
 		"gps":[life.gps.x,life.gps.y] if life.gps.is_finite() else [],"feed":life.feed,"station":life.station,"districts":life.discovered,"income":life.income,"attacked":life.attacked,
@@ -94,6 +94,7 @@ func apply(g: Node,data: Dictionary) -> void:
 		var hero: Dictionary = life.heroes[i]
 		var h: Dictionary = data.heroes[i]
 		hero.pos = Vector2(h.pos[0],h.pos[1])
+		hero.upper = h.get("upper",false)
 		var driving := i==int(data.current) and not (data.ride as Dictionary).is_empty()
 		if not driving or data.ride.get("height",0)<0.5:
 			hero.pos = g.island.safe_return(hero.pos,2.7 if driving else 0.35)
@@ -101,6 +102,7 @@ func apply(g: Node,data: Dictionary) -> void:
 		hero.skills = h.skills.duplicate()
 	life.current = int(data.current)
 	var actor: Dictionary = life.heroes[life.current]
+	g.on_flyover = actor.upper
 	life.routine = life.heroes[1-life.current].pos
 	life.feed = data.feed
 	life.owned = data.owned
@@ -154,6 +156,7 @@ func restore_ride(g: Node,ride: Dictionary) -> void:
 	g.motor_pool.apply(car,ride)
 	car.pos = g.pos
 	car.heading = float(ride.get("heading",0))
+	car.upper_deck = ride.get("upper",absf(cos(car.heading))>0.66 and g.Terrain.flyover(car.pos)>0)
 	car.health = float(ride.get("hp",100))
 	car.altitude = float(ride.get("height",0))
 	car.flat = ride.get("flat",false)

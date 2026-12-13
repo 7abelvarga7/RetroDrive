@@ -32,7 +32,7 @@ func verify(game: Node,check: Callable) -> void:
 		var s: Array = spec["size"]
 		check.call(box.size.distance_to(Vector3(s[0],s[2],s[1]))<0.003 and not spec.hu.is_empty(),"body and name "+key)
 		models += 1
-	check.call(models==12,"additional town fleet")
+	check.call(models==21,"additional town fleet")
 	var remaining: int = game.fleet.model("bayline",1).surface_get_array_len(0)
 	for lost in range(1,5):
 		var count: int = game.fleet.model("bayline",1,lost).surface_get_array_len(0)
@@ -54,11 +54,13 @@ func verify(game: Node,check: Callable) -> void:
 	check.call(road.clips.size()==17,"vehicle audio bank")
 	for pair: Array in road.clips.values():
 		check.call(pair.size()==2 and pair[0].get_length()>0 and pair[1].get_length()>0,"audio variations")
-	for key: String in ["van","bayline","arrow","lagoon"]:
+	for key: String in ["van","bayline","arrow","lagoon","metro","medic","surf","sunliner","brush"]:
 		var car: Node = game.Car.new()
 		car.setup(game.fleet,key,Vector2.ZERO,0,1)
 		road.change(car)
 		check.call(road.engine.stream.loop and road.vehicle==car.get_instance_id(),"player loop "+key)
+		if key in ["metro","brush","medic"]: check.call(road.idle=="truck_idle","diesel "+key)
+		if key=="surf": check.call(road.idle=="idle_loop","light pickup audio")
 		road.change(null)
 		car.mesh = null
 		car.free()

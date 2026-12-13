@@ -91,11 +91,10 @@ func update(g: Node,dt: float) -> void:
 	var flying: bool = g.riding!=null and g.riding.flying and g.riding.altitude>9
 	var was_tall := tall
 	tall = flying or roof.is_finite()
-	zoom = 2 if tall else (10 if g.riding else 15)
-	g.camera.size = 360/zoom
-	g.camera.far = 720 if tall else 180
-	g.ink.set_shader_parameter("range_z",g.camera.far-0.1)
-	g.ink.set_shader_parameter("pixel_world",1.0/zoom)
+	var speed: float = g.riding.velocity.length() if g.riding and not g.riding.flying else 0.0
+	var desired := 10.0-0.95*smoothstep(10,32,speed)
+	zoom = 2.0 if tall else (lerpf(clampf(zoom,9.05,10.0),desired,1-exp(-dt*3.5)) if g.riding else 15.0)
+	project(g)
 	if tall or was_tall:
 		for key: Vector2i in proxies:
 			proxies[key].visible = tall and not g.stream.active.has(key) and Vector2(key-g.stream.center).length()<4
@@ -122,3 +121,9 @@ func update(g: Node,dt: float) -> void:
 		if fmod(spray.life,0.06)<dt:
 			g.effects.particle(g.effects.cube(Color("86dfff")),spray.p,Vector3(randf_range(-1,1),10,randf_range(-1,1)),1.3,true,Vector3(0.18,0.62,0.18))
 		if spray.life<=0: sprays.remove_at(i)
+
+func project(g: Node) -> void:
+	g.camera.size = 360/zoom
+	g.camera.far = 720 if tall else 180
+	g.ink.set_shader_parameter("range_z",g.camera.far-0.1)
+	g.ink.set_shader_parameter("pixel_world",1.0/zoom)

@@ -31,9 +31,9 @@ var parcels: Array[Dictionary] = []
 var stalled := 0.0
 
 func setup(game: Node) -> void:
-	brian = game.people.spawn(24)
-	dale = game.people.spawn(7)
-	jason = game.people.spawn(12)
+	brian = game.people.cast_member(24)
+	dale = game.people.cast_member(7)
+	jason = game.people.cast_member(12)
 	for actor in [brian,dale,jason]:
 		game.scene.add_child(actor)
 	People.pose(brian,Island.BRIAN,Vector2.DOWN,0,0)

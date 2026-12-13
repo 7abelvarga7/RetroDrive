@@ -9,7 +9,7 @@ var station := 0
 var ticker := -1
 var profile := "motor"
 const MOTORS := {"motor":65,"bike":125,"truck":45,"boat":80,"heli":25,"plane":95,"jet":285}
-const LENGTH := {"impact":0.2,"pop":0.09,"boom":0.85,"ring":0.36,"skid":0.28,"siren":0.7,"jingle":1.25,
+const LENGTH := {"glass":0.48,"scrape":0.29,"impact":0.2,"pop":0.09,"boom":0.85,"ring":0.36,"skid":0.28,"siren":0.7,"jingle":1.25,
 	"spray":0.74,"geyser":2.2,"splash":0.21,"hydraulic":0.33,"phone":0.19,"ui":0.065}
 const NEWS := ["TALK 88  /  NOW CHARGING FOR THE FREEWAY","WEATHER  /  SUNNY WITH A CHANCE OF TOLLS","DOT'S  /  THE HOLE IN YOUR BAGEL IS FREE","TRAFFIC  /  THE TRAIN IS WINNING"]
 
@@ -66,6 +66,15 @@ func synth(key: String) -> AudioStreamWAV:
 			wave += 0.64*hiss
 		if key in ["spray","geyser","splash"]:
 			wave = hiss*(0.51+0.16*sin(f*18))+sin(t*TAU*(410-125*f))*0.08
+		if key=="glass":
+			# A short burst followed by staggered, inharmonic tinkles.
+			wave = noise.randf_range(-0.43,0.43)*exp(-t*20)
+			for j in 7:
+				var age := t-j*(0.013+0.003*j)
+				if age>0:
+					wave += 0.18*sin(age*TAU*(3810-j*332))*exp(-age*(19+j))
+		elif key=="scrape":
+			wave = 0.43*hiss+0.23*sin(phase*TAU*2.1)+0.16*noise.randf_range(-1,1)
 		if not is_engine:
 			wave *= pow(1-f,1.5)
 		else:
@@ -99,6 +108,11 @@ func update_vehicle(game: Node,dt: float,pedal: float) -> void:
 	if car and (car.flying or car.category=="boat"):
 		motor(true,car.velocity.length(),"jet" if car.kind=="jet" else car.category)
 	elif engine.playing: engine.stop()
+
+func collision(speed: float) -> void:
+	if road.crash_lock>0: return
+	road.crash(speed)
+	if speed>=13: play("glass",lerpf(-23,-13,clampf((speed-13)/15,0,1)),0.95+minf(0.22,speed*0.006))
 
 func motor(active: bool, speed: float,kind := "motor") -> void:
 	if not active: road.silence()

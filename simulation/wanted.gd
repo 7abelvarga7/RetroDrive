@@ -62,13 +62,16 @@ func _spawn(game: Node) -> void:
 			road = game.stream.regions.navigator.nearest(game.pos+Vector2(0,offset))
 		if road.distance_to(game.pos)>102 or not Island.land(road): return
 
+	var flank := units.size()%3
 	var kind := "swat" if stars >= 4 else "cruiser"
+	if stars>=2 and flank==1: kind = "interceptor"
+	if stars>=3 and flank==2: kind = "patrol4"
 	var car: Car = game.spawn(kind,road,0,0)
 	car.pilot = "patrol"
 	var actor: Sprite3D = game.people.civilian(99,"police")
 	game.scene.add_child(actor)
 	actor.visible = false
-	units.append({"car":car,"actor":actor,"pos":road,"out":false,"delay":1.05,"hp":4 if stars>=4 else 2,"route":0.0,"goal":road})
+	units.append({"car":car,"flank":flank,"actor":actor,"pos":road,"out":false,"delay":1.05,"hp":4 if stars>=4 else 2,"route":0.0,"goal":road})
 	game.audio.play("siren",-13)
 
 func update(game: Node,dt: float) -> void:
@@ -156,6 +159,11 @@ func _pursue(game: Node,car: Car,u: Dictionary,dt: float) -> void:
 	if u.route <= 0:
 		u.route = 0.35
 		u.goal = game.pos
+		if stars>=2 and game.riding and u.flank!=0 and car.pos.distance_to(game.pos)<40:
+			var f: Vector2 = game.riding.forward()
+			var aim: Vector2 = game.pos+game.riding.velocity.limit_length(14)*0.72
+			aim += f.orthogonal()*(2.1 if u.flank==1 else -2.1)
+			if Island.land(aim) and game.clear_path(car.pos,aim): u.goal = aim
 		if absf(game.pos.x)>277 or absf(game.pos.y)>170:
 			if car.pos.distance_to(game.pos)>20:
 				var road: PackedVector2Array = game.stream.regions.navigator.route(car.pos,game.pos)

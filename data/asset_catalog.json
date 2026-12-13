@@ -451,7 +451,7 @@
 	"stilt-beach-house": ["assets/models/buildings/houses/stilt-beach-house.glb", 0.264, 180],
 	"street_light": ["assets/models/props/Traffic lights/street_light.glb", 1, 180],
 	"street_light_clean": ["assets/models/props/Traffic lights/street_light_clean.glb", 1, 180],
-	"stretch-limousine": ["assets/models/vehicles/town-vehicles/stretch-limousine.glb", [0.148325, 0.257851, 0.201389], 180],
+	"stretch-limousine": ["assets/models/vehicles/town-vehicles/stretch-limousine.glb", [0.243818, 0.257851, 0.201389], 180],
 	"student_model": ["assets/characters/psx_creator/models/student_model.glb", 1, 180],
 	"suburban-family-house": ["assets/models/buildings/houses/suburban-family-house.glb", 0.274, 180],
 	"suburban-street-props": ["assets/models/roads/town-streets/suburban-street-props.glb", 0.263, 180],

@@ -24,6 +24,7 @@ const CENTER := Vector2(276,168)
 func setup(parent: Node) -> void:
 	game = parent
 	stops = Terrain.towns.duplicate()
+	stops.merge(game.traffic.Junctions.STOPS)
 	stops["KEY LENTO"] = Vector2(-103,74)
 	clip.clip_contents = true
 	clip.mouse_filter = MOUSE_FILTER_IGNORE
@@ -87,11 +88,15 @@ func navigate(cursor: Vector2,button: int) -> void:
 	var p := (cursor-WORLD_CENTER)/(SCALE*zoom)+pan if atlas else cursor-CENTER
 	if button==MOUSE_BUTTON_LEFT:
 		game.life.gps = p.clamp(-Terrain.LIMIT,Terrain.LIMIT)
-		if atlas:
-			for stop: Vector2 in stops.values():
-				if local(stop).distance_to(cursor)<6:
-					game.life.gps = stop
-					break
+		var snap := 6.0
+		for name: String in stops:
+			if game.traffic.Junctions.STOPS.has(name):
+				if atlas and zoom<10: continue
+			elif not atlas: continue
+			var gap := local(stops[name]).distance_to(cursor)
+			if gap<snap:
+				snap = gap
+				game.life.gps = stops[name]
 	elif button==MOUSE_BUTTON_RIGHT: game.life.gps = Vector2.INF
 	elif atlas and button in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		zoom = clampf(zoom*(1.5 if button==MOUSE_BUTTON_WHEEL_UP else 1.0/1.5),1,32)
@@ -105,10 +110,10 @@ func can_travel() -> bool:
 
 func ride_bus() -> void:
 	var name: Variant = stops.find_key(game.life.gps)
-	if name==null or not atlas: return
+	if name==null or (not atlas and not game.traffic.Junctions.STOPS.has(name)): return
 	if not can_travel(): return
 	var p: Vector2 = stops[name]
-	if name!="KEY LENTO":
+	if name!="KEY LENTO" and not game.traffic.Junctions.STOPS.has(name):
 		p = game.stream.regions.villages.bays[name][0]+Vector2(0,3)
 	game.pos = p
 	game.life.gps = Vector2.INF
@@ -172,6 +177,17 @@ func _draw() -> void:
 	else:
 		draw_texture(terrain,Vector2.ZERO)
 	draw_set_transform(Vector2.ZERO)
+	if large and (not atlas or zoom>=10):
+		for loop in [1,3]:
+			var line := PackedVector2Array()
+			for stop: Vector2 in game.traffic.routes[loop]: line.append(local(stop))
+			line.append(line[0])
+			draw_polyline(line,Color("ec9871"),1.0)
+		for stop: Vector2 in game.traffic.Junctions.STOPS.values():
+			draw_circle(local(stop),3,INK)
+			draw_circle(local(stop),2,GOLD)
+		for bus: Node in game.cars:
+			if bus.pilot=="line": draw_rect(Rect2(local(bus.pos)-Vector2(3,2),Vector2(6,4)),Color.WHITE)
 	if game.story and (not atlas or zoom>4): story_markers(game.story)
 	elif large and game.riding and game.riding.kind=="submarine":
 		salvage_markers()
@@ -233,18 +249,19 @@ func _draw() -> void:
 			draw_circle(point,2,INK)
 			draw_circle(point,1,GOLD)
 			if game.life.filter!=2: _label(name,point-Vector2(0,11),Color("ffe7b8"),labels)
-		var stop: Variant = stops.find_key(game.life.gps)
-		if stop!=null:
-			draw_rect(Rect2(111,281,336,18),INK)
-			game.hud.font.text(self,Vector2(279,286),str(stop)+"   /   "+game.Language.get_text(("UP  BUS" if game.pad.active else "F  BUS ON FOOT") if can_travel() else ("EXIT VEHICLE FOR BUS" if game.riding else "BUS UNAVAILABLE")),GOLD,1,true)
 		var meters := 1000 if zoom<2 else (500 if zoom<5 else (100 if zoom<14 else 50))
 		var bar := Vector2(meters*SCALE*zoom,0)
 		draw_line(Vector2(10,296),Vector2(10,296)+bar,Color.WHITE,2)
 		game.hud.font.text(self,Vector2(10,285),str(meters)+" M",Color.WHITE,1,false,true)
 	elif large:
-		game.hud.font.text(self,Vector2(12,12),"NORTH  /  KEY LENTO",Color.WHITE,1,false,true)
+		game.hud.font.text(self,Vector2(12,12),game.Language.get_text("NORTH  /  KEY LENTO"),Color.WHITE,1,false,true)
 		for landmark in [["DOT'S",Vector2(0,-34)],["LOW TIDE",Vector2(-100,33)],["HQ",Vector2(0,33)],["TRAILERS",Vector2(-100,80)],["MARINA",Vector2(0,-102)],["N BRIDGE",Vector2(50,-151)]]:
 			game.hud.font.text(self,local(landmark[1]),landmark[0],Color.WHITE,1,true,true)
+	if large:
+		var stop: Variant = stops.find_key(game.life.gps)
+		if stop!=null:
+			draw_rect(Rect2(111,281,336,18),INK)
+			game.hud.font.text(self,Vector2(279,286),str(stop)+"   /   "+game.Language.get_text(("UP  BUS" if game.pad.active else "F  BUS ON FOOT") if can_travel() else ("EXIT VEHICLE FOR BUS" if game.riding else "BUS UNAVAILABLE")),GOLD,1,true)
 	if large and game.pad.active:
 		var aim: Vector2 = game.pad.cursor.round()
 		for arm: Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
