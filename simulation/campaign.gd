@@ -109,7 +109,7 @@ func board(hud: Control) -> void:
 	hud.font.text(hud,Vector2(320,148),"DEACON   20%" if crew==0 else "MARI   35%   LOWER HEAT",hud.CREAM,1,true)
 	hud.font.text(hud,Vector2(320,180),"$%d"%payout(10000*int(chapters[index].heist),crew),hud.GOLD,2,true)
 	hud.font.text(hud,Vector2(320,222),"LEFT/RIGHT   PLAN     UP/DOWN   CREW",hud.CREAM,1,true)
-	hud.font.text(hud,Vector2(320,254),"ENTER   CONFIRM",hud.GOLD,1,true)
+	hud.font.text(hud,Vector2(320,254),"A  CONFIRM   B  BACK" if hud.game.pad.active else "ENTER   CONFIRM",hud.GOLD,1,true)
 
 func interact(g: Node) -> bool:
 	if not active or g.pos.distance_to(point())>7: return false

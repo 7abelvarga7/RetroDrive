@@ -40,9 +40,9 @@ func update(game: Node,dt: float) -> void:
 	var storm := mode == 2 or (mode == 0 and fmod(t,240)>172)
 	rain = move_toward(rain,1.0 if storm else 0.0,dt*0.52)
 	wind = Vector2(sin(t*1.6),cos(t*1.1))*rain
-	flash = maxf(0,flash-dt*6)
+	flash = maxf(0,flash-dt*2)
 	if rain>0.65 and fmod(t,9.7)<dt: flash = 1
-	game.sun.light_energy *= 1-0.29*rain+flash*2
+	game.sun.light_energy *= 1-0.29*rain+flash*0.19
 	var mat: ShaderMaterial = game.street_material
 	mat.set_shader_parameter("storm",rain)
 	mat.set_shader_parameter("sunset",game.daylight.sunset)
@@ -57,7 +57,7 @@ func update(game: Node,dt: float) -> void:
 			beacon.visible = true
 			beacon.position = car.position+Vector3.UP*2.6
 			beacon.light_energy = 4.0
-			beacon.light_color = Color("ff1646") if int(t*6)%2 else Color("416fff")
+			beacon.light_color = Color("ff1646").lerp(Color("416fff"),smoothstep(-0.65,0.65,sin(t*8)))
 			break
 	var car: Node = game.riding
 	spray -= dt
@@ -73,7 +73,7 @@ func update(game: Node,dt: float) -> void:
 		game.effects.puff(tail,Color("aeffff"),0.57)
 	elif game.regions.district(car.pos)==2:
 		game.effects.puff(tail,Color("8f6545"),0.42)
-	elif Input.is_key_pressed(KEY_SPACE):
+	elif game.braking():
 		for side in [-1,1]:
 			var mark: Node3D = game.effects.particle(game.effects.cube(Color("393042")),tail+car.transform.basis.x*side*0.73,Vector3.ZERO,2.3,false,Vector3(0.22,0.01,1.8))
 			mark.position.y = game.ground(car.pos).y+0.14

@@ -38,6 +38,7 @@ func run() -> void:
 	check_coast(game)
 	check_streets(game)
 	check_frontages(game)
+	controller_checks(game)
 	check_lanes(game)
 	check(game.regions.cell(Vector2(-1,128)) == Vector2i(-1,1),"signed grid")
 	for p in [Vector2(578,0),Vector2(-610,0),Vector2(50,-512),Vector2(50,-1100),Vector2(0,0)]:
@@ -926,6 +927,16 @@ func check_frontages(game: Game) -> void:
 	check(vehicles>0 and vehicles<=12 and walkers>0 and walkers<=8,"local car and pedestrian budgets")
 	game.stream._frontages(game)
 	check(vehicles==game.stream.parked.size() and walkers==game.stream.neighbours.size(),"no duplicate bay occupants")
+	var bay: Vector2 = game.stream.parked.keys()[0]
+	var taken: Game.Car = game.stream.parked[bay]
+	game.stream.claim(taken)
+	taken.pos += Vector2(20,0)
+	game.stream._frontages(game)
+	check(not game.stream.parked.has(bay) and game.stream.vacant_until.has(bay),"claimed parking slot stays vacant")
+	game.stream.parking_time += 181
+	game.stream._frontages(game)
+	check(not game.stream.parked.has(bay) and game.stream.vacant_until.has(bay),"no respawn under observation")
+	game.stream._release(game,taken)
 	game.pos = start
 	game.stream.focus(start,true)
 	game.stream._frontages(game)
@@ -966,3 +977,97 @@ func check_lanes(game: Game) -> void:
 	check(clear,"pre-expansion vehicles can resume outside new buildings")
 	check(game.island.safe_return(Vector2(50,-512),0.35)==Vector2(50,-512),"retain unobstructed save position")
 	check(not game.stream._walk_clear(game,Vector2(42,-1425),Vector2(52,-1425)),"avoid the Ridgeview through lane")
+
+func pad_button(g: Game,button: JoyButton,down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = 6
+	e.button_index = button
+	e.pressed = down
+	g._input(e)
+
+func tap(g: Game,button: JoyButton) -> void:
+	pad_button(g,button,true)
+	pad_button(g,button,false)
+
+func pad_axis(g: Game,axis: JoyAxis,value: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = 6
+	e.axis = axis
+	e.axis_value = value
+	g._input(e)
+
+func controller_checks(g: Game) -> void:
+	pad_axis(g,JOY_AXIS_LEFT_X,0.12)
+	check(not g.pad.active and g.pad.stick()==Vector2.ZERO,"drift cannot steal keyboard focus")
+	pad_axis(g,JOY_AXIS_LEFT_X,0.61)
+	check(g.pad.active and absf(g._motion(false).x-0.52)<0.01,"analog walk speed")
+	pad_axis(g,JOY_AXIS_LEFT_X,0)
+	tap(g,JOY_BUTTON_START)
+	check(g.settings.active,"controller pause")
+	tap(g,JOY_BUTTON_DPAD_DOWN)
+	check(g.settings.selection==1,"controller settings navigation")
+	tap(g,JOY_BUTTON_B)
+	g.settings.selection = 0
+	tap(g,JOY_BUTTON_BACK)
+	pad_axis(g,JOY_AXIS_LEFT_Y,-0.96)
+	g.pad.tick(g,0.15)
+	tap(g,JOY_BUTTON_A)
+	tap(g,JOY_BUTTON_RIGHT_SHOULDER)
+	check(g.hud.map.large and g.life.gps.is_finite() and g.hud.map.zoom>1 and g.pad.cursor.y<150,"controller map pointer and zoom")
+	tap(g,JOY_BUTTON_X)
+	tap(g,JOY_BUTTON_B)
+	pad_axis(g,JOY_AXIS_LEFT_Y,0)
+	check(not g.life.gps.is_finite() and not g.hud.map.large,"controller clear GPS and close")
+	tap(g,JOY_BUTTON_DPAD_UP)
+	check(g.life.phone,"controller phone")
+	tap(g,JOY_BUTTON_B)
+	tap(g,JOY_BUTTON_DPAD_DOWN)
+	check(g.sandbox.menu,"controller gear")
+	tap(g,JOY_BUTTON_B)
+	pad_button(g,JOY_BUTTON_LEFT_SHOULDER,true)
+	tap(g,JOY_BUTTON_RIGHT_SHOULDER)
+	pad_axis(g,JOY_AXIS_RIGHT_X,0.9)
+	g.combat.select(g.pad.pointer(g))
+	check(g.combat.wheel and g.combat.slot==11,"controller radial selection")
+	g._connection_changed(6,false)
+	check(not g.pad.active and not g.combat.wheel,"disconnect releases wheel")
+	g.combat.slot = 0
+	g.combat.page = 0
+	var start := g.pos
+	var car := g.spawn("altair",Vector2(87,0),PI/2)
+	g.pos = car.pos
+	tap(g,JOY_BUTTON_Y)
+	pad_axis(g,JOY_AXIS_TRIGGER_RIGHT,0.8)
+	check(g.riding==car and g._motion(true).y< -0.7,"enter and drive by trigger")
+	pad_button(g,JOY_BUTTON_A,true)
+	check(g.braking(),"controller handbrake")
+	pad_button(g,JOY_BUTTON_A,false)
+	tap(g,JOY_BUTTON_Y)
+	check(g.riding==null and g.pad.trigger(true)==0,"no throttle leakage on exit")
+	pad_axis(g,JOY_AXIS_TRIGGER_RIGHT,0)
+	pad_axis(g,JOY_AXIS_TRIGGER_LEFT,1)
+	check(g._motion(true).y==1,"analog reverse")
+	g._connection_changed(6,false)
+	g.pos = start
+	# A real trunk near the marina must catch a full chassis in one long step.
+	var tree := Vector2(4,-98)
+	check(g.island.vegetation.resolve(tree,0.32,tree-Vector2.RIGHT)!=tree,"solid palm root")
+	car.pos = tree+Vector2(5,0)
+	var corrected := g._resolve_chassis(car,tree-Vector2(6,0))
+	check(corrected.x<tree.x-2 and corrected.x>tree.x-4,"high-speed tree impact")
+	g.cars.erase(car)
+	car.mesh = null
+	car.free()
+	var previous := g.regions.track(0)
+	var continuous := true
+	for i in range(1,4801):
+		var pose := g.regions.track(i*g.regions.LAP/4800.0)
+		if absf(pose.x.angle_to(previous.x))>0.012 or absf(pose.origin.distance_to(previous.origin)-g.regions.LAP/4800)>0.001:
+			continuous = false
+		previous = pose
+	check(continuous,"monorail constant arc length and continuous tangent through all turns")
+	for id: String in g.Fleet.Modern.SHAPE:
+		var mesh := g.fleet.model(id,2)
+		check(mesh.get_surface_count()==1 and mesh.surface_get_array_len(0)>1000 and mesh.get_aabb().size.z>3.7,"contoured body "+id)
+		for piece in 4:
+			check(g.fleet.model(id,2,0,piece).get_surface_count()==1,"detachable panel "+id+str(piece))

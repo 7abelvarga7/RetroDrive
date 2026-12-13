@@ -22,7 +22,7 @@ void fragment() {
 		textureLod(z_buffer,uv-vec2(0.,px.y),0.).r)) * range_z;
 	float edge = max(max(gap.x, gap.y),max(gap.z, gap.w));
 	vec2 normal_change = gap.xz + gap.yw;
-	float crease = step(0.115, max(normal_change.x,normal_change.y));
+	float crease = smoothstep(1.74*pixel_world,2.35*pixel_world,max(normal_change.x,normal_change.y));
 	vec3 color = textureLod(frame,uv,0.).rgb;
 	color = mix(color,vec3(0.085,0.065,0.153),max(0.92*step(max(0.38,1.73*pixel_world),edge),0.62*crease));
 	if (monochrome) {

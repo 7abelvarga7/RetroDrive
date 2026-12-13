@@ -15,10 +15,6 @@ func plant(kind: String, p: Vector2, size := 1.0) -> void:
 	var basis := Basis.from_euler(Vector3(-deg_to_rad(35.264),PI/4,0)).scaled(Vector3.ONE*scale_factor)
 	groups[cell][kind].append(Transform3D(basis,Vector3(p.x,0.06,p.y)+basis.y*0.5))
 
-func set_focus(at: Vector3) -> void:
-	for kind: String in meshes:
-		meshes[kind].material.set_shader_parameter("focus",at)
-
 func mesh_for(kind: String) -> QuadMesh:
 	if not meshes.has(kind):
 		var quad := QuadMesh.new()
@@ -33,6 +29,7 @@ func bake(root: Node3D) -> void:
 	for cell: Vector2i in groups:
 		for kind: String in groups[cell]:
 			var poses: Array = groups[cell][kind]
+			register(Vector2i.MAX,kind,poses)
 			var multi := MultiMesh.new()
 			multi.transform_format = MultiMesh.TRANSFORM_3D
 			multi.mesh = mesh_for(kind)
@@ -136,3 +133,46 @@ func sprite(kind: String) -> Image:
 					im.set_pixel(x,y,INK)
 					break
 	return im
+
+# Use the exact roots of the drawn billboards. The index is owned by the
+# main thread and follows the lifetime of each streamed batch.
+const TREES := ["palm","leaf","flame","pine"]
+var trunks := {}
+var leases := {}
+
+func register(owner_key: Vector2i,kind: String,poses: Array) -> void:
+	if kind not in TREES: return
+	if not leases.has(owner_key): leases[owner_key] = []
+	for pose: Transform3D in poses:
+		var base := pose.origin-pose.basis.y*0.5
+		var root := Vector2(base.x,base.z)
+		var radius := clampf(pose.basis.y.length()*0.052,0.22,0.51)
+		var lo := Vector2i(((root-Vector2.ONE*3)/12).floor())
+		var hi := Vector2i(((root+Vector2.ONE*3)/12).floor())
+		var trunk := Vector3(root.x,root.y,radius)
+		for x in range(lo.x,hi.x+1):
+			for y in range(lo.y,hi.y+1):
+				var key := Vector2i(x,y)
+				if not trunks.has(key): trunks[key] = []
+				trunks[key].append(trunk)
+				leases[owner_key].append([key,trunk])
+
+func unregister(owner_key: Vector2i) -> void:
+	for pair: Array in leases.get(owner_key,[]):
+		var key: Vector2i = pair[0]
+		trunks[key].erase(pair[1])
+		if trunks[key].is_empty(): trunks.erase(key)
+	leases.erase(owner_key)
+
+func resolve(p: Vector2,radius: float,previous: Vector2) -> Vector2:
+	var key := Vector2i((p/12).floor())
+	if not trunks.has(key): return p
+	for tree: Vector3 in trunks[key]:
+		var at := Vector2(tree.x,tree.y)
+		var distance := tree.z+radius
+		if p.distance_squared_to(at)>=distance*distance: continue
+		var normal := at.direction_to(p)
+		if normal==Vector2.ZERO and previous.is_finite(): normal = at.direction_to(previous)
+		if normal==Vector2.ZERO: normal = Vector2.RIGHT
+		p = at+normal*(distance+0.001)
+	return p

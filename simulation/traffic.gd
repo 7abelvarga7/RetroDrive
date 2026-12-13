@@ -65,7 +65,7 @@ func populate(game: Node) -> void:
 			var index := i*9
 			var start := path[index-1].lerp(path[index],0.22+0.14*k)
 			var dir := start.direction_to(path[index])
-			var car: Car = game.spawn(["sedan","compact","suv","taxi","pickup","ambulance","garbage","van"][(k*3+i)%8],start,atan2(dir.x,dir.y),i+k)
+			var car: Car = game.spawn(["sedan","ion","kite","taxi","pickup","cascade","mistral","altair","strata","regent","compact","pulse","suv","solace","vela","ambulance","summit","garbage","talon","van"][(k*4+i)%20],start,atan2(dir.x,dir.y),i+k)
 			car.path = path
 			car.cursor = index
 			car.pilot = "traffic"

@@ -10,6 +10,7 @@ var water := ShaderMaterial.new()
 var lamps: Array[OmniLight3D] = []
 var headlights: Array[SpotLight3D] = []
 var refresh := 0.0
+var selected: Array[Vector3] = []
 
 func setup(game: Node) -> void:
 	water.shader = preload("res://art/ocean.gdshader")
@@ -18,11 +19,12 @@ func setup(game: Node) -> void:
 	water.set_shader_parameter("coastmap",ImageTexture.create_from_image(Terrain.shore))
 	ocean.material = water
 	game.island.water.mesh = ocean
-	for i in 10:
+	# Reserve one of the eight GL omni slots for the weather beacon.
+	for i in 7:
 		var bulb := OmniLight3D.new()
 		bulb.omni_range = 10.5
 		bulb.omni_attenuation = 1.15
-		bulb.light_energy = 2.25
+		bulb.light_energy = 0.0
 		bulb.visible = false
 		game.scene.add_child(bulb)
 		lamps.append(bulb)
@@ -45,7 +47,7 @@ func update(game: Node,dt: float) -> void:
 	var sunlight := Color.WHITE.lerp(Color("ffb77c"),sunset).lerp(Color("8b85de"),night)
 	game.sun.light_color = sunlight
 	game.sun.light_energy = lerpf(1.0,0.52,night)
-	game.sun.rotation_degrees = Vector3(-22-31*maxf(height,0.0)-20*night,seconds*0.13-102,0)
+	# Keep shadow texels stable while the daylight palette changes.
 	water.set_shader_parameter("sunset",sunset)
 	water.set_shader_parameter("night",night)
 	game.street_material.set_shader_parameter("night",night)
@@ -61,13 +63,27 @@ func update(game: Node,dt: float) -> void:
 				if p.distance_squared_to(focus) < 1350:
 					near.append(p)
 			near.sort_custom(func(a: Vector3,b: Vector3) -> bool: return a.distance_squared_to(focus) < b.distance_squared_to(focus))
-		for i in lamps.size():
-			lamps[i].visible = i < near.size()
-			if i < near.size():
-				lamps[i].position = near[i]
-				var pier := absf(near[i].x)<167 and near[i].z< -94 and near[i].z> -137
-				lamps[i].light_color = Color("63ffcc") if pier else (Color("ff82af") if near[i].y < 3.9 else Color("ffe295"))
-				lamps[i].light_energy = 2.25*night
+		selected.clear()
+		for p in near:
+			if p not in selected: selected.append(p)
+			if selected.size()==lamps.size(): break
+	# A slot retains its light until it has faded. Never teleport a lit bulb.
+	var waiting := selected.duplicate()
+	for lamp in lamps:
+		if lamp.visible: waiting.erase(lamp.position)
+	for lamp in lamps:
+		if lamp.visible and lamp.position not in selected:
+			lamp.light_energy = move_toward(lamp.light_energy,0,dt*10)
+			if lamp.light_energy>0: continue
+			lamp.visible = false
+		if not lamp.visible and not waiting.is_empty():
+			var point: Vector3 = waiting.pop_front()
+			lamp.position = point
+			var pier := absf(point.x)<167 and point.z< -94 and point.z> -137
+			lamp.light_color = Color("63ffcc") if pier else (Color("ff82af") if point.y < 3.9 else Color("ffe295"))
+			lamp.visible = true
+		if lamp.visible:
+			lamp.light_energy = move_toward(lamp.light_energy,2.25*night,dt*9)
 	var drivers: Array[Car] = []
 	if night > 0.08:
 		if game.riding:
@@ -83,6 +99,6 @@ func update(game: Node,dt: float) -> void:
 		light.visible = i < drivers.size()
 		if light.visible:
 			var car := drivers[i]
-			light.position = car.position+car.transform.basis*Vector3(-0.62 if j%2 else 0.62,0.86,car.half_axis+car.radius)
-			light.rotation = Vector3(-0.17,car.heading+PI,0)
+			light.position = car.position+car.transform.basis*Vector3(-0.62 if j%2 else 0.62,0.71,car.half_axis+car.radius-0.35)
+			light.rotation = Vector3(-0.205,car.heading+PI,0)
 			light.light_energy = 4.0*night

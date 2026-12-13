@@ -109,17 +109,76 @@ func _tower(p: Vector2,paint: Color,i: int,_j: int) -> void:
 		box(p+Vector2(0,11.8),3.1+k*0.32,24-k*2,0.2,1.8,LIT if k%2 else Color(0.23,1,0.93,0.07))
 	box(p+Vector2(0,11.36),1.45,4,2.9,0.28,GLASS)
 
+# The meshes, train and boarding points share one arc-length parameter.
+const TURN := 15.0
+const ARC := TURN*PI/2
+const LAP := 776.0-8*TURN+4*ARC
+
+static func station_distance(index: int) -> float:
+	var d := ARC*0.5
+	for j in index:
+		d += RAIL[j].distance_to(RAIL[(j+1)%4])-2*TURN+ARC
+	return d
+
+static func track(distance: float) -> Transform2D:
+	var d := fposmod(distance,LAP)
+	for i in 4:
+		var corner: Vector2 = RAIL[i]
+		var incoming: Vector2 = RAIL[i-1].direction_to(corner)
+		var outgoing := corner.direction_to(RAIL[(i+1)%4])
+		if d<ARC:
+			var angle := d/TURN
+			var center := corner+(outgoing-incoming)*TURN
+			var dir := incoming*cos(angle)+outgoing*sin(angle)
+			return Transform2D(dir.angle(),center-dir.orthogonal()*TURN)
+		d -= ARC
+		var length := corner.distance_to(RAIL[(i+1)%4])-TURN*2
+		if d<length:
+			return Transform2D(outgoing.angle(),corner+outgoing*(TURN+d))
+		d -= length
+	return Transform2D(0,RAIL[0]+Vector2.UP*TURN)
+
+func _pier(p: Vector2,offset: Vector2) -> void:
+	var base := p+offset
+	var span := offset.abs()
+	if streets.on_grid(base,0.32) or Terrain.road_distance(base)<7.1: return
+	box(base,3.72,0.86,7.44,0.86,CONCRETE)
+	box(base,0.45,1.14,0.9,1.14,GLASS)
+	box(p+offset*0.5,7.43,span.x+1.35,0.61,span.y+1.35,GLASS)
+	box(base,6.82,1.12,0.58,1.12,TEAL)
+
 func _city() -> void:
 	for i in 4:
 		var a: Vector2 = RAIL[i]
 		var b: Vector2 = RAIL[(i+1)%4]
-		var v := b-a
-		var mid := (a+b)*0.5
-		box(mid,8,absf(v.x)+1,0.65,absf(v.y)+1,CONCRETE)
-		for j in range(0,int(v.length()),22):
-			var support := a+v.normalized()*j
-			if not streets.on_grid(support,0.7): box(support,4,0.7,8,0.7,GLASS)
-		box(a,7.8,8,0.5,8,TEAL)
+		var t := a.direction_to(b)
+		var start := station_distance(i)-ARC*0.5
+		for j in 12:
+			var at := track(start+ARC*(j+0.5)/12.0)
+			var rot := Basis(Vector3.UP,atan2(at.x.x,at.x.y))
+			box(at.origin,8,1.13,0.65,ARC/12+0.12,CONCRETE,rot)
+			box(at.origin,8.35,0.41,0.09,ARC/12+0.06,GLASS,rot)
+		var length := a.distance_to(b)-2*TURN
+		var center := (a+b)*0.5
+		box(center,8,absf(t.x)*length+absf(t.y)*1.13,0.65,absf(t.y)*length+absf(t.x)*1.13,CONCRETE)
+		box(center,8.35,absf(t.x)*length+absf(t.y)*0.41,0.09,absf(t.y)*length+absf(t.x)*0.41,GLASS)
+		for j in range(7,int(length),22):
+			var p := a+t*(TURN+j)
+			_pier(p,Vector2(signf(a.x-576)*5.6,0) if t.y else Vector2.ZERO)
+		var outward := Vector2(signf(a.x-576),0)
+		var base := a+outward*5.7
+		var south := 1.0 if a.y>0 else -1.0
+		var platform := a-outward*0.36-Vector2(0,south*3)
+		box(platform,7.78,13.6,0.57,8.1,TEAL)
+		box(platform,8.07,13.3,0.09,7.9,CONCRETE)
+		box(base,4,1.86,8,2.1,GLASS)
+		box(base+Vector2(0,1.09),2.25,1.43,4.5,0.18,TEAL)
+		for j in [1,3,5,7]: box(base,j,1.94,0.18,2.18,CONCRETE)
+		for part: float in [-1.5,1.5]:
+			box(base+Vector2(0,part),9.44,0.21,2.84,0.21,GLASS)
+		box(base,10.91,3.84,0.29,5.4,TEAL)
+		box(base,10.72,3.57,0.12,5.11,LEMON)
+		_pier(a+Vector2(0,-south*4),outward*5.6)
 	for z in range(-88,88,4):
 		var a := deck(Vector2(576,z))
 		var b := deck(Vector2(576,z+4))

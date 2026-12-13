@@ -116,7 +116,7 @@ func resolve(p: Vector2, radius: float, previous: Vector2) -> Vector2:
 				if delta == Vector2.ZERO:
 					return previous
 				p += delta.normalized()*(radius-delta.length())
-	return p
+	return vegetation.resolve(p,radius,previous)
 
 func build(mat: Material,stream: Node) -> void:
 	rng.seed = 1979
@@ -299,7 +299,7 @@ func _shops() -> void:
 	parking.append({"kind":"seaplane","p":PLANE,"angle":0.0,"tint":0})
 
 func _park(x: float,z: float,angle: float) -> void:
-	var options := ["compact","sedan","offroad","van","pickup","taxi","suv","sedan","compact","limo","tow"]
+	var options := ["compact","solace","offroad","kite","pickup","taxi","suv","altair","vela","ion","tow","regent","pulse","talon","summit","cascade","mistral","strata"]
 	parking.append({"kind":options[rng.randi()%options.size()],"p":Vector2(x,z),"angle":angle,"tint":rng.randi()%8})
 
 func _store(x: float,z: float,w: float,title: String,paint: Color) -> void:
@@ -444,7 +444,9 @@ func _shore() -> void:
 				paving(x+1,z+j*0.38,1.36,0.38,0.027,AQUA if j%2 else CREAM)
 			block(x-1.34,0.31,z,0.84,0.56,0.6,RED)
 			block(x-1.34,0.62,z,0.89,0.11,0.64,CREAM)
-		vegetation.plant("palm",Vector2(x-2,z-6))
+		var tree_z := z-6.0
+		if x>=60 and x<=152 and absf(tree_z-89)<3.0: tree_z = 92.5
+		vegetation.plant("palm",Vector2(x-2,tree_z))
 
 func _north_bridge() -> void:
 	# Continue the eastern cross street past the marina to a turnaround on the next key.

@@ -120,8 +120,8 @@ func draw(hud: Control) -> void:
 		var y := 84+i*20
 		hud.font.text(hud,Vector2(29,y),label,hud.GOLD if i==selection else hud.CREAM)
 		if g.riding.mods.has(label): hud.font.text(hud,Vector2(169,y),"+",hud.GOLD)
-	hud.font.text(hud,Vector2(29,268),"$%d  /  ENTER $%d"%[g.missions.cash,75 if g.life.current==1 else 100],hud.CREAM)
-	hud.font.text(hud,Vector2(29,294),"UP/DOWN    ESC",hud.GOLD)
+	hud.font.text(hud,Vector2(29,268),("$%d  /  A $%d" if g.pad.active else "$%d  /  ENTER $%d")%[g.missions.cash,75 if g.life.current==1 else 100],hud.CREAM)
+	hud.font.text(hud,Vector2(29,294),"DPAD    B" if hud.game.pad.active else "UP/DOWN    ESC",hud.GOLD)
 
 func hook(g: Node,car: Car) -> bool:
 	if is_instance_valid(hitch):

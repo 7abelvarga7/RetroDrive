@@ -69,7 +69,7 @@ func setup(bank: Fleet, model: String, at: Vector2, angle: float, paint: int) ->
 func forward() -> Vector2:
 	return Vector2(sin(heading),cos(heading))
 
-func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0) -> void:
+func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0, boost := false) -> void:
 	if wreck or fuse >= 0:
 		return
 	skid_sound = maxf(0,skid_sound-dt)
@@ -91,7 +91,7 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0) -> v
 	accel *= float(Fleet.registry[kind].accel)
 	if mods.has("TURBO"): accel *= 1.45
 	var limit := speed_limit*(1.25 if mods.has("ENGINE") else 1.0)
-	if mods.has("NITRO") and Input.is_key_pressed(KEY_SHIFT):
+	if mods.has("NITRO") and boost:
 		limit *= 1.5
 		accel *= 2.3
 	if not plane and category!="boat" and Terrain.height(pos)>0.1:

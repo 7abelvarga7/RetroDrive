@@ -47,7 +47,7 @@ var riding: Car
 var clock := 0.0
 var focus := Vector3.ZERO
 var shake := 0.0
-var foliage_focus := Vector3.INF
+var pad := preload("res://simulation/gamepad.gd").new()
 var knocked_down := 0.0
 const regions := preload("res://world/regions.gd")
 var layers := preload("res://world/layers.gd").new()
@@ -61,6 +61,7 @@ var campaign := preload("res://simulation/campaign.gd").new()
 var street_material := ShaderMaterial.new()
 
 func _ready() -> void:
+	Input.joy_connection_changed.connect(_connection_changed)
 	Language.load_setting()
 	get_window().title = "LEONIDA: THE WEIGHT OF NO CHAINS"
 	Engine.max_fps = 60
@@ -102,7 +103,7 @@ func _setup_camera() -> void:
 	camera.rotation = Vector3(deg_to_rad(PITCH),PI/4,0)
 	scene.add_child(camera)
 	camera.current = true
-	sun.rotation_degrees = Vector3(-47,-34,0)
+	sun.rotation_degrees = Vector3(-49,-9,0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 142
@@ -253,14 +254,8 @@ func follow(dt: float) -> void:
 	if motor_pool.air_time>0: target.y = motor_pool.air_time*4
 	if motor_pool.depth>0: target.y -= motor_pool.depth
 	if riding:
-		target += ground(riding.velocity)*0.32+Vector3.UP*riding.altitude*0.54
+		target += Vector3(riding.velocity.x,0,riding.velocity.y)*0.32+Vector3.UP*riding.altitude*0.54
 	focus = focus.lerp(target,1-exp(-dt*8))
-	var anchor := ground(pos)+Vector3.UP*(1+ (riding.altitude if riding else 0.0))
-	if layers.roof.is_finite(): anchor.y += 22.4
-	if anchor.distance_squared_to(foliage_focus) > 0.03:
-		island.vegetation.set_focus(anchor)
-		street_material.set_shader_parameter("focus",anchor)
-		foliage_focus = anchor
 	var basis := camera.transform.basis
 	var view := basis.inverse()*focus
 	shake = move_toward(shake,0,15*dt)
@@ -282,8 +277,19 @@ func objective() -> String:
 	if campaign.available(self): return "P   CAMPAIGN   /   RESUME STORY"
 	return missions.objective()
 
+func _connection_changed(id: int,connected: bool) -> void:
+	if not connected and pad.device==id: pad.reset(self)
+
 func _input(event: InputEvent) -> void:
 	if settings.running: return
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		pad.handle(self,event)
+		return
+	if pad.active and ((event is InputEventKey or event is InputEventMouseButton) and event.pressed or event is InputEventMouseMotion and event.relative.length()>2):
+		pad.reset(self)
+	route_input(event)
+
+func route_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.keycode == KEY_F11:
 		if event.pressed and not event.echo:
 			var window := get_window()
@@ -476,7 +482,19 @@ func leave() -> void:
 func axis(positive: Key, negative: Key) -> float:
 	return float(Input.is_key_pressed(positive))-float(Input.is_key_pressed(negative))
 
+func _motion(driving: bool) -> Vector2:
+	if testing: return Vector2.ZERO
+	if pad.active: return pad.movement(driving)
+	return Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W))
+
+func braking() -> bool:
+	return Input.is_key_pressed(KEY_SPACE) or pad.button(JOY_BUTTON_A)
+
+func running() -> bool:
+	return Input.is_key_pressed(KEY_SHIFT) or pad.button(JOY_BUTTON_B) or (not riding and pad.button(JOY_BUTTON_A))
+
 func _physics_process(dt: float) -> void:
+	if not settings.running: pad.tick(self,dt)
 	hud.queue_redraw()
 	if motor_pool.shop and riding:
 		riding.rotation.y += dt*0.9
@@ -486,14 +504,14 @@ func _physics_process(dt: float) -> void:
 	if story and story.choosing: return
 	if combat.wheel:
 		audio.motor(false,0)
-		if Time.get_ticks_msec()-life.tab>=200: combat.select(pixels.get_mouse_position())
+		if Time.get_ticks_msec()-life.tab>=200: combat.select(pad.pointer(self))
 		return
 	clock += dt
 	progress.update(self,dt)
 	audio.tune(self)
 	if life.inside!="":
-		var walk := Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W)).normalized().rotated(-PI/4)
-		if walk!=Vector2.ZERO: facing = walk
+		var walk := _motion(false).limit_length().rotated(-PI/4)
+		if walk!=Vector2.ZERO: facing = walk.normalized()
 		pos = life.ROOM+(pos-life.ROOM+walk*dt*4).clamp(Vector2(-8,-1.65),Vector2(8,6))
 		People.pose(player,pos,facing,walk.length()*4,clock)
 		follow(dt)
@@ -517,22 +535,23 @@ func _physics_process(dt: float) -> void:
 	wanted.update(self,dt)
 	if outcome != "":
 		return
-	var input := Vector2.ZERO if testing else Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W))
+	var input := _motion(riding!=null)
 	if riding:
-		if Input.is_key_pressed(KEY_SPACE) and not riding.flying and riding.velocity.length() > 7 and riding.skid_sound <= 0:
+		if braking() and not riding.flying and riding.velocity.length() > 7 and riding.skid_sound <= 0:
 			riding.skid_sound = 0.32
 			audio.play("skid",-21)
 		var skill := 3 if riding.flying else 0
 		var bonus := float(life.heroes[life.current].skills[skill])*0.001
 		if skill==0 and life.current==0: bonus += 0.05
-		riding.drive(dt,-input.y*(1+bonus),input.x,not riding.flying and Input.is_key_pressed(KEY_SPACE),axis(KEY_SHIFT,KEY_CTRL))
+		var lift := -pad.stick(true).y if pad.active else axis(KEY_SHIFT,KEY_CTRL)
+		riding.drive(dt,-input.y*(1+bonus),input.x,not riding.flying and braking(),lift,running())
 	elif not stream.aboard:
-		var walk := input.normalized().rotated(-PI/4)
-		var speed := 6.6 if Input.is_key_pressed(KEY_SHIFT) else 3.6
+		var walk := input.limit_length().rotated(-PI/4)
+		var speed := 6.6 if running() else 3.6
 		if knocked_down > 0:
 			walk = Vector2.ZERO
 		if walk != Vector2.ZERO and not combat.aiming:
-			facing = walk
+			facing = walk.normalized()
 		speed *= 1+float(life.heroes[life.current].skills[2])*0.0015
 		if sandbox.crouch: speed *= 0.52
 		if sandbox.coffee>0: speed *= 1.34
@@ -574,7 +593,7 @@ func _physics_process(dt: float) -> void:
 				var hit := -car.velocity.dot(n)
 				car.pos = corrected
 				if hit > 0:
-					car.velocity += n*hit*1.34
+					car.velocity = car.velocity.slide(n)*0.78
 				if hit > 5 and car.cooldown <= 0 and not (story and story.peaceful):
 					car.damage(hit*1.9)
 					for i in 5:
@@ -619,14 +638,19 @@ func _on_foot_contacts() -> void:
 		pos = island.resolve(nearest_point+normal*(car.radius+0.34+extra),0.32,pos)
 
 func _resolve_chassis(car: Car,previous: Vector2) -> Vector2:
-	var result := island.resolve(car.pos,car.radius,previous)
+	var travel := car.pos-previous
+	var steps := maxi(1,ceili(travel.length()/maxf(0.27,car.radius*0.78)))
 	var nose := car.forward()*car.half_axis
-	for offset: Vector2 in [nose,-nose]:
-		var point := result+offset
-		var resolved := island.resolve(point,car.radius,previous+offset)
-		if not point.is_equal_approx(resolved):
-			result += resolved-point
-	return result
+	# Resolve the first impact along the sweep, including boosts and long frames.
+	for i in steps:
+		var target := previous+travel*(float(i+1)/steps)
+		var result := island.resolve(target,car.radius,previous)
+		for offset: Vector2 in [nose,-nose]:
+			var point := result+offset
+			var resolved := island.resolve(point,car.radius,previous+offset)
+			if not point.is_equal_approx(resolved): result += resolved-point
+		if not result.is_equal_approx(target): return result
+	return car.pos
 
 func _collisions() -> void:
 	# Sweep along the highway. Keep stable spawn order for gameplay and the scene tree.
@@ -655,8 +679,12 @@ func _collisions() -> void:
 						normal = diff.normalized() if diff != Vector2.ZERO else Vector2.RIGHT
 			if overlap <= 0:
 				continue
+			var prior_a := a.pos
+			var prior_b := b.pos
 			a.pos += normal*overlap*0.51
 			b.pos -= normal*overlap*0.51
+			if not a.flying and a.category!="boat": a.pos = _resolve_chassis(a,prior_a)
+			if not b.flying and b.category!="boat": b.pos = _resolve_chassis(b,prior_b)
 			if a.pilot.is_empty():
 				a.sync()
 			if b.pilot.is_empty():
@@ -684,6 +712,7 @@ func _by_x(a: Car,b: Car) -> bool:
 	return a.pos.x < b.pos.x
 
 func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pad: pad.reset(self)
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and progress.enabled and outcome.is_empty():
 		story.save()
 

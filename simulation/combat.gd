@@ -26,13 +26,13 @@ func select(mouse: Vector2) -> void:
 func update(game: Node,dt: float) -> void:
 	cooldown = maxf(0,cooldown-dt)
 	marker = maxf(0,marker-dt)
-	var pressed := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	aiming = not game.riding and (pressed or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
+	var pressed: bool = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (not game.riding and game.pad.trigger(true)>0.22)
+	aiming = not game.riding and (pressed or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or game.pad.stick(true)!=Vector2.ZERO or game.pad.trigger(false)>0.22)
 	var trigger: bool = pressed and (not held or catalog[slot].mode == "auto")
 	held = pressed
 	if not aiming:
 		return
-	var mouse: Vector2 = game.pixels.get_mouse_position()
+	var mouse: Vector2 = game.pad.pointer(game)
 	var origin: Vector3 = game.camera.project_ray_origin(mouse)
 	var ray: Vector3 = game.camera.project_ray_normal(mouse)
 	var point: Vector3 = origin+ray*((game.ground(game.pos).y+1.02-origin.y)/ray.y)

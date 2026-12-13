@@ -117,6 +117,35 @@ func capture(game: Game,view: String) -> void:
 	print(view," palette=",colors.size()," calls=",draws)
 	DirAccess.make_dir_recursive_absolute("res://.godot/captures")
 	img.save_png("res://.godot/captures/"+view+".png")
+	if view in ["highway","modern","rail_turn","SOUTH_LIGHT","north_key","ramp_night","vice_canopy"]:
+		var data := Marshalls.raw_to_base64(img.save_jpg_to_buffer(0.91))
+		for i in range(0,data.length(),5600): print("Preview-",view," ",data.substr(i,5600))
+	if view in ["park","highway","modern","rail_turn","vice_canopy"]:
+		await temporal(game,view)
+
+func temporal(game: Game,view: String) -> void:
+	# Track world pixels, not screen pixels. Freeze simulation and hide HUD.
+	game.hud.hide()
+	var initial := game.camera.position
+	var reference: Image
+	var peak := 0.0
+	for offset: int in [0,1,3,7,0]:
+		game.camera.position = initial+game.camera.basis.x*(float(offset)/game.layers.zoom)
+		for j in 2: await RenderingServer.frame_post_draw
+		var frame := game.pixels.get_texture().get_image()
+		if reference==null:
+			reference = frame
+			continue
+		var changes := 0
+		for y in range(24,336,2):
+			for x in range(32,608,2):
+				var diff := reference.get_pixel(x,y)-frame.get_pixel(x-offset,y)
+				if maxf(absf(diff.r),maxf(absf(diff.g),absf(diff.b)))>0.09: changes+=1
+		peak = maxf(peak,changes/44928.0)
+		if offset==0 and changes>0: push_error("stationary pixels changed "+view)
+	print("temporal ",view," peak=",peak)
+	if peak>0.04: push_error("motion shimmer "+view)
+	game.hud.show()
 
 func story_views() -> void:
 	var game: Game = Scene.instantiate()
@@ -204,7 +233,7 @@ func regional_views() -> void:
 		await capture(game,view)
 	game.leave()
 	game.wanted.clear(game)
-	var streets := {"port_arrival":Vector2(50,-384),"freight":Vector2(50,-512),
+	var streets := {"north_key":Vector2(50,-153),"rail_turn":Vector2(706,16),"vice_canopy":Vector2(610,-50),"SOUTH_LIGHT":Game.Terrain.towns["SOUTH LIGHT"],"port_arrival":Vector2(50,-384),"freight":Vector2(50,-512),
 		"ridge_town":Vector2(44,-1425),"skyline_pass":Vector2(-597,-1494),
 		"coast_east":Game.Terrain.routes[0][160],"dolphin_bay":Vector2(3234,-172),
 		"ramp_night":game.stream.regions.villages.landings[0][0],"airport":Vector2(50,-706),
@@ -218,10 +247,24 @@ func regional_views() -> void:
 		game.weather.update(game,0.1)
 		game.stream.focus(game.pos,true)
 		game.stream.update(game,0.6)
+		if view=="rail_turn":
+			game.stream.rail_progress = game.regions.station_distance(1)
+			game.stream.update(game,0)
 		game.camera.size = 36
 		game.layers.zoom = 10
 		game.People.pose(game.player,game.pos,Vector2.DOWN,2,1)
 		await capture(game,view)
+	game.pos = Vector2(108,-566)
+	game.camera.size = 18
+	game.layers.zoom = 20
+	var sample := 0
+	for id: String in Game.Fleet.Modern.SHAPE:
+		var spot := game.pos+Vector2((sample%4-1.5)*6.4,(sample/4-1)*6.8).rotated(-PI/4)
+		game.spawn(id,spot,PI if sample%2 else 0,sample%8)
+		sample+=1
+	await capture(game,"modern")
+	game.camera.size = 36
+	game.layers.zoom = 10
 	game.pos = Vector2(-72,151)
 	game.People.pose(game.player,game.pos,Vector2.DOWN,2,1)
 	game.player.position.y -= 0.96

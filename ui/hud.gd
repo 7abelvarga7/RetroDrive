@@ -57,13 +57,13 @@ func _draw() -> void:
 	map.queue_redraw()
 	if map.large and map.visible:
 		draw_rect(Rect2(0,0,640,360),Color(0.05,0.035,0.13,0.7))
-		font.text(self,Vector2(320,10),"SPACE  KEY LENTO   WHEEL  ZOOM   ARROWS  PAN   CLICK  GPS   V  FILTER   M  CLOSE",GOLD,1,true)
+		font.text(self,Vector2(320,10),"LS  CURSOR   RS  PAN   LB/RB  ZOOM   A  GPS   X  CLEAR   Y  MAP   DOWN  FILTER   B  CLOSE" if game.pad.active else "SPACE  KEY LENTO   WHEEL  ZOOM   ARROWS  PAN   CLICK  GPS   V  FILTER   M  CLOSE",GOLD,1,true)
 		font.text(self,Vector2(320,342),game.objective(),CREAM,1,true)
 		return
 	if game.outcome != "":
 		draw_rect(Rect2(0,154,640,52),Color(0.06,0.04,0.12,0.8))
 		font.text(self,Vector2(320,162),game.outcome,Color("f65860"),3,true,true)
-		font.text(self,Vector2(320,192),"ENTER TO RETURN",CREAM,1,true)
+		font.text(self,Vector2(320,192),"A  RETURN" if game.pad.active else "ENTER TO RETURN",CREAM,1,true)
 		return
 	if game.combat.wheel:
 		draw_rect(Rect2(0,0,640,360),Color(0.05,0.04,0.15,0.5))
@@ -76,8 +76,8 @@ func _draw() -> void:
 			draw_rect(Rect2(c.round()-Vector2(29,10),Vector2(58,20)),GOLD if selected else Color("473457"))
 			font.text(self,c-Vector2(0,3),"BAGEL" if slot == Combat.BAGEL else Combat.NAMES[slot],INK if selected else CREAM,1,true)
 		font.text(self,Vector2(320,162),Combat.NAMES[game.combat.slot],GOLD,1,true)
-		font.text(self,Vector2(320,187),"RELEASE TAB",CREAM,1,true)
-		font.text(self,Vector2(320,207),"Q  %d/3"%(game.combat.page+1),GOLD,1,true)
+		font.text(self,Vector2(320,187),"RELEASE LB" if game.pad.active else "RELEASE TAB",CREAM,1,true)
+		font.text(self,Vector2(320,207),("RB  %d/3" if game.pad.active else "Q  %d/3")%(game.combat.page+1),GOLD,1,true)
 		return
 	game.weather.draw(self,game.clock)
 	status()
@@ -96,7 +96,7 @@ func _draw() -> void:
 		return
 	guide()
 	if game.combat.aiming:
-		var p: Vector2 = game.pixels.get_mouse_position().round()
+		var p: Vector2 = game.pad.pointer(game).round()
 		var hit: bool = game.combat.marker > 0
 		for i in 4:
 			var dir := Vector2.from_angle(PI*i/2+(PI/4 if hit else 0.0))
@@ -162,6 +162,20 @@ func status() -> void:
 		if not game.missions.alert_args.is_empty():
 			alert = alert % game.missions.alert_args
 		font.text(self,Vector2(320,38),alert,GOLD,1,true,true)
+
+# Keep the keyboard translations intact, then substitute whole control labels.
+func pad_prompt(message: String) -> String:
+	if not game.pad.active: return message
+	if message=="": return ""
+	var bindings := {"E":"Y","H":"LEFT","G":"RIGHT","F":"X","V":"LEFT","B":"RIGHT",
+		"SPACE":"A","SZÓKÖZ":"A","CTRL":"RS","SHIFT":"RS" if game.riding else "A",
+		"WASD":"LT/RT" if game.riding else "LS","TAB":"LB","M":"VIEW","ESC":"START"}
+	var words := message.split(" ")
+	for i in words.size():
+		var word := words[i].trim_suffix(":")
+		if bindings.has(word) and (i==0 or words[i-1]==""):
+			words[i] = bindings[word]+(":" if words[i].ends_with(":") else "")
+	return " ".join(words)
 
 func guide() -> void:
 	var goal: Vector2 = game.goal()
@@ -236,7 +250,9 @@ func guide() -> void:
 	if game.sandbox.prison: prompt = "E  PANEL / WEST EXIT    B  BAIL $500"
 	if game.life.inside!="": prompt = "F   COUNTER    V   REGISTER    E   EXIT"
 	if game.stream.aboard: prompt = "E   LEAVE MONORAIL"
-	prompt = Language.get_text(prompt)
+	if game.pad.active and prompt.begins_with("9  "):
+		prompt = "LB  BAGEL    RS  AIM    RT  TOSS"
+	prompt = pad_prompt(Language.get_text(prompt))
 	if prompt != "":
 		panel(Rect2(313-prompt.length()*3,327,prompt.length()*6+14,19),INK)
 		font.text(self,Vector2(320,333),prompt,CREAM,1,true)
@@ -260,6 +276,7 @@ func dialogue() -> void:
 	var next := "E / ENTER  >"
 	if game.story and game.story.beat == game.story.Beat.CHANGE and game.missions.lines.is_empty():
 		next = "E  PAY $1.06"
+	if game.pad.active: next = "A  >" if next.begins_with("E /") else "A  PAY $1.06"
 	font.text(self,Vector2(480,327),next,Color("95504a"))
 
 func choice(ledger: bool) -> void:
@@ -273,7 +290,9 @@ func choice(ledger: bool) -> void:
 	for i in 2:
 		var y := 150+48*i
 		draw_rect(Rect2(130,y,380,41),Color("483650") if i==0 else Color("22464c"))
-		font.text(self,Vector2(140,y+8),labels[i],GOLD if i==0 else Color("67f5d3"))
+		var label := Language.get_text(labels[i])
+		if ledger and game.pad.active: label = ("A" if i==0 else "B")+label.substr(1)
+		font.text(self,Vector2(140,y+8),label,GOLD if i==0 else Color("67f5d3"))
 		font.text(self,Vector2(140,y+24),notes[i],CREAM)
 
 func receipt(alpha: float) -> void:

@@ -1,0 +1,160 @@
+extends RefCounted
+# Godot maps supported controllers to the same physical button layout.
+const ZONE := 0.19
+const ARROWS := {JOY_BUTTON_DPAD_UP:KEY_UP, JOY_BUTTON_DPAD_DOWN:KEY_DOWN,
+	JOY_BUTTON_DPAD_LEFT:KEY_LEFT, JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT}
+var device := -1
+var active := false
+var held := {}
+var axes := {}
+var cursor := Vector2(276,153)
+var repeat_key := KEY_NONE
+var delay := 0.0
+var wheel := false
+var block_rt := false
+
+func reset(g: Node) -> void:
+	if wheel: g.combat.wheel = false
+	wheel = false
+	active = false
+	device = -1
+	held.clear()
+	axes.clear()
+	block_rt = false
+	repeat_key = KEY_NONE
+
+func button(id: int) -> bool:
+	return active and held.has(id)
+
+func stick(right := false) -> Vector2:
+	if not active: return Vector2.ZERO
+	var x := JOY_AXIS_RIGHT_X if right else JOY_AXIS_LEFT_X
+	var v := Vector2(axes.get(x,0.0),axes.get(x+1,0.0))
+	return v.normalized()*clampf((v.length()-ZONE)/(1.0-ZONE),0,1)
+
+func trigger(right: bool) -> float:
+	if not active or (right and block_rt): return 0
+	var value: float = axes.get(JOY_AXIS_TRIGGER_RIGHT if right else JOY_AXIS_TRIGGER_LEFT,0.0)
+	return clampf((value-0.07)/0.93,0,1)
+
+func movement(driving: bool) -> Vector2:
+	var v := stick()
+	if driving: v.y = trigger(false)-trigger(true)
+	return v
+
+func pointer(g: Node) -> Vector2:
+	if not active: return g.pixels.get_mouse_position()
+	if g.combat.wheel: return Vector2(320,180)+stick(true)*105
+	var dir := stick(true).normalized()
+	if dir==Vector2.ZERO: dir = g.facing.rotated(PI/4)
+	var origin: Vector2 = g.camera.unproject_position(g.ground(g.pos)+Vector3.UP*1.02)
+	return origin+dir*Vector2(130,75)
+
+func _send(g: Node,key: Key,down := true) -> void:
+	if key==KEY_NONE: return
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.pressed = down
+	g.route_input(event)
+	# Don't carry a held accelerator into a different context.
+	if key in [KEY_E,KEY_ENTER,KEY_ESCAPE,KEY_M,KEY_TAB,KEY_I,KEY_P]:
+		block_rt = axes.get(JOY_AXIS_TRIGGER_RIGHT,0.0)>0.07
+
+func _menu(g: Node) -> bool:
+	return g.settings.active or g.life.phone or g.campaign.planning or g.sandbox.menu or g.motor_pool.shop
+
+func handle(g: Node,event: InputEvent) -> void:
+	var motion := event is InputEventJoypadMotion
+	if motion:
+		var dead := 0.07 if event.axis in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT] else ZONE
+		if absf(event.axis_value)<=dead and (not active or event.device!=device): return
+	elif not event.pressed and event.device!=device: return
+	if event.device!=device: reset(g)
+	device = event.device
+	active = true
+	if motion:
+		axes[event.axis] = event.axis_value
+		if event.axis==JOY_AXIS_TRIGGER_RIGHT and event.axis_value<=0.07: block_rt = false
+		return
+	var id: int = event.button_index
+	if not event.pressed:
+		held.erase(id)
+		if id==JOY_BUTTON_LEFT_SHOULDER and wheel:
+			_send(g,KEY_TAB,false)
+			g.combat.wheel = false
+			wheel = false
+		return
+	if held.has(id): return
+	if g.combat.wheel:
+		if id==JOY_BUTTON_RIGHT_SHOULDER: _send(g,KEY_Q)
+		return
+	if _menu(g):
+		if ARROWS.has(id): _send(g,ARROWS[id])
+		elif id==JOY_BUTTON_A: _send(g,KEY_ENTER)
+		elif id in [JOY_BUTTON_B,JOY_BUTTON_START]: _send(g,KEY_ESCAPE)
+		elif id==JOY_BUTTON_X and g.sandbox.menu: _send(g,KEY_T)
+		elif id==JOY_BUTTON_Y and g.settings.active: _send(g,KEY_F7)
+		return
+	if g.outcome!="" or g.missions.message!="":
+		if id in [JOY_BUTTON_A,JOY_BUTTON_Y]: _send(g,KEY_ENTER)
+		elif id==JOY_BUTTON_START and g.outcome=="": _send(g,KEY_ESCAPE)
+		return
+	if g.story and g.story.choosing:
+		var ledger: bool = g.story.beat==g.story.Beat.LEDGER_CHOICE
+		if id==JOY_BUTTON_A: _send(g,KEY_1 if ledger else KEY_A)
+		if id==JOY_BUTTON_B: _send(g,KEY_2 if ledger else KEY_B)
+		return
+	if g.hud.map.large:
+		var map: Control = g.hud.map
+		match id:
+			JOY_BUTTON_BACK,JOY_BUTTON_B,JOY_BUTTON_START: _send(g,KEY_M)
+			JOY_BUTTON_A: map.navigate(cursor,MOUSE_BUTTON_LEFT)
+			JOY_BUTTON_X: map.navigate(cursor,MOUSE_BUTTON_RIGHT)
+			JOY_BUTTON_Y: _send(g,KEY_SPACE)
+			JOY_BUTTON_LEFT_SHOULDER: map.navigate(cursor,MOUSE_BUTTON_WHEEL_DOWN)
+			JOY_BUTTON_RIGHT_SHOULDER: map.navigate(cursor,MOUSE_BUTTON_WHEEL_UP)
+			JOY_BUTTON_DPAD_UP: _send(g,KEY_F)
+			JOY_BUTTON_DPAD_DOWN: _send(g,KEY_V)
+			JOY_BUTTON_RIGHT_STICK: cursor = map.local(g.pos).clamp(Vector2(6,6),map.size-Vector2(6,6))
+		return
+	held[id] = true
+	match id:
+		JOY_BUTTON_START: _send(g,KEY_ESCAPE)
+		JOY_BUTTON_BACK:
+			cursor = Vector2(276,153)
+			_send(g,KEY_M)
+		JOY_BUTTON_DPAD_UP: _send(g,KEY_P)
+		JOY_BUTTON_DPAD_DOWN: _send(g,KEY_I)
+		JOY_BUTTON_DPAD_LEFT: _send(g,KEY_V if g.life.inside!="" else KEY_H)
+		JOY_BUTTON_DPAD_RIGHT: _send(g,KEY_B if g.sandbox.prison else KEY_G)
+		JOY_BUTTON_LEFT_STICK: _send(g,KEY_C)
+		JOY_BUTTON_A:
+			if g.riding: _send(g,KEY_SPACE)
+		JOY_BUTTON_Y:
+			if not g.riding and g.life.inside=="" and not g.missions.near(g) and not g.nearest() and g.life.entrance(g)!="":
+				_send(g,KEY_H)
+			else: _send(g,KEY_E)
+		JOY_BUTTON_X: _send(g,KEY_F)
+		JOY_BUTTON_LEFT_SHOULDER:
+			_send(g,KEY_TAB)
+			wheel = g.combat.wheel
+
+func tick(g: Node,dt: float) -> void:
+	if not active: return
+	var v := stick()
+	if _menu(g):
+		var key := KEY_NONE
+		if v.length()>0.5:
+			if absf(v.x)>absf(v.y): key = KEY_LEFT if v.x<0 else KEY_RIGHT
+			else: key = KEY_UP if v.y<0 else KEY_DOWN
+		delay -= dt
+		if key!=KEY_NONE and (key!=repeat_key or delay<=0):
+			_send(g,key)
+			delay = 0.31 if key!=repeat_key else 0.12
+		repeat_key = key
+	else:
+		repeat_key = KEY_NONE
+		if g.hud.map.large:
+			var proposed := cursor+v*dt*232
+			cursor = proposed.clamp(Vector2(5,5),g.hud.map.size-Vector2(5,5))
+			g.hud.map.scroll_map(cursor-proposed-stick(true)*dt*280)

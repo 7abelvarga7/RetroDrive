@@ -202,7 +202,7 @@ func _draw() -> void:
 		var stop: Variant = stops.find_key(game.life.gps)
 		if stop!=null:
 			draw_rect(Rect2(111,281,336,18),INK)
-			game.hud.font.text(self,Vector2(279,286),str(stop)+"   /   "+game.Language.get_text("F  BUS ON FOOT" if can_travel() else "BUS UNAVAILABLE"),GOLD,1,true)
+			game.hud.font.text(self,Vector2(279,286),str(stop)+"   /   "+game.Language.get_text(("UP  BUS" if game.pad.active else "F  BUS ON FOOT") if can_travel() else ("EXIT VEHICLE FOR BUS" if game.riding else "BUS UNAVAILABLE")),GOLD,1,true)
 		var meters := 1000 if zoom<2 else (500 if zoom<5 else (100 if zoom<14 else 50))
 		var bar := Vector2(meters*SCALE*zoom,0)
 		draw_line(Vector2(10,296),Vector2(10,296)+bar,Color.WHITE,2)
@@ -211,6 +211,11 @@ func _draw() -> void:
 		game.hud.font.text(self,Vector2(12,12),"NORTH  /  KEY LENTO",Color.WHITE,1,false,true)
 		for landmark in [["DOT'S",Vector2(0,-34)],["LOW TIDE",Vector2(-100,33)],["HQ",Vector2(0,33)],["TRAILERS",Vector2(-100,80)],["MARINA",Vector2(0,-102)],["N BRIDGE",Vector2(50,-151)]]:
 			game.hud.font.text(self,local(landmark[1]),landmark[0],Color.WHITE,1,true,true)
+	if large and game.pad.active:
+		var aim: Vector2 = game.pad.cursor.round()
+		for arm: Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+			draw_line(aim+arm*2,aim+arm*8,INK,3)
+			draw_line(aim+arm*2,aim+arm*7,Color.WHITE,1)
 
 func _label(text: String,at: Vector2,tint: Color,labels: Array[Rect2]) -> void:
 	var width := text.length()*6+6

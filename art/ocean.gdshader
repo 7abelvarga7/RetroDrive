@@ -18,9 +18,9 @@ float rand_cell(vec2 p) {
 }
 void fragment() {
 	vec2 p = vec2(world.x-world.z,world.x+world.z);
-	vec2 tile = floor(p*vec2(1.2,5.)+vec2(time_of_day,0.0));
+	vec2 tile = floor(p*vec2(1.2,5.));
 	float r = rand_cell(tile);
-	float shimmer = step(0.975,r + 0.07*sin(time_of_day*2.0+tile.y));
+	float shimmer = smoothstep(0.906,1.04,r + 0.065*sin(time_of_day*1.6+tile.y));
 	float swell = sin(world.x*0.017)+sin(world.z*0.026+world.x*0.014);
 	vec3 day = mix(vec3(0.055,0.36,0.52),vec3(0.14,0.60,0.66),0.55+0.13*floor(swell*2.));
 	if (abs(world.x)<277. && abs(world.z)<170.) day = mix(day,vec3(0.22,0.75,0.70),0.71);
@@ -32,7 +32,7 @@ void fragment() {
 	vec2 pier = vec2(mod(world.x+18.,36.)-18.+1.75,world.z+125.);
 	float halo = max(0.0,1.0-length(pier*vec2(0.16,0.085)));
 	sea += night*halo*halo*vec3(0.24,0.86,0.65)*(0.62+r)*(1.-step(161.,abs(world.x)));
-	float chop = step(0.91,rand_cell(floor(p*vec2(0.38,2.6)+time_of_day*0.25)));
+	float chop = smoothstep(0.85,1.04,rand_cell(floor(p*vec2(0.38,2.6)))+0.05*sin(p.y+time_of_day));
 	sea += vec3(0.09,0.12,0.09)*chop*(1.0-night*0.7);
 	float coast = 110.+4.*sin(world.x*0.055)+2.*cos(world.x*0.11)-max(0.,abs(world.x)-157.)*1.86;
 	if (world.z > 0.) {
@@ -46,11 +46,11 @@ void fragment() {
 		sea = mix(sea,vec3(0.18,0.88,0.73),smoothstep(0.015,0.44,shoal)*0.8*(1.-night)*(1.-sunset));
 		if (world.x < -284. && world.x > -2660. && abs(world.z)<355.) sea = mix(sea,vec3(0.13,0.32,0.21),0.64);
 	}
-	float foam = (1.-smoothstep(0.35,1.4,abs(d-0.86-0.5*sin(p.x+time_of_day*2.))))*step(0.33,r);
+	float foam = (1.-smoothstep(0.35,1.4,abs(d-0.86-0.5*sin(p.x+time_of_day*2.))))*smoothstep(0.05,0.7,r);
 	sea += vec3(0.42,0.54,0.5)*foam*(1.-0.65*night);
-	float rain = rand_cell(floor(p*vec2(1.3,5.))+floor(time_of_day*6.));
+	float rain = sin(time_of_day*5.+r*120.)*r;
 	sea *= 1.-storm*0.12;
-	sea += vec3(0.04,0.10,0.12)*(storm*step(0.981,rain)+night*smoothstep(0.,0.52,shoal)*0.62);
+	sea += vec3(0.04,0.10,0.12)*(storm*smoothstep(0.89,1.,rain)+night*smoothstep(0.,0.52,shoal)*0.62);
 	sea = mix(sea,vec3(0.1,0.38,0.41)+vec3(0.06)*r,smoothstep(0.,4.,depth_offset));
 	ALBEDO = sea + shimmer * mix(vec3(0.26+sunset*0.36,0.26+sunset*0.31,0.2),vec3(0.04,0.12,0.16),night);
 }

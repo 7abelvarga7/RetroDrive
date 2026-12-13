@@ -248,7 +248,7 @@ func update(g: Node,dt: float) -> void:
 			last_stunt = true
 		else: last_stunt = false
 	elif g.sandbox.crouch: train(4,dt*0.23)
-	elif Input.is_key_pressed(KEY_SHIFT): train(2,dt*0.32)
+	elif g.running(): train(2,dt*0.32)
 	pay_timer = maxf(0,pay_timer-dt)
 	income += dt
 	if income>=90:
@@ -350,5 +350,5 @@ func draw(hud: Control) -> void:
 	if app==7 and owned.has(choices_now[option]): display += " +"
 	hud.font.text(hud,Vector2(485,249),display.left(40),hud.CREAM,1,true)
 	hud.font.text(hud,Vector2(485,269),"<  %d / %d  >"%[option+1,choices_now.size()],hud.GOLD,1,true)
-	hud.font.text(hud,Vector2(485,298),"ARROWS   ENTER   P",hud.CREAM,1,true)
+	hud.font.text(hud,Vector2(485,298),"DPAD   A   B" if hud.game.pad.active else "ARROWS   ENTER   P",hud.CREAM,1,true)
 	if defense!="": hud.font.text(hud,Vector2(485,322),defense,Color("ff6577"),1,true)

@@ -23,6 +23,11 @@ var moored: Node
 var highway: Array[Node] = []
 var next_traffic := 0.0
 var parked := {}
+var vacant_until := {}
+var parking_time := 0.0
+const PUBLIC_CARS := ["solace","sedan","kite","altair","compact","cascade","pickup","strata",
+	"vela","taxi","ion","summit","suv","talon","mistral","regent","lowrider","pulse","van","wagon"]
+
 var neighbours := {}
 var visitors: Array[Node] = []
 var pedestrians: Array[Dictionary] = []
@@ -46,7 +51,7 @@ func populate(game: Node,id: int) -> void:
 		for i in 4:
 			var index := i*9
 			var p := path[index-1].lerp(path[index],0.46)
-			var car: Node = game.spawn(["taxi","suv","van","compact"][i],p,atan2(path[index].x-p.x,path[index].y-p.y),i)
+			var car: Node = game.spawn(PUBLIC_CARS[(id*3+i*7+side*4)%PUBLIC_CARS.size()],p,atan2(path[index].x-p.x,path[index].y-p.y),i)
 			car.path = path
 			car.cursor = index
 			car.pilot = "traffic"
@@ -81,6 +86,7 @@ class Job:
 		for part: Array in parts:
 			geometry.box(part[0],part[1],part[2],part[3],part[4])
 		poses.append_array(trees)
+		var roots := PackedVector2Array()
 		for row: Array in poses:
 			var p: Vector2 = row[0]
 			var kind: String = row[2]
@@ -89,6 +95,15 @@ class Job:
 			if row.size()<4 and Regions.neighborhoods.occupied(p,margin*0.58): continue
 			var y := Regions.Terrain.sample(p)
 			if y< -0.035: continue
+			if kind in Foliage.TREES:
+				if p.x>441 and p.x<711 and p.y> -117 and p.y<21 and (minf(absf(p.x-446),absf(p.x-706))<4 or minf(absf(p.y+112),absf(p.y-16))<4): continue
+				var crowded := false
+				for root in roots:
+					if p.distance_squared_to(root)<10:
+						crowded = true
+						break
+				if crowded: continue
+				roots.append(p)
 			if row.size()<4 and kind=="umbrella" and y<0.04:
 				var sand := Vector3(p.x,y+0.022,p.y)
 				var towel := Color("ff8062") if p.x>0 else Color("47d8c9")
@@ -118,6 +133,13 @@ func setup(game: Node) -> void:
 	m.box(Vector3.DOWN*0.54,Vector3(2.69,0.35,13.24),Regions.LIT)
 	for i in range(-5,6,2):
 		m.box(Vector3(0,0.3,i),Vector3(2.73,1.1,0.13),Regions.TEAL)
+	for end: float in [-1,1]:
+		m.box(Vector3(0,0.22,end*6.58),Vector3(2.51,1.22,0.5),Regions.GLASS,Basis.IDENTITY,Vector2(0.89,0.58))
+		for side: float in [-1,1]:
+			m.box(Vector3(side*0.82,-0.43,end*6.74),Vector3(0.44,0.21,0.23),Regions.LIT if end<0 else Color(1,0.94,0.68,0.22))
+			m.box(Vector3(side*1.328,0.31,end*3.6),Vector3(0.11,1.86,1.35),Regions.TEAL)
+			m.box(Vector3(side*1.39,0.4,end*3.6),Vector3(0.04,0.84,0.92),Regions.GLASS)
+		m.box(Vector3(0,1.37,end*3),Vector3(1.73,0.24,2.15),Color("8195a7"))
 	rail.mesh = m.build(surface)
 	add_child(rail)
 	m = Geometry.new()
@@ -145,6 +167,7 @@ func focus(p: Vector2,sync := false,window := 1) -> void:
 		for key: Vector2i in active.keys():
 			if not wanted.has(key):
 				var old: Node3D = active[key]
+				vegetation.unregister(key)
 				old.hide()
 				var surface_node := old.get_child(0) as MeshInstance3D
 				var old_mesh := surface_node.mesh
@@ -187,6 +210,7 @@ func _install(key: Vector2i,geometry: Geometry,groups: Dictionary) -> void:
 	if not geometry.indices.is_empty(): surface_node.mesh = geometry.build(surface)
 	var slot := 0
 	for kind: String in groups:
+		vegetation.register(key,kind,groups[kind])
 		slot += 1
 		if node.get_child_count()<=slot:
 			var batch := MultiMeshInstance3D.new()
@@ -218,7 +242,7 @@ func transit(game: Node) -> bool:
 	for i in Regions.RAIL.size():
 		var station: Vector2 = Regions.RAIL[i]
 		if station.distance_to(game.pos)<6:
-			rail_progress = [0,260,388,648][i]
+			rail_progress = Regions.station_distance(i)
 			aboard = true
 			game.player.hide()
 			return true
@@ -231,23 +255,21 @@ func update(game: Node,dt: float) -> void:
 	if id != district_id or market!=town_name:
 		town_name = market
 		populate(game,id)
+	parking_time += dt
 	next_traffic -= dt
 	if next_traffic<=0:
 		next_traffic = 0.48
 		_frontages(game)
 		_coastal_traffic(game)
-	rail_progress = fposmod(rail_progress+dt*19,776)
-	var distance := rail_progress
+	var to_stop := INF
 	for i in 4:
-		var a: Vector2 = Regions.RAIL[i]
-		var b: Vector2 = Regions.RAIL[(i+1)%4]
-		if distance <= a.distance_to(b):
-			var p := a.move_toward(b,distance)
-			rail.position = game.ground(p)+Vector3.UP*9.65
-			rail.rotation.y = atan2(b.x-a.x,b.y-a.y)
-			if aboard: game.pos = p
-			break
-		distance -= a.distance_to(b)
+		to_stop = minf(to_stop,absf(wrapf(rail_progress-Regions.station_distance(i),-Regions.LAP*0.5,Regions.LAP*0.5)))
+	rail_progress = fposmod(rail_progress+dt*lerpf(6.5,19,smoothstep(4,30,to_stop)),Regions.LAP)
+	var pose := Regions.track(rail_progress)
+	var heading := atan2(pose.x.x,pose.x.y)
+	rail.position = Vector3(pose.origin.x,9.72,pose.origin.y)
+	rail.rotation.y = heading
+	if aboard: game.pos = pose.origin
 	for i in reptiles.size():
 		var x: float = -795+i*83+sin(game.clock*0.64+i)*17
 		var pos := Vector2(x,Regions.river(x)+sin(game.clock+i)*7)
@@ -267,7 +289,8 @@ func _market(game: Node) -> void:
 				occupied = true
 				break
 		if occupied: continue
-		var models := ["pickup","taxi","compact","offroad","lowrider","suv"]
+		if vacant_until.has(p): continue
+		var models := ["pickup","ion","kite","offroad","cascade","solace","regent","mistral"]
 		var car: Node = game.spawn(models[visitors.size()+posmod(int(c.x),4)],p,0,visitors.size()+3)
 		visitors.append(car)
 	for side: float in [-1,1]:
@@ -279,7 +302,7 @@ func _market(game: Node) -> void:
 		for i in 3:
 			var idx := i*12+5
 			var dir := path[idx]-path[idx-1]
-			var car: Node = game.spawn(["sedan","taxi","pickup"][i],path[idx-1],atan2(dir.x,dir.y),i)
+			var car: Node = game.spawn(PUBLIC_CARS[posmod(int(c.x)+i*7+int(side)*5,PUBLIC_CARS.size())],path[idx-1],atan2(dir.x,dir.y),i)
 			car.path = path
 			car.cursor = idx
 			car.pilot = "traffic"
@@ -368,7 +391,7 @@ func _coastal_traffic(game: Node) -> void:
 			lane.append(road[k]-Regions.Terrain._edge(road,k)*3*side)
 		if lane.size()<14: continue
 		var dir := lane[1]-lane[0]
-		var actor: Node = game.spawn(["van","sedan","pickup","compact","suv","supercar"][start%6],lane[0],atan2(dir.x,dir.y),start%6)
+		var actor: Node = game.spawn(PUBLIC_CARS[(start+index*3)%PUBLIC_CARS.size()],lane[0],atan2(dir.x,dir.y),start%6)
 		actor.pilot = "coast"
 		actor.cursor = 1
 		actor.path = lane
@@ -378,10 +401,24 @@ func _coastal_traffic(game: Node) -> void:
 # Parked stock belongs to the neighbourhood only until it is used.
 func claim(car: Node) -> void:
 	var bay: Variant = parked.find_key(car)
-	if bay!=null: parked.erase(bay)
+	if bay!=null:
+		parked.erase(bay)
+		vacant_until[bay] = parking_time+180.0
+	if visitors.has(car):
+		visitors.erase(car)
+		if car.pilot=="" and town_name!="":
+			for point: Vector2 in regions.villages.bays[town_name]:
+				if car.pos.distance_squared_to(point)<9: vacant_until[point] = parking_time+180.0
+	highway.erase(car)
+	if car==moored: moored = null
 
 func _frontages(game: Node) -> void:
 	var focus: Vector2 = game.pos
+	# Wait three simulation minutes AND a departure. Looking at an empty
+	# bay indefinitely must never materialize a car in front of the player.
+	for bay: Vector2 in vacant_until.keys():
+		if parking_time>=vacant_until[bay] and focus.distance_squared_to(bay)>135*135:
+			vacant_until.erase(bay)
 	for at: Vector2 in parked.keys():
 		var car: Node = parked[at]
 		if not is_instance_valid(car) or car==game.riding or car==game.motor_pool.hitch or car.pilot!="":
@@ -416,14 +453,15 @@ func _frontages(game: Node) -> void:
 				game.traffic.walkers.append(npc)
 				neighbours[p] = npc
 				geometry_pose(game,npc)
-		if parked.size()>=12 or parked.has(p) or p.distance_squared_to(focus)<25: continue
+		if parked.size()>=12 or parked.has(p) or vacant_until.has(p) or p.distance_squared_to(focus)<43*43 or game.layers.tall: continue
 		var clear := true
 		for car: Node in game.cars:
 			if car.pos.distance_squared_to(p)<18:
 				clear = false
 				break
 		if not clear: continue
-		var model: String = ["sedan","compact","suv","taxi","pickup","van","lowrider"][serial%7]
-		if row[3]==3: model = "van" if serial%3 else "pickup"
-		if row[3]==4: model = "offroad" if serial%2 else "pickup"
-		parked[p] = game.spawn(model,p,row[1],(serial/7)%6)
+		var variety := posmod(hash(Vector2i(p.round())),1000003)
+		var model: String = PUBLIC_CARS[variety%PUBLIC_CARS.size()]
+		if row[3]==4 and variety%4==1: model = "offroad"
+		if row[3]==3 and variety%5==1: model = "pickup" if variety%2 else "summit"
+		parked[p] = game.spawn(model,p,row[1],(variety/23)%8)

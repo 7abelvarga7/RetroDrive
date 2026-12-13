@@ -1,6 +1,7 @@
 extends RefCounted
 const Language := preload("res://ui/language.gd")
 
+const Modern := preload("res://art/modern.gd")
 const Glyphs := preload("res://art/letters.gd")
 const Geometry := preload("res://art/geometry.gd")
 # Width, length, roof height, maximum speed
@@ -55,6 +56,10 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 	var patch := kind == "pickup" and index == 10
 	var category: String = registry[kind].type
 	var style: int = registry[kind].get("style",0)
+	if registry[kind].has("body"):
+		Modern.build(m,kind,w,l,h,c,lost,single)
+		cache[key] = m.build(material)
+		return cache[key]
 	var truck := category == "truck"
 	var cab := l*0.18 if truck else (0.1 if kind == "supercar" else -0.1)
 	var roof := 1.58 if truck else l*(0.73 if kind in ["suv","compact","limo","offroad"] else 0.54)
@@ -94,8 +99,14 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 				m.beam(Vector3(0,2.3,-3),Vector3(0,1.5,-3),0.09,CHROME)
 		elif truck:
 			m.box(Vector3(0,(h+belt)/2,-0.235*l),Vector3(w,h-belt,l*0.53),c)
-			var stripe := RED if kind == "ambulance" else (BLUE if kind == "icecream" else CHROME)
-			m.box(Vector3(0,1.24,-0.235*l),Vector3(w+0.04,0.32,l*0.54),stripe)
+			if kind=="van":
+				# A panel van has pressed side panels and split rear doors.
+				for side: float in [-1,1]:
+					m.box(Vector3(side*w*0.5,1.57,-0.25*l),Vector3(0.04,0.82,l*0.38),c.darkened(0.12))
+					m.box(Vector3(side*w*0.24,1.61,-l*0.503),Vector3(w*0.39,0.64,0.06),GLASS)
+				m.box(Vector3(0,1.44,-l*0.507),Vector3(0.05,1.54,0.05),INK)
+			elif kind in ["ambulance","icecream"]:
+				m.box(Vector3(0,1.24,-0.235*l),Vector3(w+0.04,0.32,l*0.54),RED if kind=="ambulance" else BLUE)
 			if kind == "icecream":
 				m.box(Vector3(0,h+0.24,-1),Vector3(0.44,0.64,0.44),GOLD,Basis.IDENTITY,Vector2(1.7,1.7))
 				m.box(Vector3(0,h+0.69,-1),Vector3(0.8,0.5,0.8),Color("ff82ab"),Basis.IDENTITY,Vector2(0.6,0.6))

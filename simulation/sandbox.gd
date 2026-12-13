@@ -197,7 +197,7 @@ func draw(hud: Control) -> void:
 		hud.font.text(hud,Vector2(185,y),name,hud.GOLD if i==selection else hud.CREAM)
 		var trunk := int(g.riding.trunk.get(name,0)) if g.riding else 0
 		hud.font.text(hud,Vector2(400,y),"%d / %d"%[inventory[name],trunk],hud.CREAM)
-	hud.font.text(hud,Vector2(185,306),"ENTER   USE     T   TRUNK     I   CLOSE",hud.GOLD)
+	hud.font.text(hud,Vector2(185,306),"A  USE   X  TRUNK   B  CLOSE" if hud.game.pad.active else "ENTER   USE     T   TRUNK     I   CLOSE",hud.GOLD)
 
 func police(g: Node,dt: float) -> void:
 	if call_time>0:
