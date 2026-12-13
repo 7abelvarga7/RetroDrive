@@ -1,4 +1,5 @@
 extends RefCounted
+const Terrain := preload("res://world/terrain.gd")
 const Car := preload("res://simulation/car.gd")
 const Geometry := preload("res://art/geometry.gd")
 const ATMS := [Vector2(80,-24),Vector2(544,-18)]
@@ -340,7 +341,7 @@ func move(g: Node,walk: Vector2,speed: float,dt: float) -> void:
 	elif g.Island.land(next):
 		g.pos = g.island.resolve(next,0.32,g.pos)
 	else:
-		g.pos = next.clamp(Vector2(-935,-1455),Vector2(935,410))
+		g.pos = next.clamp(-Terrain.LIMIT,Terrain.LIMIT)
 	swim = not g.Island.land(g.pos) and g.motor_pool.air_time<=0
 	if swim:
 		stroke -= dt

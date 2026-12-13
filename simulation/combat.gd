@@ -35,7 +35,7 @@ func update(game: Node,dt: float) -> void:
 	var mouse: Vector2 = game.pixels.get_mouse_position()
 	var origin: Vector3 = game.camera.project_ray_origin(mouse)
 	var ray: Vector3 = game.camera.project_ray_normal(mouse)
-	var point := origin+ray*((1.02-origin.y)/ray.y)
+	var point: Vector3 = origin+ray*((game.ground(game.pos).y+1.02-origin.y)/ray.y)
 	var dir: Vector2 = game.pos.direction_to(Vector2(point.x,point.z))
 	game.facing = dir
 	if cooldown <= 0 and trigger:

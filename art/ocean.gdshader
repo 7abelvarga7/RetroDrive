@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float storm;
+uniform sampler2D coastmap : filter_linear, repeat_disable;
 uniform float depth_offset = 0.0;
 uniform float sunset = 0.0;
 uniform float night = 0.0;
@@ -31,9 +32,11 @@ void fragment() {
 	sea += vec3(0.09,0.12,0.09)*chop*(1.0-night*0.7);
 	float coast = 110.+4.*sin(world.x*0.055)+2.*cos(world.x*0.11)-max(0.,abs(world.x)-157.)*1.86;
 	float d = abs(world.z)-coast;
-	if (world.x < -320. && world.x > -832. && abs(world.z)<224.) {
-		sea = mix(sea,vec3(0.13,0.29,0.21),0.7);
-		d = 13. - abs(abs(world.z) - 66. - 8.*round(3.*sin(0.21*floor(world.x*sign(world.z)/8.))));
+	float shoal = texture(coastmap,(world.xz+vec2(4098.,3074.))/vec2(8192.,6144.)).r;
+	if (abs(world.x)>204. || abs(world.z)>135.) {
+		d = (0.5-shoal)*19.;
+		sea = mix(sea,vec3(0.18,0.88,0.73),smoothstep(0.015,0.44,shoal)*0.8*(1.-night)*(1.-sunset));
+		if (world.x < -284. && world.x > -2660. && abs(world.z)<355.) sea = mix(sea,vec3(0.13,0.32,0.21),0.64);
 	}
 	float foam = (1.-smoothstep(0.35,1.4,abs(d-0.86-0.5*sin(p.x+time_of_day*2.))))*step(0.33,r);
 	sea += vec3(0.42,0.54,0.5)*foam*(1.-0.65*night);

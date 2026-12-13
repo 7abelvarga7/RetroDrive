@@ -1,4 +1,5 @@
 extends SubViewportContainer
+const Terrain := preload("res://world/terrain.gd")
 const Language := preload("res://ui/language.gd")
 const Missions := preload("res://simulation/missions.gd")
 const Story := preload("res://src/missions/weight_of_no_chains/arc.gd")
@@ -229,7 +230,7 @@ func restart() -> void:
 	focus = ground(pos)
 
 static func ground(at: Vector2) -> Vector3:
-	return Vector3(at.x,0,at.y)
+	return Vector3(at.x,Terrain.height(at),at.y)
 
 func follow(dt: float) -> void:
 	var target := ground(pos)+Vector3.UP*(8.5 if stream.aboard else 0.0)
@@ -268,6 +269,9 @@ func objective() -> String:
 
 func _input(event: InputEvent) -> void:
 	if settings.running: return
+	if hud.map.large and event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
+		hud.map.scroll_map(event.relative)
+		return
 	if hud.map.large and not settings.active and event is InputEventMouseButton and event.pressed:
 		hud.map.navigate(pixels.get_mouse_position()-hud.map.clip.position,event.button_index)
 		return
@@ -308,6 +312,8 @@ func _input(event: InputEvent) -> void:
 			hud.map.resize_map(not hud.map.large)
 			audio.motor(false,0)
 		if hud.map.large:
+			if event.pressed and event.keycode in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]:
+				hud.map.scroll_map({KEY_UP:Vector2.DOWN,KEY_DOWN:Vector2.UP,KEY_LEFT:Vector2.RIGHT,KEY_RIGHT:Vector2.LEFT}[event.keycode]*56)
 			if event.keycode == KEY_V and event.pressed: life.filter = (life.filter+1)%3
 			if event.keycode == KEY_SPACE and event.pressed:
 				hud.map.atlas = not hud.map.atlas
@@ -533,12 +539,12 @@ func _physics_process(dt: float) -> void:
 		if story and car == riding:
 			story.gate_contact(self,car,before)
 		if car.category=="boat":
-			if Island.land(car.pos) and not regions.channel(car.pos):
+			if Island.land(car.pos) and not regions.underpass(car.pos):
 				car.pos = before
 				car.velocity *= -0.22
-			car.pos = car.pos.clamp(Vector2(-940,-1460),Vector2(940,416))
+			car.pos = car.pos.clamp(-Terrain.LIMIT,Terrain.LIMIT)
 		elif car.flying or car.altitude>1.5:
-			car.pos = car.pos.clamp(Vector2(-940,-1460),Vector2(940,416))
+			car.pos = car.pos.clamp(-Terrain.LIMIT,Terrain.LIMIT)
 		elif car.pos != before and not (story and car == story.junk and story.beat == Story.Beat.DECOY):
 			var corrected := _resolve_chassis(car,before)
 			if not corrected.is_equal_approx(car.pos):
@@ -573,7 +579,7 @@ func _physics_process(dt: float) -> void:
 
 func _on_foot_contacts() -> void:
 	for car in cars:
-		if car.position.y > 1.5 or pos.distance_squared_to(car.pos) > 25:
+		if pos.distance_squared_to(car.pos) > 25 or car.position.y-Terrain.height(pos)>1.5:
 			continue
 		var direction := car.forward()
 		var nearest_point := car.pos+direction*clampf((pos-car.pos).dot(direction),-car.half_axis,car.half_axis)

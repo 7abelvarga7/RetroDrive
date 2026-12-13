@@ -64,7 +64,7 @@ static func coast(x: float) -> float:
 
 const Regions := preload("res://world/regions.gd")
 static func land(p: Vector2) -> bool:
-	if (absf(p.x)>=260 or p.y < -156) and Regions.land(p): return true
+	if (absf(p.x)>=260 or p.y < -156 or p.y>155) and Regions.land(p): return true
 	if Rect2(44,-144,12,84).has_point(p) or Rect2(33,-164,34,22).has_point(p):
 		return true
 	return (absf(p.x) < 203 and absf(p.y) < coast(p.x)) or (absf(p.x) < 268 and absf(p.y) < 8.0) or (absf(p.x) > 233 and absf(p.x) < 268 and absf(p.y) < 22) or (absf(p.y) < 126 and absf(p.x-roundf(p.x/36)*36) <= 2 and absf(p.x) <= 146 and p.y < -91)

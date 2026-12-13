@@ -35,6 +35,7 @@ func run() -> void:
 		check(clear,"clear lane "+str(side))
 		check((peak==6 and not tunnel) if side==-1 else (peak==0 and tunnel),"stacked traffic splines")
 	check(game.regions.districts.size()==5,"five regions")
+	check_coast(game)
 	check(game.regions.cell(Vector2(-1,128)) == Vector2i(-1,1),"signed grid")
 	for p in [Vector2(578,0),Vector2(-610,0),Vector2(50,-512),Vector2(50,-1100),Vector2(0,0)]:
 		game.stream.focus(p,true)
@@ -734,3 +735,46 @@ func save_checks() -> void:
 	print("Releasing loaded session")
 	restored.free()
 	DirAccess.remove_absolute(path)
+
+func check_coast(g: Game) -> void:
+	const t := Game.Terrain
+	var length := 0.0
+	var sea := 0.0
+	for path: PackedVector2Array in t.routes:
+		var connected := true
+		var paved := true
+		for i in range(1,path.size()):
+			var d := path[i-1].distance_to(path[i])
+			length += d
+			if not t.dry(path[i]): sea += d
+			if not Game.Island.land(path[i]): connected = false
+			if i%5==0:
+				for sign_x: float in [-5.8,5.8]:
+					var at: Vector2 = path[i]+t._edge(path,i)*sign_x
+					if t.height(at)>0.06: paved = false
+		check(connected and paved,"continuous drivable route "+str(path[0]))
+	check(length>42000 and sea>3500,"coastal network and causeways")
+	for center: Vector2 in t.towns.values():
+		check(t.dry(center) and t.road_distance(center)<0.1,"town access "+str(center))
+	for x in range(-1140,-325,16):
+		for side: float in [-1,1]:
+			var p := Vector2(x,side*t.river(side*x))
+			check(not t.dry(p) and g.regions.underpass(p),"open river "+str(p))
+	var summit := Vector2(248,-1944)
+	check(t.height(summit)>40 and not t.dry(Vector2(-50,-1680)),"mountain and inland lake")
+	var car := g.spawn("pickup",summit,0)
+	car.sync()
+	check(is_equal_approx(car.position.y,0.08+t.height(summit)),"vehicle follows the slope")
+	g.cars.erase(car)
+	car.mesh = null
+	car.queue_free()
+	var left := Game.Island.Geometry.new()
+	var right := Game.Island.Geometry.new()
+	t.bake(Vector2i(1,-16),left,[])
+	t.bake(Vector2i(2,-16),right,[])
+	var joined := left.points.size()>=1089 and right.points.size()>=1089
+	if joined:
+		for i in 33:
+			if left.points[i*33+32]!=right.points[i*33]: joined = false
+	check(joined,"ridge cell seam")
+	print("Archipelago ",t.towns.size()," towns, ",roundi(length)," m of roads, ",roundi(sea)," m over water")

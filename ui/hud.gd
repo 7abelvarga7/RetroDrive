@@ -57,7 +57,7 @@ func _draw() -> void:
 	map.queue_redraw()
 	if map.large and map.visible:
 		draw_rect(Rect2(0,0,640,360),Color(0.05,0.035,0.13,0.7))
-		font.text(self,Vector2(320,10),"SPACE  REGION    WHEEL  ZOOM    CLICK  GPS    V  FILTER    M  CLOSE",GOLD,1,true)
+		font.text(self,Vector2(320,10),"SPACE  KEY LENTO   WHEEL  ZOOM   ARROWS  PAN   CLICK  GPS   V  FILTER   M  CLOSE",GOLD,1,true)
 		font.text(self,Vector2(320,342),game.objective(),CREAM,1,true)
 		return
 	if game.outcome != "":

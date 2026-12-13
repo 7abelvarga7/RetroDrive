@@ -1,16 +1,18 @@
 extends Control
+const Terrain := preload("res://world/terrain.gd")
 const Island := preload("res://world/island.gd")
 const INK := Color("221d35")
 const GOLD := Color("ffc654")
 var clip := Control.new()
 var terrain: ImageTexture
+var chart: ImageTexture
 var game: Node
 var large := false
 var atlas := false
 var zoom := 1.0
 var pan := Vector2.ZERO
-const WORLD_CENTER := Vector2(276,255)
-const SCALE := 0.166
+const WORLD_CENTER := Vector2(276,153)
+const SCALE := 0.048
 const CENTER := Vector2(276,168)
 
 func setup(parent: Node) -> void:
@@ -22,7 +24,8 @@ func setup(parent: Node) -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var img := Image.create(552,306,false,Image.FORMAT_RGBA8)
-	img.fill(Color("307c89"))
+	img.fill(Color.TRANSPARENT)
+	chart = ImageTexture.create_from_image(Terrain.chart)
 	for x in range(-204,204):
 		var z := roundi(Island.coast(x))
 		img.fill_rect(Rect2i(x+276,168-z,1,2*z),Color("eac483"))
@@ -40,6 +43,7 @@ func setup(parent: Node) -> void:
 	img.fill_rect(Rect2i(309,4,34,22),Color("eac483"))
 	img.fill_rect(Rect2i(321,12,10,96),Color("655d6f"))
 	for rect: Rect2 in game.island.solids:
+		if not Rect2(-272,-165,544,300).has_point(rect.get_center()): continue
 		img.fill_rect(Rect2i(Vector2i(rect.position+CENTER),Vector2i(rect.size)),Color("c37566"))
 	terrain = ImageTexture.create_from_image(img)
 	resize_map(false)
@@ -48,7 +52,7 @@ func resize_map(big: bool) -> void:
 	large = big
 	pan = Vector2.ZERO
 	zoom = 1
-	atlas = big and (absf(game.pos.x)>255 or game.pos.y < -152)
+	atlas = big
 	size = Vector2(552,306) if big else Vector2(82,82)
 	clip.size = size
 	clip.position = Vector2(44,27) if big else Vector2(11,267)
@@ -64,9 +68,14 @@ func navigate(cursor: Vector2,button: int) -> void:
 	if button==MOUSE_BUTTON_LEFT: game.life.gps = p
 	elif button==MOUSE_BUTTON_RIGHT: game.life.gps = Vector2.INF
 	elif atlas and button in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-		zoom = clampf(zoom*(1.5 if button==MOUSE_BUTTON_WHEEL_UP else 1.0/1.5),1,8)
+		zoom = clampf(zoom*(1.5 if button==MOUSE_BUTTON_WHEEL_UP else 1.0/1.5),1,32)
 		pan = p-(cursor-WORLD_CENTER)/(SCALE*zoom) if zoom>1 else Vector2.ZERO
 	queue_redraw()
+
+func scroll_map(delta: Vector2) -> void:
+	if atlas and zoom>1:
+		pan = (pan-delta/(SCALE*zoom)).clamp(-Terrain.LIMIT,Terrain.LIMIT)
+		queue_redraw()
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("307c89"))
@@ -75,24 +84,21 @@ func _draw() -> void:
 	if not large or atlas:
 		if atlas: draw_set_transform(WORLD_CENTER-pan*SCALE*zoom,0,Vector2.ONE*SCALE*zoom)
 		else: draw_set_transform(size/2-game.pos.rotated(PI/4)*0.85,PI/4,Vector2.ONE*0.85)
+		draw_texture_rect(chart,Rect2(-Terrain.HALF-Vector2(2,2),Terrain.HALF*2),false)
 		for row: Dictionary in game.regions.districts.slice(1):
-			draw_rect(row.bounds,Color(row.color))
 			for n in [-128,0,128]:
 				draw_rect(Rect2(row.bounds.position.x,row.center.y+n-6,row.bounds.size.x,12),Color("5b5266"))
 				draw_rect(Rect2(row.center.x+n-6,row.bounds.position.y,12,row.bounds.size.y),Color("5b5266"))
 		for bridge: Rect2 in game.regions.BRIDGES: draw_rect(bridge,Color("696275"))
-		draw_rect(game.regions.PRISON,Color("9b8e95"))
-		for x in range(-832,-320,8):
-			for side in [-1,1]:
-				draw_rect(Rect2(x,side*game.regions.river((x+4)*side)-13,8,26),Color("307c89"))
+		draw_rect(Rect2(448,-1106,160,12),Color("65586a"))
 		draw_texture(terrain,-CENTER)
 	else:
 		draw_texture(terrain,Vector2.ZERO)
 	draw_set_transform(Vector2.ZERO)
-	if game.story: story_markers(game.story)
+	if game.story and (not atlas or zoom>4): story_markers(game.story)
 	for unit: Dictionary in game.wanted.units:
 		draw_rect(Rect2(local(unit.pos)-Vector2(2,2),Vector2(4,4)),Color("f64757"))
-	if large and game.life.filter!=2:
+	if large and game.life.filter!=2 and (not atlas or zoom>=3):
 		for name: String in game.life.VENUES:
 			var pt := local(game.life.VENUES[name])
 			draw_circle(pt,2,Color("60f2d6"))
@@ -121,13 +127,34 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),INK,false,4)
 	draw_rect(Rect2(Vector2.ONE*2,size-Vector2.ONE*4),Color("ffecc5"),false,2)
 	if large and atlas:
+		var labels: Array[Rect2] = []
 		for row: Dictionary in game.regions.districts:
-			game.hud.font.text(self,local(row.center)-Vector2(0,14),row.name,Color.WHITE,1,true,true)
-		game.hud.font.text(self,local(game.regions.PRISON.get_center()),"PRISON",Color.WHITE,1,true,true)
+			var offset: Vector2 = [Vector2(0,10),Vector2(35,-14),Vector2(-32,-14),Vector2(-10,-14),Vector2(0,-14)][game.regions.districts.find(row)] if zoom<3 else Vector2(0,-14)
+			_label(row.name,local(row.center)+offset,Color.WHITE,labels)
+		if zoom>2: _label("PRISON",local(game.regions.PRISON.get_center()),Color.WHITE,labels)
+		for name: String in Terrain.towns:
+			var point := local(Terrain.towns[name])
+			if not Rect2(Vector2.ZERO,size).has_point(point): continue
+			draw_circle(point,2,INK)
+			draw_circle(point,1,GOLD)
+			if game.life.filter!=2: _label(name,point-Vector2(0,11),Color("ffe7b8"),labels)
+		var meters := 1000 if zoom<2 else (500 if zoom<5 else (100 if zoom<14 else 50))
+		var bar := Vector2(meters*SCALE*zoom,0)
+		draw_line(Vector2(10,296),Vector2(10,296)+bar,Color.WHITE,2)
+		game.hud.font.text(self,Vector2(10,285),str(meters)+" M",Color.WHITE,1,false,true)
 	elif large:
 		game.hud.font.text(self,Vector2(12,12),"NORTH  /  KEY LENTO",Color.WHITE,1,false,true)
 		for landmark in [["DOT'S",Vector2(0,-34)],["LOW TIDE",Vector2(-100,33)],["HQ",Vector2(0,33)],["TRAILERS",Vector2(-100,80)],["MARINA",Vector2(0,-102)],["N BRIDGE",Vector2(50,-151)]]:
 			game.hud.font.text(self,local(landmark[1]),landmark[0],Color.WHITE,1,true,true)
+
+func _label(text: String,at: Vector2,tint: Color,labels: Array[Rect2]) -> void:
+	var width := text.length()*6+6
+	var rect := Rect2(at-Vector2(width*0.5,1),Vector2(width,12))
+	if not Rect2(Vector2(3,3),size-Vector2(6,6)).encloses(rect): return
+	for occupied in labels:
+		if occupied.intersects(rect): return
+	labels.append(rect)
+	game.hud.font.text(self,at.round(),text,tint,1,true,true)
 
 func story_markers(story: RefCounted) -> void:
 	var turquoise := Color("51ffdb")

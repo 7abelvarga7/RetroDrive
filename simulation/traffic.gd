@@ -153,7 +153,7 @@ func update(game: Node,dt: float) -> void:
 		npc.fear = maxf(0,npc.fear-dt)
 		if sprite.visible and npc.down <= 0:
 			for car: Car in game.cars:
-				if car.position.y > 1.6 or car.velocity.length_squared() < 8:
+				if car.position.y-npc.sprite.position.y > 1.6 or car.velocity.length_squared() < 8:
 					continue
 				var diff: Vector2 = npc.pos-car.pos
 				if diff.length_squared() > 70:

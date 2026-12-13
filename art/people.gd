@@ -1,4 +1,5 @@
 extends RefCounted
+const Terrain := preload("res://world/terrain.gd")
 
 const MASK := preload("res://art/people.gdshader")
 const INK := Color("231c38")
@@ -61,7 +62,7 @@ static func pose(sprite: Sprite3D, pos: Vector2, direction: Vector2, speed: floa
 	if fallen:
 		row = 9
 	sprite.frame = row*16 + column
-	sprite.position = Vector3(pos.x,0.12,pos.y)
+	sprite.position = Vector3(pos.x,0.12+Terrain.height(pos),pos.y)
 
 func rect(im: Image, x: int, y: int, w: int, h: int, col: Color) -> void:
 	im.fill_rect(Rect2i(x-1,y-1,w+2,h+2),INK)

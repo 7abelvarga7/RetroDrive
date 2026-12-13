@@ -86,7 +86,7 @@ func access(g: Node) -> bool:
 
 func update(g: Node,dt: float) -> void:
 	var t: float = g.clock
-	var flying: bool = g.riding!=null and g.riding.flying and g.riding.altitude>9 and g.riding.kind!="seaplane"
+	var flying: bool = g.riding!=null and g.riding.flying and g.riding.altitude>9
 	var was_tall := tall
 	tall = flying or roof.is_finite()
 	zoom = 2 if tall else 15

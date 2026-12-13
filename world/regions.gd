@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Terrain := preload("res://world/terrain.gd")
 const IDS := ["key","vice","glades","port","ridge"]
 const PRISON := Rect2(448,-1200,160,200)
 const BRIDGES := [Rect2(261,-8,59,16),Rect2(-320,-8,59,16),Rect2(44,-256,12,99),Rect2(44,-848,12,80),Rect2(370,-1106,78,12)]
@@ -31,18 +32,21 @@ static func district(p: Vector2) -> int:
 	return 0
 
 static func river(x: float) -> float:
-	return 66+roundf(3*sin(floorf(x/8)*0.21))*8
+	return Terrain.river(x)
 
 static func channel(p: Vector2) -> bool:
-	if p.x < -832 or p.x >= -320: return false
-	return absf(p.y-river(p.x)) < 13 or absf(p.y+river(-p.x)) < 13
+	if p.x < -1216 or p.x >= -268: return false
+	return absf(p.y-river(p.x))<Terrain.width(p.x) or absf(p.y+river(-p.x))<Terrain.width(-p.x)
 
 static func land(p: Vector2) -> bool:
 	for rect: Rect2 in BRIDGES:
 		if rect.has_point(p): return true
-	if PRISON.has_point(p): return true
-	var id := district(p)
-	return id > 0 and (id != 2 or not channel(p) or absf(wrapf(p.x+576,-64,64)) < 6)
+	if p.x>=-832 and p.x<=-320 and absf(p.y)<224 and absf(wrapf(p.x+576,-64,64))<6: return true
+	return Terrain.dry(p) or Terrain.road_distance(p)<6.3
+
+static func underpass(p: Vector2) -> bool:
+	if channel(p): return true
+	return (absf(p.x)>268 or p.y< -164 or p.y>134) and not Terrain.dry(p)
 
 static func deck(p: Vector2) -> float:
 	if absf(p.x-576)<5.6:
@@ -98,18 +102,6 @@ func _init() -> void:
 		var row := districts[id]
 		var c: Vector2 = row.center
 		var r: Vector2 = row.extent
-		for x in range(int(-r.x),int(r.x),8):
-			var p := c+Vector2(x+4,0)
-			if id == 2:
-				var north := -river(-p.x)
-				var south := river(p.x)
-				for segment in [[-r.y,north-13],[north+13,south-13],[south+13,r.y]]:
-					box(p+Vector2(0,(segment[0]+segment[1])/2),-0.45,8,0.9,segment[1]-segment[0],Color(row.color))
-			else:
-				for offset in [-0.5,0.5]:
-					box(p+Vector2(0,r.y*offset),-0.45,8,0.9,r.y,Color(row.color))
-			for side in [-1,1]:
-				box(p+Vector2(0,(r.y-3)*side),0,8,0.03,6,Color("eace93"))
 		for n in [-128,0,128]:
 			road(c+Vector2(0,n),r.x*2,false,16 if n==0 else 12,id==4 or id==2)
 			road(c+Vector2(n,0),r.y*2,true,12,id==4)
@@ -212,18 +204,10 @@ func _port() -> void:
 		box(tank,6,12.1,0.5,5,LIT)
 
 func _ridge() -> void:
-	for x in [-200,-130,-15,108,265,325]:
-		for z in [-1290,-1166,-1037,-902]:
-			var p := Vector2(x,z)
-			var h := random.randf_range(10,32)
-			box(p,h/2,62,h,54,Color("77797b"),Basis.IDENTITY,Vector2(0.31,0.31))
-			box(p,h,21,1,18,Color("a4b977"))
-			obstacles.append(Rect2(p-Vector2(31,27),Vector2(62,54)))
 	for p: Vector2 in RAMPS:
 		box(p,0.81,8.2,0.28,5,Color("ee9541"),Basis(Vector3.BACK,0.21))
 		for x in [-2,0,2]:
 			box(p+Vector2(x,0),0.96+x*0.21,0.55,0.1,5.05,LEMON,Basis(Vector3.BACK,0.21))
-	box(PRISON.get_center(),-0.5,160,1,200,Color("bdb393"))
 	road(PRISON.get_center(),160,false)
 	for side in [-1,1]:
 		wall(Vector2(528,-1100+side*75),130,6,2,GLASS)
@@ -251,7 +235,7 @@ func _blocks() -> void:
 							if area.grow(11).has_point(p):
 								p = Vector2.INF
 								break
-						if not p.is_finite(): continue
+						if not p.is_finite() or Terrain.height(p)>0.02: continue
 						wall(p,15,4,10,color)
 						box(p,5,17,2,12,GLASS,Basis.IDENTITY,Vector2(0.93,0.26 if rule.kind=="suburb" else 0.95))
 						for x in [-5,0,5]:

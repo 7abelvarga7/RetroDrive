@@ -6,6 +6,7 @@ var active := {}
 var pool: Array[Node3D] = []
 var pending := {}
 var wanted := {}
+var radius := 1
 var center := Vector2i.MAX
 var surface: Material
 var pine: Mesh
@@ -60,8 +61,11 @@ func geometry_pose(game: Node,npc: Dictionary) -> void:
 class Job:
 	var parts: Array
 	var geometry := Geometry.new()
+	var key: Vector2i
+	var poses := []
 	var task: int
 	func prepare() -> void:
+		Regions.Terrain.bake(key,geometry,poses)
 		for part: Array in parts:
 			geometry.box(part[0],part[1],part[2],part[3],part[4])
 
@@ -98,13 +102,14 @@ func setup(game: Node) -> void:
 		reptiles.append(animal)
 	focus(game.pos,true)
 
-func focus(p: Vector2,sync := false) -> void:
+func focus(p: Vector2,sync := false,window := 1) -> void:
 	var next := Regions.cell(p)
-	if next != center:
+	if next != center or window != radius:
+		radius = window
 		center = next
 		wanted.clear()
-		for x in range(-1,2):
-			for z in range(-1,2):
+		for x in range(-radius,radius+1):
+			for z in range(-radius,radius+1):
 				wanted[center+Vector2i(x,z)] = true
 		for key: Vector2i in active.keys():
 			if not wanted.has(key):
@@ -120,9 +125,10 @@ func focus(p: Vector2,sync := false) -> void:
 			# The original island's long road and sand strips span several cells.
 			key_groups[key].visible = wanted.has(key) or (absf(p.x)<395 and absf(p.y)<300 and (key.x in [0,-1] or key.y in [0,-1]))
 		for key: Vector2i in wanted:
-			if active.has(key) or pending.has(key) or not regions.shapes.has(key): continue
+			if active.has(key) or pending.has(key): continue
 			var job := Job.new()
-			job.parts = regions.shapes[key]
+			job.key = key
+			job.parts = regions.shapes.get(key,[])
 			job.task = WorkerThreadPool.add_task(job.prepare)
 			pending[key] = job
 	for key: Vector2i in pending.keys():
@@ -131,10 +137,10 @@ func focus(p: Vector2,sync := false) -> void:
 			WorkerThreadPool.wait_for_task_completion(job.task)
 			pending.erase(key)
 			if wanted.has(key):
-				_install(key,job.geometry)
+				_install(key,job.geometry,job.poses)
 				if not sync: break
 
-func _install(key: Vector2i,geometry: Geometry) -> void:
+func _install(key: Vector2i,geometry: Geometry,poses: Array) -> void:
 	var node: Node3D
 	if pool.is_empty():
 		node = Node3D.new()
@@ -146,8 +152,8 @@ func _install(key: Vector2i,geometry: Geometry) -> void:
 	node.show()
 	active[key] = node
 	var surface_node: MeshInstance3D = node.get_child(0)
-	surface_node.mesh = geometry.build(surface)
-	var poses: Array = regions.trees.get(key,[])
+	if not geometry.indices.is_empty(): surface_node.mesh = geometry.build(surface)
+	poses.append_array(regions.trees.get(key,[]))
 	if poses.is_empty(): return
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -155,7 +161,7 @@ func _install(key: Vector2i,geometry: Geometry) -> void:
 	multi.instance_count = poses.size()
 	for i in poses.size():
 		var p: Vector2 = poses[i][0]
-		var origin := Vector3(p.x,0,p.y)
+		var origin := Vector3(p.x,Regions.Terrain.height(p),p.y)
 		var basis := Basis.IDENTITY.scaled(Vector3.ONE*float(poses[i][1]))
 		if multi.mesh == leaves:
 			basis = Basis.from_euler(Vector3(-0.61548,PI/4,0))*basis.scaled(Vector3.ONE*7)
@@ -189,7 +195,7 @@ func transit(game: Node) -> bool:
 	return false
 
 func update(game: Node,dt: float) -> void:
-	focus(game.pos)
+	focus(game.pos,false,2 if game.layers.tall else 1)
 	var id := Regions.district(game.pos)
 	if id != district_id: populate(game,id)
 	rail_progress = fposmod(rail_progress+dt*19,776)
