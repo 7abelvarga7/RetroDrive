@@ -269,14 +269,24 @@ func check_window_fill(game: Game) -> void:
 	game.settings.active = true
 	game._input(toggle)
 	await process_frame
+	var probe := ColorRect.new()
+	probe.size = Vector2(game.pixels.size)
+	probe.color = Color.MAGENTA
+	game.pixels.add_child(probe)
 	for dimensions in [Vector2i(1918,998),Vector2i(1366,768),Vector2i(1920,1080)]:
 		root.size = dimensions
 		await RenderingServer.frame_post_draw
-		var extent: Vector2 = game.get_screen_transform().get_scale()*Vector2(game.pixels.size)
-		print("Window ",root.size," content ",extent)
-		if not extent.is_equal_approx(Vector2(root.size)):
-			push_error("Window has unused borders")
+		var image := root.get_texture().get_image()
+		print("Window ",root.size," rendered ",image.get_size())
+		if image.get_size()!=root.size:
+			push_error("Presentation buffer has the wrong size")
 			failed = true
+		for x in [0,image.get_width()-1]:
+			for y in [0,image.get_height()-1]:
+				if image.get_pixel(x,y).to_html(false)!="ff00ff":
+					push_error("Window has unused borders")
+					failed = true
+	probe.free()
 	game._input(toggle)
 	game.settings.active = false
 	await process_frame
