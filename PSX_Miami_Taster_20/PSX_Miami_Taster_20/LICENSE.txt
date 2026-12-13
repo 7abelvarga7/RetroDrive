@@ -1,0 +1,37 @@
+================================================================================
+PSX MIAMI STREETS & BEACH PACK — COMMERCIAL ASSET LICENSE
+================================================================================
+
+Copyright (c) 2026 PSX Miami Streets & Beach Pack Creator. All rights reserved.
+
+1. PERMITTED USES (GRANT OF LICENSE)
+   You are granted a non-exclusive, worldwide, perpetual, royalty-free license
+   to download, import, modify, and use the included 3D models (.glb, .fbx) and
+   textures (miami_palette.png) in:
+     - Unlimited personal and commercial video games (indie, AA, AAA, web,
+       mobile, desktop, console, VR/AR)
+     - Unlimited commercial and non-commercial videos, YouTube/TikTok/Reels
+       content, livestreams, films, music videos, trailers, and still renders
+     - Interactive applications, architectural visualizations, and game jams
+
+   You may edit, recolor, kitbash, decimate, or combine these assets with other
+   work as part of your compiled projects. Attribution is appreciated but NOT
+   required.
+
+2. PROHIBITED USES (RESTRICTIONS)
+   You may NOT:
+     - Resell, redistribute, sublicense, share, or upload the raw or modified
+       3D asset files or textures as standalone assets, asset packs, templates,
+       or stock models (free or paid) on any marketplace (itch.io, Fab, Unity
+       Asset Store, Sketchfab, CGTrader, TurboSquid, etc.)
+     - Mint or sell the assets as standalone NFTs / digital collectibles
+     - Redistribute the files in a public source repository where third parties
+       can extract and reuse them as standalone assets
+     - Claim authorship or copyright over the original asset pack itself
+
+3. WARRANTY & LIABILITY
+   All assets are provided "AS IS" without warranty of any kind. The creator
+   shall not be liable for any damages arising from the use of these assets.
+
+Thank you for supporting independent retro 3D asset development!
+================================================================================
