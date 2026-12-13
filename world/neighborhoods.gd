@@ -129,7 +129,7 @@ func _lot(p: Vector2,out: Vector2,half: float,serial: int,highway: bool) -> void
 	match biome:
 		1: kind = ["hotel","shop","home","shop"][serial%4]
 		2: kind = "shop" if serial%5==0 else "stilt"
-		3: kind = "garage" if serial%3 else "shop"
+		3: kind = ["garage","shop","hotel","shop","garage"][posmod(hash(Vector2i(c.round())),5)]
 		4: kind = "shop" if serial%4==0 else "lodge"
 		5: kind = ["shop","home","home","hotel","home"][serial%5]
 	var shop := kind in ["garage","shop","hotel"]

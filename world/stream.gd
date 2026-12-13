@@ -78,8 +78,30 @@ class Job:
 	var trees: Array
 	var groups := {}
 	var task: int
+	func _ramp(at: Vector2) -> void:
+		var p := Vector3(at.x,0,at.y)
+		var a := p+Vector3(-4,0.065,2.5)
+		var b := p+Vector3(4,1.68,2.5)
+		var width := Vector3(0,0,5)
+		var lo := Vector3(a.x,-0.04,a.z)
+		var hi := Vector3(b.x,-0.04,b.z)
+		geometry.face(a,b,b-width,a-width,Color("dd7638"))
+		geometry.face(lo,hi,b,a,Regions.GLASS)
+		geometry.face(hi-width,lo-width,a-width,b-width,Regions.GLASS)
+		geometry.face(hi,hi-width,b-width,b,Regions.GLASS)
+		for z: float in [-2.32,2.32]:
+			for j in 10:
+				var offset := Vector3(0,0.038,z-2.5)
+				geometry.beam(a.lerp(b,j*0.1)+offset,a.lerp(b,(j+1)*0.1)+offset,0.19,Regions.GLASS if j%2 else Regions.LEMON)
+		for j in [0.31,0.54,0.77]:
+			var tip := a.lerp(b,j)-width*0.5+Vector3.UP*0.047
+			for side: float in [-1,1]:
+				geometry.beam(tip,tip+Vector3(-0.86,-0.174,side*1.56),0.19,Regions.LEMON)
+
 	func prepare() -> void:
 		var poses := []
+		for ramp_at: Vector2 in Regions.RAMPS:
+			if Regions.cell(ramp_at)==key: _ramp(ramp_at)
 		Regions.Terrain.bake(key,geometry,poses,Regions.streets)
 		Regions.streets.bake(key,geometry,poses)
 		Regions.neighborhoods.bake(key,geometry,poses)
@@ -453,7 +475,7 @@ func _frontages(game: Node) -> void:
 				game.traffic.walkers.append(npc)
 				neighbours[p] = npc
 				geometry_pose(game,npc)
-		if parked.size()>=12 or parked.has(p) or vacant_until.has(p) or p.distance_squared_to(focus)<43*43 or game.layers.tall: continue
+		if parked.size()>=12 or parked.has(p) or vacant_until.has(p) or p.distance_squared_to(focus)<53*53 or game.layers.tall: continue
 		var clear := true
 		for car: Node in game.cars:
 			if car.pos.distance_squared_to(p)<18:

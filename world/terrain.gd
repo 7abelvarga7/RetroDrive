@@ -20,6 +20,8 @@ static var routes: Array[PackedVector2Array] = []
 static var towns := {}
 static var sections := {}
 static var nearby := {}
+static var docks: Array[Dictionary] = []
+static var dock_cells := {}
 static var noise := FastNoiseLite.new()
 
 static func river(x: float) -> float:
@@ -90,9 +92,49 @@ static func _static_init() -> void:
 	foothills = grades.duplicate()
 	_blur(foothills,32)
 	_blur(grades,8)
+	# Remove grid-aligned corners in the coverage field before intersecting
+	# the land triangles with the water plane. Sampling and physics share it.
 	_blur(shore,4)
+	_blur(shore,2)
 	_grade_hills()
+	_launches()
 	_cartography()
+
+static func _launches() -> void:
+	# Public launch ramps are placed alongside open spans, outside traffic lanes.
+	for path: PackedVector2Array in routes:
+		var last := Vector2.INF
+		for i in range(8,path.size()-10,5):
+			var p := path[i]
+			if p.distance_squared_to(last)<180000 or dry(p) or not dry(path[i-8]): continue
+			var u := _edge(path,i)
+			var berth := p+u*11
+			if not _clear_water(berth) or not _clear_water(berth+u*16): continue
+			var pier := p+u*7.77
+			var dock := {"pier":pier,"normal":u,"height":deck(p),"berth":berth}
+			docks.append(dock)
+			var key := Vector2i((pier/32).floor())
+			for x in range(-1,2):
+				for z in range(-1,2):
+					var cell := key+Vector2i(x,z)
+					if not dock_cells.has(cell): dock_cells[cell] = []
+					dock_cells[cell].append(dock)
+			last = p
+
+static func _clear_water(p: Vector2) -> bool:
+	if road_distance(p)<9: return false
+	for i in 8:
+		if dry(p+Vector2.from_angle(i*PI/4)*3.5): return false
+	return true
+
+static func pier_height(p: Vector2) -> float:
+	var key := Vector2i((p/32).floor())
+	if dock_cells.has(key):
+		for dock: Dictionary in dock_cells[key]:
+			var delta: Vector2 = p-dock.pier
+			if absf(delta.dot(dock.normal))<=1.7 and absf(delta.cross(dock.normal))<=4.2:
+				return dock.height+0.07
+	return -1.0
 
 static func _cartography() -> void:
 	# Contours and shallows are baked once. The rotating minimap draws one texture.
@@ -211,7 +253,7 @@ static func _vertex(q: Vector2i) -> float:
 	# constant sea floor and constant beach at the four-metre mask resolution.
 	var cover := shore.get_pixelv(q).r
 	if cover<0.73:
-		var edge_height := SEA*2.0*(1.0-smoothstep(0.27,0.73,cover))
+		var edge_height := SEA*2.0*clampf((0.73-cover)/0.46,0,1)
 		return edge_height
 	if not id: return 0.0
 	var w := SIZE.x/2
@@ -270,6 +312,8 @@ static func deck(p: Vector2) -> float:
 static func floor_level(p: Vector2) -> float:
 	var base := height(p)
 	if base>0 or not nearby.has(Vector2i((p/32).floor())): return base
+	var pier := pier_height(p)
+	if pier>=0: return pier
 	if road_distance(p)>6.4: return base
 	return deck(p)
 
@@ -311,7 +355,19 @@ static func bake(key: Vector2i,geo: Geometry,poses: Array,streets: RefCounted = 
 			var D := geo.points[a-33]
 			if maxf(maxf(A.y,B.y),maxf(C.y,D.y))<SEA: continue
 			geo.indices.append_array(PackedInt32Array([a,a-32,a+1,a,a-33,a-32]))
-			geo.normals[a] = (B-A).cross(C-A).normalized()
+	# Central differences have the same result on both sides of a streaming seam.
+	# Use the vertices already baked except for the one-cell halo.
+	for j in 1089:
+		var n := start+j
+		if geo.points[n].y<=0: continue
+		var x := j%33
+		var z := j/33
+		var q := origin+Vector2i(x,z)
+		var left := geo.points[n-1].y if x else _vertex(q+Vector2i.LEFT)
+		var right := geo.points[n+1].y if x<32 else _vertex(q+Vector2i.RIGHT)
+		var up := geo.points[n-33].y if z else _vertex(q+Vector2i.UP)
+		var down := geo.points[n+33].y if z<32 else _vertex(q+Vector2i.DOWN)
+		geo.normals[n] = Vector3(left-right,STEP*2,up-down).normalized()
 	if geo.indices.is_empty():
 		geo.points.resize(start)
 		geo.normals.resize(start)
@@ -369,29 +425,29 @@ static func _pave(geo: Geometry,path: PackedVector2Array,i: int,id: int,streets:
 	var bridge := not dry(mid)
 	var rise := deck(a)
 	var end := deck(b)
-	var paint := Color("837a88") if bridge else Color("605b6a")
+	var paint := Color("655d6d")
 	var mountain := id in [6,7] and not bridge and town(mid,90).is_empty()
 	if mountain: paint = Color("b58c65")
-	elif not bridge: paint = Color("655d6d")
 	for row in [[-6.4,6.4,paint],[-5.66,-5.49,Color("fff1be")],[5.49,5.66,Color("fff1be")],[-0.10,0.10,Color("ffc759")]]:
 		if row[0]!=-6.4:
 			if junction or (i%3==0 and row[0]==-0.10): continue
 			var stripe := mid+(u+v)*0.5*float(row[0])
 			if road_distance(stripe,id,i)<8 or (streets!=null and streets.on_grid(stripe,1.7)): continue
-		var h := y if row[0]==-6.4 else y+0.016
+		var h := y if row[0]==-6.4 else y+0.021
 		var c: Vector2 = a+u*row[0]
 		var d: Vector2 = b+v*row[0]
 		var e: Vector2 = b+v*row[1]
 		var f: Vector2 = a+u*row[1]
 		geo.face(Vector3(c.x,h+rise,c.y),Vector3(d.x,h+end,d.y),Vector3(e.x,h+end,e.y),Vector3(f.x,h+rise,f.y),row[2])
-	if junction: return
 	if streets!=null and not bridge and maxf(rise,end)<0.04:
-		streets.shoulder(geo,path,i,id,mountain,y)
+		streets.shoulder(geo,path,i,id,mountain,y,junction)
+	if junction: return
 	if bridge:
 		for sign_x: float in [-6.18,6.18]:
 			var c := a+u*sign_x
 			var d := b+v*sign_x
 			if road_distance((c+d)*0.5,id,i)<8: continue
+			if sign_x>0 and pier_height(mid+(u+v)*3.9)>=0: continue
 			geo.beam(Vector3(c.x,0.62+rise,c.y),Vector3(d.x,0.62+end,d.y),0.15,Color("d4c6ae"))
 			geo.beam(Vector3(c.x,rise-0.17,c.y),Vector3(d.x,end-0.17,d.y),0.4,Color("71687a"))
 			if i%3==0:

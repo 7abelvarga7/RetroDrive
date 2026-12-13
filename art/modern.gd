@@ -22,21 +22,6 @@ const SHAPE := {
 	"pulse":[-0.443,-0.312,0.037,0.275,0.68,0.76]
 }
 
-# Join closed cross sections with flat shaded facets, including beveled shoulders.
-static func _loft(g: Geometry,sections: Array,paints: Array) -> void:
-	for i in range(1,sections.size()):
-		var a: PackedVector3Array = sections[i-1]
-		var b: PackedVector3Array = sections[i]
-		for j in a.size():
-			var k := (j+1)%a.size()
-			g.face(a[j],a[k],b[k],b[j],paints[j])
-	for end: int in [0,-1]:
-		var ring: PackedVector3Array = sections[end]
-		for j in range(1,ring.size()-1):
-			var a := ring[j]
-			var b := ring[j+1]
-			g.face(ring[0],a if end else b,b if end else a,ring[0],paints[2])
-
 static func _wheel(g: Geometry,p: Vector3,s: float,r: float,metal: Color) -> void:
 	var outer := p+Vector3.RIGHT*0.14*s
 	var inner := p-Vector3.RIGHT*0.14*s
@@ -76,7 +61,7 @@ static func build(g: Geometry,id: String,w: float,l: float,h: float,c: Color,los
 				Vector3(x*0.965,floor_y+0.095,z),Vector3(x,y-0.124,z),Vector3(x*0.86,y-0.018,z),
 				Vector3(x*0.63,y+0.021,z),Vector3(-x*0.63,y+0.021,z),Vector3(-x*0.86,y-0.018,z),
 				Vector3(-x,y-0.124,z),Vector3(-x*0.965,floor_y+0.095,z)]))
-		_loft(g,shell,[RUBBER,trim,c,accent,c,c,c,accent,c,trim])
+		g.loft(shell,[RUBBER,trim,c,accent,c,c,c,accent,c,trim])
 		if id!="vela":
 			var canopy: Array = []
 			for row in [[rear,0.07,w*0.39],[back,0.94,roof],[lerpf(back,front,0.55),1.0,roof*1.03],[front,0.94,roof],[windshield,0.045,w*0.393]]:
@@ -87,7 +72,7 @@ static func build(g: Geometry,id: String,w: float,l: float,h: float,c: Color,los
 				canopy.append(PackedVector3Array([Vector3(-0.428*w,sill,z),Vector3(0.428*w,sill,z),
 					Vector3(x,y-0.066,z),Vector3(x*0.85,y,z),Vector3(-x*0.85,y,z),Vector3(-x,y-0.066,z)]))
 			var paint := RUBBER if id in ["kite","ion","talon","mistral"] else c
-			_loft(g,canopy,[RUBBER,GLASS,paint,GLASS,paint,GLASS])
+			g.loft(canopy,[RUBBER,GLASS,paint,GLASS,paint,GLASS])
 			var crown := (back+front)*0.5
 			g.box(Vector3(0,h-0.032,crown),Vector3(roof*1.97,0.093,front-back),paint,Basis.IDENTITY,Vector2(0.90,0.91))
 			if id in ["ion","regent","solace","mistral"]:
@@ -113,7 +98,29 @@ static func build(g: Geometry,id: String,w: float,l: float,h: float,c: Color,los
 				g.box(Vector3(x*0.63,belt+0.113,-l*0.44),Vector3(0.086,0.32,0.16),RUBBER)
 			if id=="summit":
 				g.box(Vector3(x*0.91,belt+0.042,-l*0.33),Vector3(0.105,0.18,l*0.28),c)
-		g.box(Vector3(0,nose*0.64,l*0.505),Vector3(w*0.39,0.136,0.077),RUBBER,Basis.IDENTITY,Vector2(0.81,1))
+			if sport:
+				# A swept side vent, rear diffuser tips and split front intakes.
+				g.beam(Vector3(x*0.974,0.33,-l*0.076),Vector3(x,belt-0.14,-l*0.185),0.116,RUBBER)
+				g.box(Vector3(x*0.56,0.244,-l*0.507),Vector3(0.195,0.10,0.142),ALLOY)
+				g.box(Vector3(x*0.59,nose*0.58,l*0.495),Vector3(w*0.139,0.121,0.11),RUBBER)
+			if high:
+				g.box(Vector3(x*0.99,0.297,0),Vector3(0.15,0.075,l*0.42),ALLOY)
+				g.box(Vector3(x*0.725,belt*0.61,-l*0.499),Vector3(0.11,0.291,0.09),STOP)
+			if id in ["altair","regent","cascade","solace"]:
+				g.beam(Vector3(x*0.84,belt,rear),Vector3(x*0.86,belt,windshield),0.039,ALLOY)
+			if id=="pulse":
+				g.box(Vector3(x,0.315,0),Vector3(0.08,0.07,l*0.39),Color("f3ba5e"))
+		if id=="ion":
+			g.box(Vector3(0,nose-0.086,l*0.508),Vector3(w*0.44,0.064,0.059),LED)
+		elif high or id=="regent":
+			g.box(Vector3(0,nose*0.68,l*0.503),Vector3(w*0.476,0.255,0.083),RUBBER)
+			for bar in 5:
+				g.box(Vector3(w*0.077*(bar-2),nose*0.68,l*0.504+0.05),Vector3(0.055,0.173,0.043),ALLOY)
+		else:
+			g.box(Vector3(0,nose*0.64,l*0.505),Vector3(w*0.39,0.136,0.077),RUBBER,Basis.IDENTITY,Vector2(0.81,1))
+		if id in ["kite","mistral","strata","cascade"]:
+			g.box(Vector3(0,h-0.042,back-0.081),Vector3(roof*2.01,0.095,0.264),trim)
+			g.box(Vector3(0,h-0.074,back-0.214),Vector3(roof*0.86,0.061,0.04),STOP)
 		g.box(Vector3(0,belt*0.48,-l*0.506),Vector3(0.47,0.149,0.066),ALLOY)
 		g.box(Vector3(0,0.295,-l*0.498),Vector3(w*0.77,0.126,0.119),trim)
 		if id in ["ion","regent","solace"]: g.box(Vector3(0,belt*0.74,-l*0.503),Vector3(w*0.34,0.076,0.081),STOP)

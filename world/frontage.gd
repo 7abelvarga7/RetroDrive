@@ -40,16 +40,16 @@ func bake(geo: Geometry,poses: Array,parcel: Array) -> void:
 	frame = parcel[0]
 	rot = Basis(Vector3.UP,-frame.get_rotation())
 	var kind: String = parcel[1]
-	seed_id = parcel[2]
+	seed_id = posmod(hash(Vector2i(frame.origin.round())),999983)
 	biome = parcel[3]
 	var highway: bool = parcel[4]
 	var paint: Color = WALL[(seed_id/3)%WALL.size()]
 	var accent: Color = TRIM[(seed_id/7)%TRIM.size()]
 	var shop := kind in ["shop","garage","hotel"]
 	if highway:
-		_pave(0,11.65,16.7,2.7,0.033,WALK)
-		for x in [-6,-2,2,6]: _pave(x,11.68,0.06,2.56,0.04,Color("b99d83"))
-		if shop or seed_id%2: Streets.lamp(g,frame*Vector2(-6.92,10.5),frame.y)
+		_pave(0,11.34,16.7,2.04,0.033,WALK)
+		for x in [-6,-2,2,6]: _pave(x,11.34,0.088,2.0,0.04,Color("b99d83"))
+		if shop or parcel[2]%2: Streets.lamp(g,frame*Vector2(-6.92,10.5),frame.y)
 	if shop:
 		_store(kind,paint,accent)
 	else:
@@ -64,8 +64,8 @@ func _home(kind: String,paint: Color,roof: Color) -> void:
 	var rustic := kind=="lodge" or stilt
 	if rustic: paint = Color("b36c4b") if seed_id%2 else Color("e19759")
 	var base := 1.1 if stilt else 0.29
-	_pave(5.8,5,3.47,11.2,0.042,Color("b59d86") if rustic else WALK)
-	_pave(-1.25,8.1,1.52,5.3,0.044,WALK)
+	_pave(5.8,5,3.47,11.52,0.042,Color("b59d86") if rustic else WALK)
+	_pave(-1.25,8.1,1.52,5.42,0.044,WALK)
 	if stilt:
 		for x in [-5.6,-1.25,3.1]:
 			for z in [-4,4]: _box(x,0.56,z,0.42,1.24,0.42,WOOD)
@@ -154,7 +154,7 @@ func gateway(geo: Geometry,poses: Array,at: Transform2D,title: String) -> void:
 func _sign(brand: String,y: float,accent: Color) -> void:
 	var width := float(brand.length())*0.96
 	_box(0,y,4.91,width+0.85,1.52,0.33,INK)
-	_box(0,y+0.7,5.1,width+0.85,0.14,0.08,accent)
+	_box(0,y+0.7,5.1,width+0.85,0.105,0.08,accent)
 	var color := Color(accent.lerp(CREAM,0.74),0.06)
 	for i in brand.length():
 		for column in 5:
@@ -167,5 +167,5 @@ func _sign(brand: String,y: float,accent: Color) -> void:
 					var x := (i*6+column)*0.16-width/2+0.14
 					var bottom := y+0.56-j*0.16
 					var top := y+0.56-start*0.16
-					g.face(_pos(x-0.08,bottom,5.12),_pos(x+0.08,bottom,5.12),_pos(x+0.08,top,5.12),_pos(x-0.08,top,5.12),color)
+					g.face(_pos(x-0.08,bottom,5.18),_pos(x+0.08,bottom,5.18),_pos(x+0.08,top,5.18),_pos(x-0.08,top,5.18),color)
 					start = -1

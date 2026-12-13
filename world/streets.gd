@@ -108,11 +108,26 @@ func bake(key: Vector2i,g: Geometry,poses: Array) -> void:
 		var y := 0.031 if runway else (0.046 if t.y else 0.039)
 		var color := Color("b38a65") if trail else (Color("706d7b") if runway else ASPHALT)
 		_paint(g,p,t,y,length,half*2,color)
+		# Continue sidewalks beneath the junction. The asphalt masks the
+		# interior and the two perpendicular strips meet at all four corners.
+		var cells := ceili(roads[id].get_area()/(half*2*4))
+		var threshold := mini(j,cells-1-j)
+		if runway:
+			_paint(g,p,t,0.016,length+(8.0 if threshold==0 else 0.01),2*half+3.8,Color("a69d8b"))
+			if threshold==0:
+				var into := t if j==0 else -t
+				for wing: float in [-1,1]:
+					var chevron := (into+side*wing*2.3).normalized()
+					_paint(g,p-into*3.65+side*wing*2,chevron,0.027,4.4,0.38,Color("ffcb69"))
+		elif not bridge:
+			var end := threshold==0
+			var walk := Color("e1be8b") if trail else Color("dfccb4")
+			_paint(g,p,t,0.019 if t.y else 0.015,length+(5.2 if end else 0.01),2*half+5.27,walk)
 		if pole.is_finite(): lamp(g,pole,(p-pole).normalized())
-		if not bridge and not runway and type!="market" and j%7==5:
+		if not crossing and not bridge and not runway and type!="market" and j%14==5:
 			var post := p-side*(half+2.92)
 			var next := post+t*length*7.0
-			if _clear(post) and _clear(next) and roads[id].grow(4).has_point(next):
+			if _clear(post) and _clear(next) and _clear(post.lerp(next,0.5)) and roads[id].grow(4).has_point(next):
 				_utility(g,post,next,side)
 		if crossing: continue
 		var stop := not runway and (on_grid(p+t*length,1.8,id) or on_grid(p-t*length,1.8,id))
@@ -120,7 +135,7 @@ func bake(key: Vector2i,g: Geometry,poses: Array) -> void:
 			var count := floori((half*2-1.0)/0.85)
 			for k in count:
 				_paint(g,p+side*((k-(count-1)*0.5)*0.85),t,y+0.012,2.0,0.41,CREAM)
-		elif not trail and (j%2==0 or half>=8):
+		elif not trail and (j%2==0 if runway else (j%2==0 or half>=8)):
 			if half>=8 and not runway:
 				for s: float in [-0.17,0.17]: _paint(g,p+side*s,t,y+0.013,length,0.12,Color("ffc253"))
 				if j%2==0:
@@ -141,8 +156,11 @@ func bake(key: Vector2i,g: Geometry,poses: Array) -> void:
 			elif runway:
 				_paint(g,edge-normal*0.95,t,y+0.01,length,0.22,CREAM)
 				if j%3==0: g.box(Vector3(edge.x,0.12,edge.y),Vector3(0.4,0.24,0.4),BULB)
-				if j in [3,4,5,144,145,146]:
-					for k in 6: _paint(g,p+normal*(2.5+1.5*k),t,y+0.01,length,0.75,CREAM)
+				if threshold in [3,4,5]:
+					for k in floori((half-3.0)/1.5):
+						_paint(g,p+normal*(2.5+1.5*k),t,y+0.01,length,0.75,CREAM)
+				elif threshold in [11,12,13,21,22]:
+					_paint(g,p+normal*half*0.53,t,y+0.011,length,1.65 if threshold<14 else 0.83,CREAM)
 			else:
 				_paint(g,edge-normal*0.18,t,y+0.008,length,0.13,CREAM)
 				if on_grid(edge+normal*1.4,1.85,id) or Terrain.road_distance(edge+normal*1.4)<8.4: continue
@@ -151,6 +169,8 @@ func bake(key: Vector2i,g: Geometry,poses: Array) -> void:
 				_paint(g,edge+normal*0.16,t,0.035,length,0.3,Color("fff0ca"))
 				if j%2: _paint(g,foot+t*1.95,t,0.037,0.065,2.5,Color("b6a395"))
 				if stop:
+					var approach := 1.0 if on_grid(p+t*length,1.8,id) else -1.0
+					if sign_x==approach: continue
 					var post := edge+normal*0.67
 					g.box(Vector3(post.x,1,post.y),Vector3(0.09,2,0.09),INK)
 					g.box(Vector3(post.x,1.91,post.y),Vector3(0.65,0.65,0.1),Color("ed433e"),Basis(Vector3.UP,atan2(t.x,t.y))*Basis(Vector3.BACK,PI/4))
@@ -175,12 +195,12 @@ func _utility(g: Geometry,p: Vector2,q: Vector2,side: Vector2) -> void:
 	for offset: float in [-0.56,0.56]:
 		var start := a+u*offset
 		var middle := (a+b)*0.5+u*offset-Vector3.UP*0.67
-		g.beam(start,middle,0.07,INK)
-		g.beam(middle,b+u*offset,0.07,INK)
+		g.beam(start,middle,0.105,INK)
+		g.beam(middle,b+u*offset,0.105,INK)
 
 # Join the spline shoulders with the same edge normals as the carriageway.
 # Taper to gravel in the passes. Stop the trim before each intersecting road.
-func shoulder(g: Geometry,path: PackedVector2Array,i: int,id: int,mountain: bool,h: float) -> void:
+func shoulder(g: Geometry,path: PackedVector2Array,i: int,id: int,mountain: bool,h: float,junction: bool) -> void:
 	var a := path[i-1]
 	var b := path[i]
 	var u := Terrain._edge(path,i-1)
@@ -191,13 +211,14 @@ func shoulder(g: Geometry,path: PackedVector2Array,i: int,id: int,mountain: bool
 	var color := Color("e7d4ae") if market else (Color("cfa777") if mountain else Color("b9ae96"))
 	for side: float in [-1,1]:
 		var p := mid+(u+v)*side*width*0.5
-		if not Terrain.dry(p) or on_grid(p,2.0) or Terrain.road_distance(p,id,i)<8.35: continue
+		if not Terrain.dry(p): continue
 		var l := minf(side*width,side*6.38)
 		var r := maxf(side*width,side*6.38)
 		g.face(Vector3(a.x+u.x*l,0.023,a.y+u.y*l),Vector3(b.x+v.x*l,0.023,b.y+v.y*l),
 			Vector3(b.x+v.x*r,0.023,b.y+v.y*r),Vector3(a.x+u.x*r,0.023,a.y+u.y*r),color)
-		if i%3==0 and market:
+		if i%3==0 and market and not junction and not on_grid(p,3.0) and Terrain.road_distance(p,id,i)>8.35:
 			_paint(g,a+u*side*7.55,u,0.036,2.28,0.09,Color("bca891"))
+	if junction: return
 	# Restrict the yield marking to the approaching lane at a fork.
 	for step in [-1,1]:
 		var k := clampi(i+int(step),0,path.size()-1)

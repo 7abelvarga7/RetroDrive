@@ -92,10 +92,13 @@ static func cay(x: float) -> float:
 	var f := clampf((absf(x)-250.0)/23.0,-1,1)
 	return 8.0+(21+4*sin(0.17*x))*sqrt(1.0-f*f)
 
+static func north_radius(dx: float) -> float:
+	return (13.2+sin(dx*0.51)+cos(dx*0.24))*sqrt(maxf(0.0,1.0-dx*dx/484.0))
+
 const Regions := preload("res://world/regions.gd")
 static func land(p: Vector2) -> bool:
 	if (absf(p.x)>=260 or p.y < -156 or p.y>155) and Regions.land(p): return true
-	if Rect2(44,-144,12,84).has_point(p) or Rect2(33,-164,34,22).has_point(p):
+	if Rect2(44,-144,12,84).has_point(p) or absf(p.y+153)<north_radius(p.x-50):
 		return true
 	return (absf(p.x)<204 and p.y> -coast(p.x) and p.y<south(p.x)) or (absf(p.x) < 268 and absf(p.y) < 8.0) or (absf(p.x)>227 and absf(p.x)<273 and absf(p.y)<cay(p.x)) or (absf(p.y) < 126 and absf(p.x-roundf(p.x/36)*36) <= 2 and absf(p.x) <= 146 and p.y < -91)
 
@@ -171,7 +174,7 @@ func _coastline() -> void:
 		for s in [-1.0,1.0]:
 			block(218*side,0.35,8.15*s,32,0.54,0.22,CREAM)
 			for i in 6:
-				block((204+i*5)*side,-0.25,7*s,0.8,0.7,0.8,STEEL)
+				block((204+i*5)*side,-0.16,8.15*s,0.35,1.77,0.35,STEEL)
 		block(218*side,-0.14,0,34,0.28,16.3,LOT)
 
 func _roads() -> void:
@@ -449,13 +452,17 @@ func _shore() -> void:
 		vegetation.plant("palm",Vector2(x-2,tree_z))
 
 func _north_bridge() -> void:
-	# Continue the eastern cross street past the marina to a turnaround on the next key.
-	block(50,-0.25,-153,34,0.5,22,SAND)
+	# A small rest stop between spans, with the same shore in physics and the map.
+	var sand := batch(50,-153)
+	for dx in range(-22,22):
+		var h := maxf(0.05,north_radius(dx))
+		var k := maxf(0.05,north_radius(dx+1))
+		var x := 50+dx
+		sand.face(Vector3(x,0,-153+h),Vector3(x+1,0,-153+k),Vector3(x+1,0,-153-k),Vector3(x,0,-153-h),SAND)
 	block(50,-0.16,-102,12,0.32,84,CREAM)
-	paving(50,-105,10,90,0.044,ROAD)
-	paving(50,-154,24,14,0.042,ROAD)
-	for i in 14:
-		paving(50,-64-i*6,0.14,3,0.056,YELLOW)
+	paving(50,-108.5,10,97,0.044,ROAD)
+	for i in 16:
+		paving(50,-64-i*6,0.14,3,0.058,YELLOW)
 	for side in [-1,1]:
 		var x: float = 50+side*5.6
 		block(x,0.44,-124,0.22,0.16,39,CREAM)
@@ -463,8 +470,16 @@ func _north_bridge() -> void:
 			block(x,0.23,-106-i*4.5,0.29,0.6,0.29,STEEL)
 		for z in [-107,-124,-141]:
 			_lamp(x,z)
-		for i in 4:
-			vegetation.plant("palm",Vector2(50+side*14,-159+i*4))
+		paving(50+side*4.78,-108,0.13,86,0.055,CREAM)
+		var bay: float = 50+side*8
+		paving(bay,-151,6.04,10.5,0.028,ROAD)
+		for row in [-155,-151,-147]:
+			paving(bay,row,5.1,0.12,0.05,CREAM)
+		block(bay+2.84*side,0.115,-151,0.28,0.23,10.5,CREAM)
+		for offset: Vector2 in [Vector2(14,4),Vector2(17,-2),Vector2(11,-7)]:
+			vegetation.plant("palm",Vector2(50,-153)+offset*side)
+		for i in 5:
+			vegetation.plant("bush",Vector2(50+side*(14+sin(i*1.3)),-158+i*2.1))
 		block(x,3.75,-109,0.3,7.5,0.3,AQUA)
 	_sign(50,7,-109,"NORTH BRIDGE",Color("177575"))
 

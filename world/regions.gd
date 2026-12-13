@@ -5,7 +5,7 @@ const IDS := ["key","vice","glades","port","ridge"]
 const PRISON := Rect2(448,-1200,160,200)
 const BRIDGES := [Rect2(261,-8,59,16),Rect2(-320,-8,59,16),Rect2(44,-256,12,99),Rect2(44,-848,12,80),Rect2(370,-1106,78,12)]
 const RAIL := [Vector2(446,16),Vector2(706,16),Vector2(706,-112),Vector2(446,-112)]
-const RAMPS := [Vector2(-78,-1100),Vector2(178,-1100),Vector2(50,-972),Vector2(704,128)]
+const RAMPS := [Vector2(-78,-1100),Vector2(178,-1100),Vector2(50,-972),Vector2(673,128)]
 const ROAD := Color("655d71")
 const TEAL := Color("23d6cc")
 const LEMON := Color("ffe0a2")
@@ -43,7 +43,7 @@ static func channel(p: Vector2) -> bool:
 static func land(p: Vector2) -> bool:
 	for rect: Rect2 in BRIDGES:
 		if rect.has_point(p): return true
-	return Terrain.dry(p) or Terrain.road_distance(p)<6.4 or streets.on_grid(p)
+	return Terrain.dry(p) or Terrain.road_distance(p)<6.4 or streets.on_grid(p) or Terrain.pier_height(p)>=0
 
 static func underpass(p: Vector2) -> bool:
 	if channel(p): return true
@@ -97,17 +97,21 @@ func _tower(p: Vector2,paint: Color,i: int,_j: int) -> void:
 	box(p,h+2.5,12,1,10,GLASS)
 	for floor_no in int(h/3):
 		var y := 1.8+floor_no*3
-		for side in [-1,1]:
-			box(p+Vector2(0,side*11),y,24,1.65,0.1,GLASS)
-			box(p+Vector2(13*side,0),y,0.1,1.65,20,GLASS)
+		for side: float in [-1,1]:
+			# Single flush panes, with no second box fighting the glass behind it.
 			for k in 8:
-				if (k+i+floor_no*5)%3 == 0: continue
-				var glow := Color(1,0.8,0.43,0.62) if k%2 else Color(0.42,0.93,1,0.61)
-				box(p+Vector2(k*3-10.5,side*11.09),y,2.15,1.33,0.08,glow)
-				box(p+Vector2(13.09*side,k*2.5-8.75),y,0.08,1.33,1.8,glow)
-	for k in 3:
-		box(p+Vector2(0,11.8),3.1+k*0.32,24-k*2,0.2,1.8,LIT if k%2 else Color(0.23,1,0.93,0.07))
-	box(p+Vector2(0,11.36),1.45,4,2.9,0.28,GLASS)
+				var code := posmod(k*13+i*17+floor_no*7+int(side)+_j*3,11)
+				var pane := GLASS if code<5 else (Color(1,0.72,0.38,0.63) if code<9 else Color(0.48,0.81,0.92,0.68))
+				if floor_no>0 or k not in [3,4] or side<0:
+					box(p+Vector2(k*3-10.5,side*11.04),y,2.62,1.62,0.15,pane)
+				box(p+Vector2(13.04*side,k*2.5-8.75),y,0.15,1.62,2.18,pane)
+	# A single cantilever with a recessed soffit and an inset illuminated fascia.
+	box(p+Vector2(0,12.12),3.23,16,0.44,2.34,GLASS)
+	box(p+Vector2(0,12.12),3.51,16.24,0.14,2.48,CONCRETE)
+	box(p+Vector2(0,13.32),3.23,15.58,0.17,0.1,Color(0.21,0.92,0.86,0.31))
+	box(p+Vector2(0,11.19),1.5,5.8,3,0.43,GLASS)
+	for x in [-6,6]: box(p+Vector2(x,12.76),1.51,0.32,3.02,0.32,CONCRETE)
+	for x in [-1.27,1.27]: box(p+Vector2(x,11.49),1.33,2.36,2.66,0.19,Color("497488"))
 
 # The meshes, train and boarding points share one arc-length parameter.
 const TURN := 15.0
@@ -254,10 +258,6 @@ func _port() -> void:
 		box(tank,6,12.1,0.5,5,LIT)
 
 func _ridge() -> void:
-	for p: Vector2 in RAMPS:
-		box(p,0.81,8.2,0.28,5,Color("ee9541"),Basis(Vector3.BACK,0.21))
-		for x in [-2,0,2]:
-			box(p+Vector2(x,0),0.96+x*0.21,0.55,0.1,5.05,LEMON,Basis(Vector3.BACK,0.21))
 	for side in [-1,1]:
 		wall(Vector2(528,-1100+side*75),130,6,2,GLASS)
 		wall(Vector2(590,-1100+side*37),2,6,76,GLASS)

@@ -110,7 +110,7 @@ func status() -> void:
 	if game.stream.town_name!="":
 		font.text(self,Vector2(12,254),game.stream.town_name,GOLD,1,false,true)
 	if game.life.gps.is_finite():
-		font.text(self,Vector2(104,336),"GPS  %d M"%roundi(game.pos.distance_to(game.life.gps)),Color("7bfbe1"),1,false,true)
+		font.text(self,Vector2(104,336),"GPS  %d M"%roundi(map.gps_distance()),Color("7bfbe1"),1,false,true)
 	var title := Language.get_text(game.objective())
 	panel(Rect2(10,10,title.length()*6+14,19),INK)
 	font.text(self,Vector2(17,16),title,CREAM)

@@ -16,6 +16,21 @@ func face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, paint: Color) -> void:
 	for i in [0,2,1,0,3,2]:
 		indices.append(start + i)
 
+# Join closed cross sections with flat shaded facets, including beveled shoulders.
+func loft(sections: Array,paints: Array) -> void:
+	for i in range(1,sections.size()):
+		var a: PackedVector3Array = sections[i-1]
+		var b: PackedVector3Array = sections[i]
+		for j in a.size():
+			var k := (j+1)%a.size()
+			face(a[j],a[k],b[k],b[j],paints[j])
+	for end: int in [0,-1]:
+		var ring: PackedVector3Array = sections[end]
+		for j in range(1,ring.size()-1):
+			var a := ring[j]
+			var b := ring[j+1]
+			face(ring[0],a if end else b,b if end else a,ring[0],paints[2])
+
 func box(p: Vector3, s: Vector3, paint: Color, basis := Basis.IDENTITY, taper := Vector2.ONE) -> void:
 	var x := basis.x * s.x * 0.5
 	var y := basis.y * s.y * 0.5

@@ -825,6 +825,13 @@ func test_highways(g: Game) -> void:
 		for parked: Vector2 in v.bays[name]:
 			check(g.island.resolve(parked,1.15,Vector2.INF)==parked,"parking in "+name)
 	map.resize_map(true)
+	g.pos = Vector2(50,-512)
+	g.life.gps = Game.Terrain.towns["SALT CREEK"]
+	check(map.gps_distance()>g.pos.distance_to(g.life.gps)+50 and map.directions.size()>90,"routed GPS to Salt Creek")
+	g.life.gps = Vector2(4000,2900)
+	map.gps_distance()
+	check(map.directions.is_empty(),"land navigation never draws a fallback line across open water")
+	g.pos = stop
 	g.life.gps = Game.Terrain.towns["SUNSET KEY"]
 	g.wanted.raise_stars(2)
 	map.ride_bus()
@@ -839,7 +846,9 @@ func test_highways(g: Game) -> void:
 	g.life.gps = stop
 	map.ride_bus()
 	check(not map.large and g.pos==stop,"bus to trailers")
-	g.pos = v.landings[0][0]
+	for dock: Dictionary in Game.Terrain.docks:
+		check(Game.Island.land(dock.pier) and Game.Terrain.floor_level(dock.pier)>0,"walkable pier")
+	g.pos = Game.Terrain.docks[0].pier
 	g.stream.update(g,1)
 	check(g.stream.moored!=null and g.nearest()==g.stream.moored,"coastal launch")
 	var berth := g.stream.moored

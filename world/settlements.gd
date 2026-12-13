@@ -27,39 +27,26 @@ func layout(r: RefCounted) -> void:
 					_beacon(r,p,serial,id)
 				else:
 					_house(r,p,id,serial)
-	# Public launch ramps are placed alongside open spans, outside traffic lanes.
-	for path: PackedVector2Array in Terrain.routes:
-		var last := Vector2.INF
-		for i in range(8,path.size()-10,5):
-			var p := path[i]
-			if p.distance_squared_to(last)<180000 or Terrain.dry(p) or not Terrain.dry(path[i-8]): continue
-			var u := Terrain._edge(path,i)
-			var berth := p+u*11
-			if not _clear_water(berth) or not _clear_water(berth+u*16): continue
-			var d := u.orthogonal()
-			var angle := atan2(d.x,d.y)
-			var pier := p+u*7.1
-			var basis := Basis(Vector3.UP,angle)
-			var y := Terrain.deck(p)
-			r.box(pier,0.01+y,3.8,0.17,11,DECK,basis)
-			for plank in 16:
-				r.box(pier+d*(plank*0.69-5.14),y+0.102,3.8,0.017,0.054,Color("7f5849"),basis)
-			var pole := pier+u*1.6
-			r.box(pole,y+1.93,0.17,3.96,0.17,r.GLASS)
-			r.box(pole,y+4.02,0.61,0.28,0.61,NIGHT)
-			r.lamps.append(Vector3(pole.x,y+3.9,pole.y))
-			for sign_x: float in [-4.8,4.8]:
-				var post := pier+u*1.6+d*sign_x
-				r.box(post,0.5+y*0.5,0.28,2+y,0.28,r.GLASS)
-				r.box(post,1.56+y,0.42,0.34,0.42,r.LIT)
-			landings.append([berth,angle])
-			last = p
-
-func _clear_water(p: Vector2) -> bool:
-	if Terrain.road_distance(p)<9: return false
-	for i in 8:
-		if Terrain.dry(p+Vector2.from_angle(i*PI/4)*3.5): return false
-	return true
+	for dock: Dictionary in Terrain.docks:
+		var u: Vector2 = dock.normal
+		var d := u.orthogonal()
+		var angle := atan2(d.x,d.y)
+		var pier: Vector2 = dock.pier
+		var basis := Basis(Vector3.UP,angle)
+		var y: float = dock.height
+		r.box(pier,y+0.028,3.4,0.22,8.4,DECK,basis)
+		for plank in 13:
+			r.box(pier+d*(plank*0.6-3.6),y+0.144,3.4,0.018,0.046,Color("7f5849"),basis)
+		for along: float in [-3.91,3.91]:
+			var post := pier+u*1.4+d*along
+			r.box(post,0.05+y*0.5,0.29,2+y,0.29,r.GLASS)
+			r.box(post,1.06+y,0.36,0.16,0.36,r.LIT)
+			r.box(pier+d*along,y+0.21,3.38,0.14,0.12,Color("584556"),basis)
+		var pole := pier-u*1.18-d*3.8
+		r.box(pole,y+2.0,0.17,4,0.17,r.GLASS)
+		r.box(pole,y+4.02,0.61,0.28,0.61,NIGHT)
+		r.lamps.append(Vector3(pole.x,y+3.9,pole.y))
+		landings.append([dock.berth,angle])
 
 func _parking(r: RefCounted,p: Vector2,name: String,i: int) -> void:
 	r.box(p,0.022,17,0.04,18,Color("a29c99"))

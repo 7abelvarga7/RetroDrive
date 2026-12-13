@@ -22,11 +22,7 @@ func _init() -> void:
 		var last := -1
 		for pair: Array in row:
 			var pt := Vector2(pair[0],pair[1])
-			if last!=-1:
-				var a := graph.get_point_position(last)
-				var count := ceili(a.distance_to(pt)/16)
-				for k in range(1,count): last = _node(a.lerp(pt,float(k)/count),last)
-			last = _node(pt,last)
+			last = _span(last,pt)
 	for center: Vector2 in [Vector2(576,0),Vector2(-576,0),Vector2(50,-512),Vector2(50,-1100)]:
 		_grid(center,[-128,0,128],[-128,0,128])
 	_grid(Vector2.ZERO,[-150,-50,50,150],[-60,0,60])
@@ -44,18 +40,26 @@ func _node(p: Vector2,previous: int) -> int:
 		graph.connect_points(previous,index)
 	return index
 
+func _span(last: int,p: Vector2) -> int:
+	if last>=0:
+		var a := graph.get_point_position(last)
+		var count := ceili(a.distance_to(p)/12)
+		for k in range(1,count):
+			last = _node(a.lerp(p,float(k)/count),last)
+	return _node(p,last)
+
 func _grid(c: Vector2,xs: Array,ys: Array) -> void:
 	for y in ys:
 		var last := -1
-		for x in xs: last = _node(c+Vector2(x,y),last)
+		for x in xs: last = _span(last,c+Vector2(x,y))
 	for x in xs:
 		var last := -1
-		for y in ys: last = _node(c+Vector2(x,y),last)
+		for y in ys: last = _span(last,c+Vector2(x,y))
 
 func route(from: Vector2,to: Vector2) -> PackedVector2Array:
 	var a := graph.get_closest_point(from)
 	var b := graph.get_closest_point(to)
-	if a==b or graph.get_point_position(a).distance_to(from)>140 or graph.get_point_position(b).distance_to(to)>140:
+	if a<0 or b<0 or graph.get_point_position(a).distance_to(from)>450 or graph.get_point_position(b).distance_to(to)>450:
 		return PackedVector2Array()
 	return graph.get_point_path(a,b)
 

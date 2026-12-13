@@ -117,7 +117,7 @@ func capture(game: Game,view: String) -> void:
 	print(view," palette=",colors.size()," calls=",draws)
 	DirAccess.make_dir_recursive_absolute("res://.godot/captures")
 	img.save_png("res://.godot/captures/"+view+".png")
-	if view in ["highway","modern","rail_turn","SOUTH_LIGHT","north_key","ramp_night","vice_canopy"]:
+	if view in ["modern","SOUTH_LIGHT","north_key","ramp_night","vice_canopy","runway_end","port_street","coastal_bridge","salt_creek_gps"]:
 		var data := Marshalls.raw_to_base64(img.save_jpg_to_buffer(0.91))
 		for i in range(0,data.length(),5600): print("Preview-",view," ",data.substr(i,5600))
 	if view in ["park","highway","modern","rail_turn","vice_canopy"]:
@@ -142,9 +142,13 @@ func temporal(game: Game,view: String) -> void:
 				var diff := reference.get_pixel(x,y)-frame.get_pixel(x-offset,y)
 				if maxf(absf(diff.r),maxf(absf(diff.g),absf(diff.b)))>0.09: changes+=1
 		peak = maxf(peak,changes/44928.0)
-		if offset==0 and changes>0: push_error("stationary pixels changed "+view)
+		if offset==0 and changes>0:
+			failed = true
+			push_error("stationary pixels changed "+view)
 	print("temporal ",view," peak=",peak)
-	if peak>0.04: push_error("motion shimmer "+view)
+	if peak>0.01:
+		failed = true
+		push_error("motion shimmer "+view)
 	game.hud.show()
 
 func story_views() -> void:
@@ -233,7 +237,8 @@ func regional_views() -> void:
 		await capture(game,view)
 	game.leave()
 	game.wanted.clear(game)
-	var streets := {"north_key":Vector2(50,-153),"rail_turn":Vector2(706,16),"vice_canopy":Vector2(610,-50),"SOUTH_LIGHT":Game.Terrain.towns["SOUTH LIGHT"],"port_arrival":Vector2(50,-384),"freight":Vector2(50,-512),
+	var streets := {"coastal_bridge":Vector2(-218,0),"runway_end":Vector2(-238,-706),"port_street":Vector2(178,-546),
+		"north_key":Vector2(50,-153),"rail_turn":Vector2(706,16),"vice_canopy":Vector2(610,-50),"SOUTH_LIGHT":Game.Terrain.towns["SOUTH LIGHT"],"port_arrival":Vector2(50,-384),"freight":Vector2(50,-512),
 		"ridge_town":Vector2(44,-1425),"skyline_pass":Vector2(-597,-1494),
 		"coast_east":Game.Terrain.routes[0][160],"dolphin_bay":Vector2(3234,-172),
 		"ramp_night":game.stream.regions.villages.landings[0][0],"airport":Vector2(50,-706),
@@ -254,7 +259,16 @@ func regional_views() -> void:
 		game.layers.zoom = 10
 		game.People.pose(game.player,game.pos,Vector2.DOWN,2,1)
 		await capture(game,view)
-	game.pos = Vector2(108,-566)
+	game.pos = Vector2(50,-512)
+	game.life.gps = Game.Terrain.towns["SALT CREEK"]
+	game.hud.map.resize_map(true)
+	await capture(game,"salt_creek_gps")
+	game.life.gps = Vector2.INF
+	game.hud.map.resize_map(false)
+	game.pos = Vector2(95,-706)
+	game.stream.focus(game.pos,true)
+	game.player.hide()
+	game.hud.hide()
 	game.camera.size = 18
 	game.layers.zoom = 20
 	var sample := 0
@@ -263,6 +277,8 @@ func regional_views() -> void:
 		game.spawn(id,spot,PI if sample%2 else 0,sample%8)
 		sample+=1
 	await capture(game,"modern")
+	game.player.show()
+	game.hud.show()
 	game.camera.size = 36
 	game.layers.zoom = 10
 	game.pos = Vector2(-72,151)

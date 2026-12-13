@@ -225,9 +225,25 @@ func _special(m: Geometry,kind: String,category: String,c: Color,w: float,l: flo
 				m.box(Vector3(0,r*2.74,0),Vector3(w*0.72,r*1.3,1.64),GLASS,Basis.IDENTITY,Vector2(0.78,0.73))
 				m.box(Vector3(0,r*3.4,0),Vector3(w*0.6,0.14,1.4),c)
 		"boat":
-			m.box(Vector3(0,0.25,0),Vector3(w*0.68,0.91,l*0.73),c,Basis.IDENTITY,Vector2(1.48,1.33))
-			m.box(Vector3(0,0.74,0),Vector3(w,0.18,l),TRIM)
-			m.box(Vector3(0,1,0),Vector3(w*0.73,h*0.55,l*0.45),GLASS,Basis.IDENTITY,Vector2(0.81,0.64))
+			var hull := []
+			for row in [[-0.50,0.73],[-0.395,0.98],[0.12,1.0],[0.34,0.71],[0.50,0.09]]:
+				var x: float = w*0.5*row[1]
+				var z: float = l*row[0]
+				var bow := maxf(0.0,row[0]-0.1)*0.45
+				hull.append(PackedVector3Array([
+					Vector3(-x*0.54,-0.45+bow,z),Vector3(x*0.54,-0.45+bow,z),
+					Vector3(x,0.48+bow,z),Vector3(x,0.68+bow,z),
+					Vector3(-x,0.68+bow,z),Vector3(-x,0.48+bow,z)]))
+			m.loft(hull,[INK,c,TRIM,c,TRIM,c])
+			if kind=="jetski":
+				m.box(Vector3(0,0.79,-0.31),Vector3(w*0.6,0.26,l*0.58),INK,Basis.IDENTITY,Vector2(0.77,0.85))
+				m.box(Vector3(0,0.845,0.46),Vector3(0.64,0.33,0.72),c,Basis(Vector3.RIGHT,0.24),Vector2(0.8,0.68))
+				m.box(Vector3(0,1.09,0.24),Vector3(0.86,0.091,0.105),INK)
+			else:
+				m.box(Vector3(0,1,0),Vector3(w*0.73,h*0.55,l*0.45),GLASS,Basis.IDENTITY,Vector2(0.81,0.64))
+				for side in [-1,1]:
+					m.beam(Vector3(side*w*0.45,0.76,l*0.07),Vector3(side*w*0.29,0.86,l*0.34),0.09,CHROME)
+					m.box(Vector3(side*w*0.26,0.73,-l*0.34),Vector3(w*0.36,0.2,l*0.12),TRIM)
 			if kind in ["coastguard","yacht","submarine"]:
 				m.box(Vector3(0,1+h*0.29,0),Vector3(w*0.68,0.23,l*0.35),c)
 				m.box(Vector3(0,h,0),Vector3(0.28,1.1,0.28),INK)

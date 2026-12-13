@@ -14,6 +14,8 @@ var pan := Vector2.ZERO
 var route_start := Vector2.INF
 var route_end := Vector2.INF
 var directions := PackedVector2Array()
+var route_length := 0.0
+var direct := false
 var stops := {}
 const WORLD_CENTER := Vector2(276,153)
 const SCALE := 0.048
@@ -55,8 +57,11 @@ func setup(parent: Node) -> void:
 		img.fill_rect(Rect2i(272+x,108,9,120),Color("655d6f"))
 	img.fill_rect(Rect2i(15,160,522,16),Color("524957"))
 	img.fill_rect(Rect2i(15,168,522,1),Color("f7cb64"))
-	img.fill_rect(Rect2i(309,4,34,22),Color("eac483"))
-	img.fill_rect(Rect2i(321,12,10,96),Color("655d6f"))
+	for dx in range(-21,22):
+		var radius := roundi(Island.north_radius(dx))
+		img.fill_rect(Rect2i(326+dx,15-radius,1,radius*2),Color("eac483"))
+	img.fill_rect(Rect2i(321,0,10,108),Color("655d6f"))
+	img.fill_rect(Rect2i(315,12,22,10),Color("655d6f"))
 	for rect: Rect2 in game.island.solids:
 		if not Rect2(-272,-165,544,300).has_point(rect.get_center()): continue
 		img.fill_rect(Rect2i(Vector2i(rect.position+CENTER),Vector2i(rect.size)),Color("c37566"))
@@ -120,6 +125,37 @@ func scroll_map(delta: Vector2) -> void:
 		pan = (pan-delta/(SCALE*zoom)).clamp(-Terrain.LIMIT,Terrain.LIMIT)
 		queue_redraw()
 
+func _land_link(a: Vector2,b: Vector2) -> bool:
+	var n := maxi(1,ceili(a.distance_to(b)/4.0))
+	for i in range(0,n+1):
+		if not Island.land(a.lerp(b,float(i)/n)): return false
+	return true
+
+func gps_distance() -> float:
+	var here: Vector2 = game.pos
+	var dest: Vector2 = game.life.gps
+	var free: bool = game.riding!=null and (game.riding.flying or game.riding.category=="boat")
+	if route_end!=dest or here.distance_to(route_start)>9 or free!=direct:
+		route_end = dest
+		route_start = here
+		direct = free
+		directions.clear()
+		if free or (here.distance_to(dest)<25 and _land_link(here,dest)):
+			directions.append(here)
+			directions.append(dest)
+		else:
+			directions = game.stream.regions.navigator.route(here,dest)
+			if not directions.is_empty():
+				if _land_link(here,directions[0]): directions.insert(0,here)
+				if _land_link(directions[-1],dest): directions.append(dest)
+		route_length = 0
+		for i in range(1,directions.size()):
+			route_length += directions[i].distance_to(directions[i-1])
+	if directions.size()<2: return here.distance_to(dest)
+	if directions[0]==route_start:
+		return route_length-directions[0].distance_to(directions[1])+here.distance_to(directions[1])
+	return route_length
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("307c89"))
 	if not large:
@@ -156,20 +192,18 @@ func _draw() -> void:
 	if game.life.gps.is_finite():
 		var dest := local(game.life.gps)
 		var here := local(game.pos)
-		if route_end!=game.life.gps or game.pos.distance_to(route_start)>15:
-			route_end = game.life.gps
-			route_start = game.pos
-			directions = game.stream.regions.navigator.route(route_start,route_end)
-		var line := PackedVector2Array([here])
-		if not game.riding or (not game.riding.flying and game.riding.category!="boat"):
-			for p: Vector2 in directions:
-				line.append(local(p))
-				if not large and p.distance_to(game.pos)>90: break
-		if large or line.size()<2 or game.pos.distance_to(game.life.gps)<70:
-			line.append(dest)
+		gps_distance()
+		var line := PackedVector2Array()
+		for i in directions.size():
+			var point := directions[i]
+			if i==0 and point==route_start: point = game.pos
+			var screen := local(point)
+			if line.is_empty() or line[-1]!=screen: line.append(screen)
+			if not large and point.distance_to(game.pos)>100: break
 		if not large: dest = here+(dest-here).limit_length(34)
-		draw_polyline(line,INK,4)
-		draw_polyline(line,Color("7bfbe1"),2)
+		if line.size()>=2:
+			draw_polyline(line,INK,4)
+			draw_polyline(line,Color("7bfbe1"),2)
 		draw_circle(dest,4,Color("7bfbe1"))
 	var goal: Vector2 = game.goal()
 	if goal.is_finite():
@@ -219,12 +253,19 @@ func _draw() -> void:
 
 func _label(text: String,at: Vector2,tint: Color,labels: Array[Rect2]) -> void:
 	var width := text.length()*6+6
-	var rect := Rect2(at-Vector2(width*0.5,1),Vector2(width,12))
-	if not Rect2(Vector2(3,3),size-Vector2(6,6)).encloses(rect): return
-	for occupied in labels:
-		if occupied.intersects(rect): return
-	labels.append(rect)
-	game.hud.font.text(self,at.round(),text,tint,1,true,true)
+	for offset in [0,15,-14,28,-28]:
+		var pos := at+Vector2(0,offset)
+		var rect := Rect2(pos-Vector2(width*0.5,1),Vector2(width,12))
+		if not Rect2(Vector2(3,3),size-Vector2(6,6)).encloses(rect): continue
+		var clear := true
+		for occupied in labels:
+			if occupied.intersects(rect):
+				clear = false
+				break
+		if not clear: continue
+		labels.append(rect)
+		game.hud.font.text(self,pos.round(),text,tint,1,true,true)
+		return
 
 func salvage_markers() -> void:
 	for i in game.motor_pool.WRECKS.size():
