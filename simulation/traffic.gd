@@ -94,7 +94,7 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 	var dir := car.pos.direction_to(path[car.cursor])
 	# Brake before tight bends so fast chase cars can track the same sampled arcs.
 	var next := (car.cursor+1)%path.size()
-	if (loop or next>0) and path[car.cursor].distance_squared_to(path[next]) < 10:
+	if car.pilot!="coast" and (loop or next>0) and path[car.cursor].distance_squared_to(path[next]) < 10:
 		var to_curve := maxf(0,car.pos.distance_to(path[car.cursor])-look)
 		target_speed = minf(target_speed,sqrt(6.2*6.2+16*to_curve))
 	var f := car.forward()
@@ -133,6 +133,8 @@ func update(game: Node,dt: float) -> void:
 			car.velocity = car.forward()*6
 			if car.pos.distance_squared_to(game.pos)<900 and fmod(game.clock,0.15)<dt:
 				game.effects.puff(car.position-car.transform.basis.z*3,Color("d5ffff"),0.46)
+		elif car.pilot=="coast":
+			steer(car,dt,game.cars,14.0,false)
 		elif car.pilot == "diner":
 			steer(car,dt,game.cars,6.0,false)
 			if car.pos.distance_to(car.path[-1]) < 0.6:

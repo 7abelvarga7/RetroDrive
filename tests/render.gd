@@ -77,7 +77,7 @@ func run() -> void:
 	quit(1 if failed else 0)
 
 func capture(game: Game,view: String) -> void:
-	game.stream.focus(game.pos,true)
+	game.stream.focus(game.pos,true,2 if game.layers.tall else 1)
 	game.daylight.update(game,0.45)
 	game.focus = game.ground(game.pos)
 	if game.layers.roof.is_finite(): game.focus.y = 22.4
@@ -241,6 +241,16 @@ func regional_views() -> void:
 	game.People.pose(game.player,game.pos,Vector2.DOWN,0,0)
 	game.player.position.y += 22.4
 	await capture(game,"rooftop")
+	game.layers.roof = Vector2.INF
+	game.daylight.seconds = 550
+	game.weather.mode = 1
+	for name: String in ["SUNSET KEY","SILVER PASS","DOLPHIN BAY","highland","boat_launch"]:
+		game.pos = Game.Terrain.towns.get(name,Vector2(248,-1944))
+		if name=="boat_launch": game.pos = game.stream.regions.villages.landings[0][0]
+		game.layers.update(game,0.1)
+		game.stream.update(game,0.6)
+		game.People.pose(game.player,game.pos,Vector2.DOWN,0,0)
+		await capture(game,name.replace(" ","_"))
 	var before := game.pos
 	game.settings.active = true
 	await game.settings.benchmark(game,120000)

@@ -17,6 +17,11 @@ var aboard := false
 var reptiles: Array[MeshInstance3D] = []
 var key_groups := {}
 var district_id := 0
+var town_name := ""
+var ramp := -1
+var moored: Node
+var highway: Array[Node] = []
+var next_traffic := 0.0
 var visitors: Array[Node] = []
 var pedestrians: Array[Dictionary] = []
 
@@ -32,6 +37,9 @@ func populate(game: Node,id: int) -> void:
 		game.traffic.walkers.erase(npc)
 		npc.sprite.queue_free()
 	pedestrians.clear()
+	if town_name!="":
+		_market(game)
+		return
 	if id == 0: return
 	var c: Vector2 = Regions.districts[id].center
 	for side in [-1,1]:
@@ -197,7 +205,14 @@ func transit(game: Node) -> bool:
 func update(game: Node,dt: float) -> void:
 	focus(game.pos,false,2 if game.layers.tall else 1)
 	var id := Regions.district(game.pos)
-	if id != district_id: populate(game,id)
+	var market := Regions.Terrain.town(game.pos)
+	if id != district_id or market!=town_name:
+		town_name = market
+		populate(game,id)
+	next_traffic -= dt
+	if next_traffic<=0:
+		next_traffic = 0.48
+		_coastal_traffic(game)
 	rail_progress = fposmod(rail_progress+dt*19,776)
 	var distance := rail_progress
 	for i in 4:
@@ -219,3 +234,96 @@ func update(game: Node,dt: float) -> void:
 		if not game.riding and game.pos.distance_to(pos)<2 and game.knocked_down<=0:
 			game.hurt(12)
 			game.knocked_down = 1.0
+
+func _market(game: Node) -> void:
+	var c: Vector2 = Regions.Terrain.towns[town_name]
+	for p: Vector2 in regions.villages.bays[town_name]:
+		var models := ["pickup","taxi","compact","offroad","lowrider","suv"]
+		var car: Node = game.spawn(models[visitors.size()+posmod(int(c.x),4)],p,0,visitors.size()+3)
+		visitors.append(car)
+	for side: float in [-1,1]:
+		var corners := PackedVector2Array()
+		for d: Vector2 in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+			corners.append(c+d*(55+side*2))
+		if side<0: corners.reverse()
+		var path: PackedVector2Array = game.traffic.rounded(corners)
+		for i in 3:
+			var idx := i*12+5
+			var dir := path[idx]-path[idx-1]
+			var car: Node = game.spawn(["sedan","taxi","pickup"][i],path[idx-1],atan2(dir.x,dir.y),i)
+			car.path = path
+			car.cursor = idx
+			car.pilot = "traffic"
+			visitors.append(car)
+		for i in 6:
+			var a := c+Vector2(i*17-50,side*6.3)
+			var b := a+Vector2(13,0)
+			if not (Regions.Terrain.dry(a) and Regions.Terrain.dry(b)): continue
+			var sprite: Sprite3D = game.people.spawn(i+5)
+			game.scene.add_child(sprite)
+			var npc := {"pos":a,"sprite":sprite,"last":a,"next":b,"patrol":true,"fear":0.0,"down":0.0,"speed":1.45}
+			game.traffic.walkers.append(npc)
+			pedestrians.append(npc)
+			geometry_pose(game,npc)
+
+func _release(game: Node,actor: Node) -> void:
+	if not is_instance_valid(actor) or actor==game.riding or actor.pilot=="player": return
+	game.cars.erase(actor)
+	if DisplayServer.get_name()=="headless": actor.mesh = null
+	actor.queue_free()
+
+func _coastal_traffic(game: Node) -> void:
+	var p: Vector2 = game.pos
+	var dock := -1
+	var best := 130.0*130.0
+	for i in regions.villages.landings.size():
+		var d := p.distance_squared_to(regions.villages.landings[i][0])
+		if d<best:
+			dock = i
+			best = d
+	if dock!=ramp:
+		_release(game,moored)
+		ramp = dock
+		moored = null
+		if dock>=0:
+			var row: Array = regions.villages.landings[dock]
+			moored = game.spawn(["jetski","speedboat","airboat"][dock%3],row[0],row[1],dock%6)
+	for i in range(highway.size()-1,-1,-1):
+		var actor: Node = highway[i]
+		if actor==game.riding or actor.pilot!="coast":
+			highway.remove_at(i)
+		elif actor.pos.distance_squared_to(p)>180*180 or actor.pos.distance_to(actor.path[-1])<1:
+			_release(game,actor)
+			highway.remove_at(i)
+	if not Regions.Terrain.sections.has(center) or highway.size()>=4: return
+	var closest := 53.0*53.0
+	var index := 0
+	var road := PackedVector2Array()
+	for row: Array in Regions.Terrain.sections[center]:
+		var points: PackedVector2Array = Regions.Terrain.routes[row[0]]
+		var d := p.distance_squared_to(points[row[1]])
+		if d<closest:
+			closest = d
+			index = row[1]
+			road = points
+	if road.is_empty(): return
+	for side: int in [-1,1]:
+		var start := index-22*side
+		if start<0 or start>=road.size() or p.distance_to(road[start])<42: continue
+		var clear := true
+		for car: Node in game.cars:
+			if car.pos.distance_squared_to(road[start])<34*34:
+				clear = false
+				break
+		if not clear: continue
+		var lane := PackedVector2Array()
+		for k in range(start,clampi(start+135*side,-1,road.size()),side):
+			lane.append(road[k]-Regions.Terrain._edge(road,k)*3*side)
+		if lane.size()<14: continue
+		var dir := lane[1]-lane[0]
+		var actor: Node = game.spawn(["van","sedan","pickup","compact","suv","supercar"][start%6],lane[0],atan2(dir.x,dir.y),start%6)
+		actor.pilot = "coast"
+		actor.cursor = 1
+		actor.path = lane
+		actor.velocity = dir.normalized()*12
+		highway.append(actor)

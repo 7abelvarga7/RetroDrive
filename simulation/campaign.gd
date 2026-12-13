@@ -213,6 +213,14 @@ func contract(g: Node,id: int) -> void:
 	var row: Array = encounters[id]
 	var p := Vector2(row[1],row[2])
 	route.append(p)
+	if row.size()>4:
+		timer = 900
+		var path: PackedVector2Array = g.Terrain.routes[int(row[4])]
+		for i in range(30 if row[3]=="race" else 0,path.size()-12,30 if row[3]=="race" else 112):
+			route.append(path[i])
+		route.append(path[-1])
+		g.missions.notify(g,row[0])
+		return
 	match row[3]:
 		"taxi","courier": route.append(Vector2(0,-14) if p.x<0 else Vector2(525,14))
 		"race":
@@ -259,7 +267,7 @@ func update(g: Node,dt: float) -> void:
 	if kind=="fire" and d<40 and fmod(timer,1.5)<dt: g.sandbox.ignite(point())
 	if kind=="medic": victim.down = 2
 	var car: Node = g.riding
-	if d>9: return
+	if d>(28 if kind=="air" else 9): return
 	match kind:
 		"taxi":
 			if not car or car.kind!="taxi" or car.velocity.length()>2: return
@@ -280,10 +288,16 @@ func update(g: Node,dt: float) -> void:
 			if kind=="air" and (not car.flying or car.altitude<4): return
 			if kind=="boat" and car.category!="boat": return
 			if kind=="race" and (car.flying or car.category=="boat"): return
-			if leg==0: timer = 72 if kind!="air" else 135
+			if leg==0:
+				timer = 72 if kind!="air" else 135
+				if encounters[side].size()>4:
+					var distance := 0.0
+					for i in range(1,route.size()): distance += route[i-1].distance_to(route[i])
+					timer = 55+distance/(22 if kind=="air" else 13)
 	leg += 1
 	if leg==route.size():
 		g.life.post(encounters[side][0])
-		g.missions.cash += 420
-		g.missions.notify(g,"+ $420")
+		var long_run: bool = encounters[side].size()>4
+		g.missions.cash += 1800 if long_run else 420
+		g.missions.notify(g,"+ $1800" if long_run else "+ $420")
 		stop_side(g)

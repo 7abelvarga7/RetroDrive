@@ -11,12 +11,18 @@ var large := false
 var atlas := false
 var zoom := 1.0
 var pan := Vector2.ZERO
+var route_start := Vector2.INF
+var route_end := Vector2.INF
+var directions := PackedVector2Array()
+var stops := {}
 const WORLD_CENTER := Vector2(276,153)
 const SCALE := 0.048
 const CENTER := Vector2(276,168)
 
 func setup(parent: Node) -> void:
 	game = parent
+	stops = Terrain.towns.duplicate()
+	stops["KEY LENTO"] = Vector2(-103,74)
 	clip.clip_contents = true
 	clip.mouse_filter = MOUSE_FILTER_IGNORE
 	game.hud.add_child(clip)
@@ -65,12 +71,37 @@ func local(p: Vector2) -> Vector2:
 func navigate(cursor: Vector2,button: int) -> void:
 	if not Rect2(Vector2.ZERO,size).has_point(cursor): return
 	var p := (cursor-WORLD_CENTER)/(SCALE*zoom)+pan if atlas else cursor-CENTER
-	if button==MOUSE_BUTTON_LEFT: game.life.gps = p
+	if button==MOUSE_BUTTON_LEFT:
+		game.life.gps = p.clamp(-Terrain.LIMIT,Terrain.LIMIT)
+		if atlas:
+			for stop: Vector2 in stops.values():
+				if local(stop).distance_to(cursor)<6:
+					game.life.gps = stop
+					break
 	elif button==MOUSE_BUTTON_RIGHT: game.life.gps = Vector2.INF
 	elif atlas and button in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		zoom = clampf(zoom*(1.5 if button==MOUSE_BUTTON_WHEEL_UP else 1.0/1.5),1,32)
 		pan = p-(cursor-WORLD_CENTER)/(SCALE*zoom) if zoom>1 else Vector2.ZERO
 	queue_redraw()
+
+func ride_bus() -> void:
+	var name: Variant = stops.find_key(game.life.gps)
+	if name==null or not atlas: return
+	if game.riding or game.life.inside!="" or game.stream.aboard or game.sandbox.prison or game.wanted.stars>0 or game.layers.roof.is_finite() or game.motor_pool.air_time>0: return
+	if game.story and game.story.beat not in [game.story.Beat.LEDGER,game.story.Beat.FREE]: return
+	if game.campaign.side>=0 or game.campaign.active: return
+	var p: Vector2 = stops[name]
+	if name!="KEY LENTO":
+		p = game.stream.regions.villages.bays[name][0]+Vector2(0,3)
+	game.pos = p
+	game.life.gps = Vector2.INF
+	game.sandbox.swim = false
+	game.stream.focus(p,true)
+	game.stream.update(game,0)
+	game.focus = game.ground(p)
+	game.follow(0)
+	game.missions.notify(game,name)
+	resize_map(false)
 
 func scroll_map(delta: Vector2) -> void:
 	if atlas and zoom>1:
@@ -89,6 +120,11 @@ func _draw() -> void:
 			for n in [-128,0,128]:
 				draw_rect(Rect2(row.bounds.position.x,row.center.y+n-6,row.bounds.size.x,12),Color("5b5266"))
 				draw_rect(Rect2(row.center.x+n-6,row.bounds.position.y,12,row.bounds.size.y),Color("5b5266"))
+		for p: Vector2 in Terrain.towns.values():
+			if not large and p.distance_squared_to(game.pos)>180*180: continue
+			for offset in [-55,0,55]:
+				draw_rect(Rect2(p+Vector2(-61,offset-5),Vector2(122,10)),Color("62566a"))
+				draw_rect(Rect2(p+Vector2(offset-5,-61),Vector2(10,122)),Color("62566a"))
 		for bridge: Rect2 in game.regions.BRIDGES: draw_rect(bridge,Color("696275"))
 		draw_rect(Rect2(448,-1106,160,12),Color("65586a"))
 		draw_texture(terrain,-CENTER)
@@ -104,11 +140,29 @@ func _draw() -> void:
 			draw_circle(pt,2,Color("60f2d6"))
 			if game.life.filter==1:
 				game.hud.font.text(self,pt-Vector2(0,9),name,Color.WHITE,1,true,true)
+	if not large or zoom>2:
+		for row: Array in game.stream.regions.villages.landings:
+			var at := local(row[0])
+			if Rect2(Vector2.ZERO,size).has_point(at):
+				draw_circle(at,3,INK)
+				draw_rect(Rect2(at-Vector2(1,1),Vector2(3,3)),Color("76e2ff"))
 	if game.life.gps.is_finite():
 		var dest := local(game.life.gps)
 		var here := local(game.pos)
+		if route_end!=game.life.gps or game.pos.distance_to(route_start)>15:
+			route_end = game.life.gps
+			route_start = game.pos
+			directions = game.stream.regions.navigator.route(route_start,route_end)
+		var line := PackedVector2Array([here])
+		if not game.riding or (not game.riding.flying and game.riding.category!="boat"):
+			for p: Vector2 in directions:
+				line.append(local(p))
+				if not large and p.distance_to(game.pos)>90: break
+		if large or line.size()<2 or game.pos.distance_to(game.life.gps)<70:
+			line.append(dest)
 		if not large: dest = here+(dest-here).limit_length(34)
-		draw_dashed_line(here,dest,Color("7bfbe1"),2,4)
+		draw_polyline(line,INK,4)
+		draw_polyline(line,Color("7bfbe1"),2)
 		draw_circle(dest,4,Color("7bfbe1"))
 	var goal: Vector2 = game.goal()
 	if goal.is_finite():
@@ -138,6 +192,10 @@ func _draw() -> void:
 			draw_circle(point,2,INK)
 			draw_circle(point,1,GOLD)
 			if game.life.filter!=2: _label(name,point-Vector2(0,11),Color("ffe7b8"),labels)
+		var stop: Variant = stops.find_key(game.life.gps)
+		if stop!=null:
+			draw_rect(Rect2(111,281,336,18),INK)
+			game.hud.font.text(self,Vector2(279,286),str(stop)+"   /   "+game.Language.get_text("F  BUS ON FOOT"),GOLD,1,true)
 		var meters := 1000 if zoom<2 else (500 if zoom<5 else (100 if zoom<14 else 50))
 		var bar := Vector2(meters*SCALE*zoom,0)
 		draw_line(Vector2(10,296),Vector2(10,296)+bar,Color.WHITE,2)

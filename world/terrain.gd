@@ -166,6 +166,18 @@ static func road_distance(p: Vector2) -> float:
 			best = minf(best,p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p,row[0],row[1])))
 	return sqrt(best)
 
+static func town(p: Vector2,reach := 145.0) -> String:
+	if absf(p.x)<290 and absf(p.y)<540: return ""
+	for name: String in towns:
+		if p.distance_squared_to(towns[name]) < reach*reach: return name
+	return ""
+
+static func street(p: Vector2) -> bool:
+	var name := town(p,91)
+	if name.is_empty(): return false
+	var d: Vector2 = (p-towns[name]).abs()
+	return maxf(d.x,d.y)<61 and (minf(d.x,d.y)<5.0 or minf(absf(d.x-55),absf(d.y-55))<5.0)
+
 static func zone(p: Vector2) -> int:
 	if absf(p.x)>=HALF.x-8 or absf(p.y)>=HALF.y-8: return 0
 	return zones.get_pixelv(Vector2i(((p+HALF)/STEP).round())).r8

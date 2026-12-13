@@ -314,6 +314,7 @@ func _input(event: InputEvent) -> void:
 		if hud.map.large:
 			if event.pressed and event.keycode in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]:
 				hud.map.scroll_map({KEY_UP:Vector2.DOWN,KEY_DOWN:Vector2.UP,KEY_LEFT:Vector2.RIGHT,KEY_RIGHT:Vector2.LEFT}[event.keycode]*56)
+			if event.keycode==KEY_F and event.pressed: hud.map.ride_bus()
 			if event.keycode == KEY_V and event.pressed: life.filter = (life.filter+1)%3
 			if event.keycode == KEY_SPACE and event.pressed:
 				hud.map.atlas = not hud.map.atlas

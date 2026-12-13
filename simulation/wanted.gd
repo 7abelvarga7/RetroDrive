@@ -56,7 +56,12 @@ func _spawn(game: Node) -> void:
 	var road := Vector2(clampf(game.pos.x,-149,149),clampf(roundf(game.pos.y/60)*60,-60,60))
 	var offset := (1.0 if units.size()%2 else -1.0)*32.0
 	road.x += offset if absf(road.x+offset) < 152 else -offset
-	if game.regions.district(game.pos)>0:
+	if absf(game.pos.x)>277 or absf(game.pos.y)>170:
+		road = game.stream.regions.navigator.nearest(game.pos+Vector2(offset,0))
+		if road.distance_to(game.pos)<21:
+			road = game.stream.regions.navigator.nearest(game.pos+Vector2(0,offset))
+		if road.distance_to(game.pos)>102 or not Island.land(road): return
+	elif game.regions.district(game.pos)>0:
 		road = game.pos+Vector2(offset,0)
 		if not Island.land(road): road = game.pos+Vector2(0,offset)
 	var kind := "swat" if stars >= 4 else "cruiser"
@@ -152,7 +157,14 @@ func _pursue(game: Node,car: Car,u: Dictionary,dt: float) -> void:
 	if u.route <= 0:
 		u.route = 0.35
 		u.goal = game.pos
-		if game.regions.district(game.pos)==0 and not game.clear_path(car.pos,game.pos):
+		if absf(game.pos.x)>277 or absf(game.pos.y)>170:
+			if car.pos.distance_to(game.pos)>20:
+				var road: PackedVector2Array = game.stream.regions.navigator.route(car.pos,game.pos)
+				for p: Vector2 in road:
+					if p.distance_to(car.pos)>9:
+						u.goal = p
+						break
+		elif not game.clear_path(car.pos,game.pos):
 			var route := streets.get_point_path(streets.get_closest_point(car.pos),streets.get_closest_point(game.pos))
 			for point: Vector2 in route:
 				if point.distance_to(car.pos) > 5:

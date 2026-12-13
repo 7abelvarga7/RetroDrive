@@ -659,10 +659,25 @@ func regional_checks() -> void:
 			if g.riding: g.leave()
 			g.layers.roof = Vector2.INF
 	check(not c.active and c.index==12,"regional finale")
+	test_highways(g)
 	print("Checking contracts")
 	for i in c.encounters.size():
 		c.contract(g,i)
 		check(c.side==i and c.point().is_finite(),"contract "+str(i))
+		if c.encounters[i].size()>4:
+			var model := "jet" if c.encounters[i][3]=="air" else "pickup"
+			var car := g.spawn(model,c.point(),0)
+			g.story._seat(g,car)
+			if car.flying: car.altitude = 7
+			var before := g.missions.cash
+			for p: Vector2 in c.route.duplicate():
+				if not car.flying: check(Game.Island.land(p),"race checkpoint")
+				g.pos = p
+				car.pos = p
+				c.update(g,0.05)
+			check(c.side<0 and g.missions.cash==before+1800,"coastal race payout")
+			car.altitude = 0
+			g.leave()
 		c.stop_side(g)
 	g.free()
 
@@ -778,3 +793,43 @@ func check_coast(g: Game) -> void:
 			if left.points[i*33+32]!=right.points[i*33]: joined = false
 	check(joined,"ridge cell seam")
 	print("Archipelago ",t.towns.size()," towns, ",roundi(length)," m of roads, ",roundi(sea)," m over water")
+
+func test_highways(g: Game) -> void:
+	var v := g.stream.regions.villages
+	var map := g.hud.map
+	var stop := g.story.START
+	g.pos = stop
+	g.wanted.clear(g)
+	g.story.beat = g.story.Beat.FREE
+	g.campaign.active = false
+	check(v.buildings>=100 and v.landings.size()>=12,"settlements and boat access")
+	for name: String in Game.Terrain.towns:
+		var center: Vector2 = Game.Terrain.towns[name]
+		var trip := g.stream.regions.navigator.route(stop,center)
+		check(trip.size()>8 and trip[-1].distance_to(center)<1.1,"GPS from trailers to "+name)
+		check(not v.bays[name].is_empty(),"pick up a ride at "+name)
+		for parked: Vector2 in v.bays[name]:
+			check(g.island.resolve(parked,1.15,Vector2.INF)==parked,"parking in "+name)
+	map.resize_map(true)
+	g.life.gps = Game.Terrain.towns["SUNSET KEY"]
+	map.ride_bus()
+	check(not map.large and g.stream.town_name=="SUNSET KEY" and g.nearest()!=null,"bus to Sunset Key")
+	g.interact()
+	check(g.riding!=null,"board market vehicle")
+	if g.riding: g.leave()
+	map.resize_map(true)
+	g.life.gps = stop
+	map.ride_bus()
+	check(not map.large and g.pos==stop,"bus to trailers")
+	g.pos = v.landings[0][0]
+	g.stream.update(g,1)
+	check(g.stream.moored!=null and g.nearest()==g.stream.moored,"coastal launch")
+	var berth := g.stream.moored
+	g.interact()
+	g.pos = stop
+	g.stream.update(g,1)
+	check(g.riding==berth and g.cars.has(berth),"claimed craft survives cell change")
+	g.leave()
+	g.pos = stop
+	g.stream.update(g,1)
+	print("Market buildings ",v.buildings,", boat launches ",v.landings.size())

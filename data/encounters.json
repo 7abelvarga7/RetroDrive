@@ -3,5 +3,7 @@
  ["BROKEN RADIO",385,12,"repair"],["CLUB COURIER",608,-49,"courier"],["NEON SPRINT",449,0,"race"],["MISSING VALET",731,78,"taxi"],
  ["RIVER DASH",-632,88,"boat"],["STRANDED PILOT",-575,-173,"medic"],["SWAMP POST",-460,130,"courier"],["AIR SHOW",50,-706,"air"],
  ["HOT CONTAINER",100,-512,"fire"],["DOCK THIEF",300,-512,"vigilante"],["FUEL RUN",-223,-512,"courier"],["PINECREST CUP",-145,-1100,"race"],
- ["MOUNTAIN RESCUE",178,-976,"medic"],["GATE RUNNER",455,-1100,"vigilante"]
+ ["MOUNTAIN RESCUE",178,-976,"medic"],["GATE RUNNER",455,-1100,"vigilante"],
+ ["COASTAL EXPRESS",820,0,"race",0],["KEYS MARATHON",704,213,"race",2],
+ ["MARSH RUN",-818,0,"race",4],["RIDGE ASCENT",50,-1344,"race",7],["SKY ISLANDS",50,-706,"air",9]
 ]

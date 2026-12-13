@@ -42,7 +42,7 @@ static func land(p: Vector2) -> bool:
 	for rect: Rect2 in BRIDGES:
 		if rect.has_point(p): return true
 	if p.x>=-832 and p.x<=-320 and absf(p.y)<224 and absf(wrapf(p.x+576,-64,64))<6: return true
-	return Terrain.dry(p) or Terrain.road_distance(p)<6.3
+	return Terrain.dry(p) or Terrain.road_distance(p)<6.3 or Terrain.street(p)
 
 static func underpass(p: Vector2) -> bool:
 	if channel(p): return true
@@ -55,6 +55,8 @@ static func deck(p: Vector2) -> float:
 
 # CPU descriptions are immutable while jobs are running.
 static var grammar: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/blocks.json"))
+var navigator := preload("res://world/navigation.gd").new()
+var villages := preload("res://world/settlements.gd").new()
 var shapes := {}
 var trees := {}
 var obstacles: Array[Rect2] = []
@@ -117,6 +119,7 @@ func _init() -> void:
 	_port()
 	_ridge()
 	_blocks()
+	villages.layout(self)
 
 func _tower(p: Vector2,paint: Color,i: int,_j: int) -> void:
 	var h := random.randi_range(2,9)*3.0

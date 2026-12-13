@@ -267,7 +267,7 @@ func update(g: Node,dt: float) -> void:
 func choices(g: Node) -> Array:
 	match app:
 		0: return feed
-		1: return ["WAYPOINT"]+g.regions.grammar.landmarks.keys()
+		1: return ["WAYPOINT"]+g.Terrain.towns.keys()+g.regions.grammar.landmarks.keys()
 		2: return STATIONS
 		3:
 			var cars: Array = []
@@ -295,7 +295,9 @@ func phone_key(g: Node,key: Key) -> void:
 	phone = false
 	match app:
 		1:
-			if option>0:
+			if g.Terrain.towns.has(options[option]):
+				gps = g.Terrain.towns[options[option]]
+			elif option>0:
 				var p: Array = g.regions.grammar.landmarks[options[option]]
 				gps = Vector2(p[0],p[1])
 			g.hud.map.resize_map(true)
