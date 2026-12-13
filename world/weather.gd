@@ -76,7 +76,7 @@ func update(game: Node,dt: float) -> void:
 	elif Input.is_key_pressed(KEY_SPACE):
 		for side in [-1,1]:
 			var mark: Node3D = game.effects.particle(game.effects.cube(Color("393042")),tail+car.transform.basis.x*side*0.73,Vector3.ZERO,2.3,false,Vector3(0.22,0.01,1.8))
-			mark.position.y = 0.068
+			mark.position.y = game.ground(car.pos).y+0.14
 			mark.rotation.y = car.heading
 
 func draw(hud: Control,time: float) -> void:

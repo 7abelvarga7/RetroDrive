@@ -89,7 +89,7 @@ func update(g: Node,dt: float) -> void:
 	var flying: bool = g.riding!=null and g.riding.flying and g.riding.altitude>9
 	var was_tall := tall
 	tall = flying or roof.is_finite()
-	zoom = 2 if tall else 15
+	zoom = 2 if tall else (10 if g.riding else 15)
 	g.camera.size = 360/zoom
 	g.camera.far = 720 if tall else 180
 	g.ink.set_shader_parameter("range_z",g.camera.far-0.1)

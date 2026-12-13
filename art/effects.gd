@@ -48,11 +48,12 @@ func update(dt: float) -> void:
 		node.position += fx.v*dt
 		if fx.fall:
 			fx.v.y -= dt*14
-			if node.position.y > 0.32:
+			var surface := 0.32+Car.Terrain.floor_level(Vector2(node.position.x,node.position.z))
+			if node.position.y > surface:
 				node.rotate_x(4*dt)
 				node.rotate_y(6*dt)
 			else:
-				node.position.y = 0.32
+				node.position.y = surface
 				fx.v *= 0.48
 				fx.v.y = absf(fx.v.y)
 		else:

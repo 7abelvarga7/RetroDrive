@@ -230,7 +230,7 @@ func restart() -> void:
 	focus = ground(pos)
 
 static func ground(at: Vector2) -> Vector3:
-	return Vector3(at.x,Terrain.height(at),at.y)
+	return Vector3(at.x,Terrain.floor_level(at),at.y)
 
 func follow(dt: float) -> void:
 	var target := ground(pos)+Vector3.UP*(8.5 if stream.aboard else 0.0)
@@ -580,7 +580,7 @@ func _physics_process(dt: float) -> void:
 
 func _on_foot_contacts() -> void:
 	for car in cars:
-		if pos.distance_squared_to(car.pos) > 25 or car.position.y-Terrain.height(pos)>1.5:
+		if pos.distance_squared_to(car.pos) > 25 or car.position.y-Terrain.floor_level(pos)>1.5:
 			continue
 		var direction := car.forward()
 		var nearest_point := car.pos+direction*clampf((pos-car.pos).dot(direction),-car.half_axis,car.half_axis)

@@ -221,6 +221,21 @@ static func sample(p: Vector2) -> float:
 static func height(p: Vector2) -> float:
 	return maxf(0,sample(p))
 
+static func deck(p: Vector2) -> float:
+	if absf(p.x)>=HALF.x-8 or absf(p.y)>=HALF.y-8: return 0.0
+	var uv := (p+HALF)/STEP
+	var q := Vector2i(uv)
+	var f := uv-Vector2(q)
+	var north := lerpf(relief.get_pixelv(q).r,relief.get_pixelv(q+Vector2i.RIGHT).r,f.x)
+	var south := lerpf(relief.get_pixelv(q+Vector2i.DOWN).r,relief.get_pixelv(q+Vector2i.ONE).r,f.x)
+	return 3.7*(1.0-smoothstep(0.04,0.48,lerpf(north,south,f.y)))
+
+static func floor_level(p: Vector2) -> float:
+	var base := height(p)
+	if base>0 or not nearby.has(Vector2i((p/32).floor())): return base
+	if road_distance(p)>6.4: return base
+	return deck(p)
+
 static func dry(p: Vector2) -> bool:
 	return sample(p)>=SEA
 
@@ -298,6 +313,8 @@ static func _pave(geo: Geometry,path: PackedVector2Array,i: int,id: int) -> void
 	var v := _edge(path,i)
 	var y := 0.072+id*0.004
 	var bridge := not dry(a)
+	var rise := deck(a)
+	var end := deck(b)
 	var paint := Color("837a88") if bridge else Color("605b6a")
 	if id in [6,7] and not bridge: paint = Color("b58c65")
 	for row in [[-6.4,6.4,paint],[-5.66,-5.49,Color("fff1be")],[5.49,5.66,Color("fff1be")],[-0.10,0.10,Color("ffc759")]]:
@@ -307,10 +324,20 @@ static func _pave(geo: Geometry,path: PackedVector2Array,i: int,id: int) -> void
 		var d: Vector2 = b+v*row[0]
 		var e: Vector2 = b+v*row[1]
 		var f: Vector2 = a+u*row[1]
-		geo.face(Vector3(c.x,h,c.y),Vector3(d.x,h,d.y),Vector3(e.x,h,e.y),Vector3(f.x,h,f.y),row[2])
+		geo.face(Vector3(c.x,h+rise,c.y),Vector3(d.x,h+end,d.y),Vector3(e.x,h+end,e.y),Vector3(f.x,h+rise,f.y),row[2])
 	if bridge:
 		for sign_x: float in [-6.18,6.18]:
 			var c := a+u*sign_x
 			var d := b+v*sign_x
-			geo.beam(Vector3(c.x,0.62,c.y),Vector3(d.x,0.62,d.y),0.15,Color("d4c6ae"))
-			if i%3==0: geo.box(Vector3(c.x,-0.31,c.y),Vector3(0.42,2.1,0.42),Color("736878"))
+			geo.beam(Vector3(c.x,0.62+rise,c.y),Vector3(d.x,0.62+end,d.y),0.15,Color("d4c6ae"))
+			geo.beam(Vector3(c.x,rise-0.17,c.y),Vector3(d.x,end-0.17,d.y),0.4,Color("71687a"))
+			if i%3==0:
+				geo.box(Vector3(c.x,rise*0.5-0.31,c.y),Vector3(0.48,2+rise,0.48),Color("736878"))
+				geo.box(Vector3(c.x,rise+0.73,c.y),Vector3(0.26,0.14,0.26),Color(1,0.68,0.19,0.34))
+	elif i%5==0 and town(a,95).is_empty():
+		var verge := a+u*(7.5 if i%2==0 else -7.5)
+		geo.box(Vector3(verge.x,0.52,verge.y),Vector3(0.14,1.04,0.14),Color("fcf2da"))
+		geo.box(Vector3(verge.x,0.89,verge.y),Vector3(0.16,0.21,0.16),Color("ff765d"))
+		if i%15==0:
+			var at := verge+u*signf((verge-a).dot(u))*3.6
+			geo.box(Vector3(at.x,0.62,at.y),Vector3(2.4,1.4,1.8),Color("517941"),Basis(Vector3.UP,i),Vector2(0.53,0.36))

@@ -61,9 +61,7 @@ func _spawn(game: Node) -> void:
 		if road.distance_to(game.pos)<21:
 			road = game.stream.regions.navigator.nearest(game.pos+Vector2(0,offset))
 		if road.distance_to(game.pos)>102 or not Island.land(road): return
-	elif game.regions.district(game.pos)>0:
-		road = game.pos+Vector2(offset,0)
-		if not Island.land(road): road = game.pos+Vector2(0,offset)
+
 	var kind := "swat" if stars >= 4 else "cruiser"
 	var car: Car = game.spawn(kind,road,0,0)
 	car.pilot = "patrol"

@@ -34,10 +34,13 @@ func setup(parent: Node) -> void:
 	chart = ImageTexture.create_from_image(Terrain.chart)
 	for x in range(-204,204):
 		var z := roundi(Island.coast(x))
-		img.fill_rect(Rect2i(x+276,168-z,1,2*z),Color("eac483"))
-		img.fill_rect(Rect2i(x+276,186-z,1,2*z-36),Color("789c59"))
+		var height := z+roundi(Island.south(x))
+		img.fill_rect(Rect2i(x+276,168-z,1,height),Color("eac483"))
+		img.fill_rect(Rect2i(x+276,186-z,1,maxi(1,height-36)),Color("789c59"))
 	for side in [-1,1]:
-		img.fill_rect(Rect2i(258+side*250,146,36,44),Color("eac483"))
+		for x in range(-23,23):
+			var h := roundi(Island.cay(side*250+x))
+			img.fill_rect(Rect2i(276+side*250+x,168-h,1,h*2),Color("eac483"))
 	for x in range(-144,145,36):
 		img.fill_rect(Rect2i(x+274,42,4,35),Color("a77458"))
 	for z in [-60,60]:
@@ -84,12 +87,15 @@ func navigate(cursor: Vector2,button: int) -> void:
 		pan = p-(cursor-WORLD_CENTER)/(SCALE*zoom) if zoom>1 else Vector2.ZERO
 	queue_redraw()
 
+func can_travel() -> bool:
+	if game.riding or game.life.inside!="" or game.stream.aboard or game.sandbox.prison or game.wanted.stars>0 or game.layers.roof.is_finite() or game.motor_pool.air_time>0: return false
+	if game.story and game.story.beat not in [game.story.Beat.LEDGER,game.story.Beat.FREE]: return false
+	return game.campaign.side<0 and not game.campaign.active
+
 func ride_bus() -> void:
 	var name: Variant = stops.find_key(game.life.gps)
 	if name==null or not atlas: return
-	if game.riding or game.life.inside!="" or game.stream.aboard or game.sandbox.prison or game.wanted.stars>0 or game.layers.roof.is_finite() or game.motor_pool.air_time>0: return
-	if game.story and game.story.beat not in [game.story.Beat.LEDGER,game.story.Beat.FREE]: return
-	if game.campaign.side>=0 or game.campaign.active: return
+	if not can_travel(): return
 	var p: Vector2 = stops[name]
 	if name!="KEY LENTO":
 		p = game.stream.regions.villages.bays[name][0]+Vector2(0,3)
@@ -132,6 +138,8 @@ func _draw() -> void:
 		draw_texture(terrain,Vector2.ZERO)
 	draw_set_transform(Vector2.ZERO)
 	if game.story and (not atlas or zoom>4): story_markers(game.story)
+	elif large and game.riding and game.riding.kind=="submarine":
+		salvage_markers()
 	for unit: Dictionary in game.wanted.units:
 		draw_rect(Rect2(local(unit.pos)-Vector2(2,2),Vector2(4,4)),Color("f64757"))
 	if large and game.life.filter!=2 and (not atlas or zoom>=3):
@@ -195,7 +203,7 @@ func _draw() -> void:
 		var stop: Variant = stops.find_key(game.life.gps)
 		if stop!=null:
 			draw_rect(Rect2(111,281,336,18),INK)
-			game.hud.font.text(self,Vector2(279,286),str(stop)+"   /   "+game.Language.get_text("F  BUS ON FOOT"),GOLD,1,true)
+			game.hud.font.text(self,Vector2(279,286),str(stop)+"   /   "+game.Language.get_text("F  BUS ON FOOT" if can_travel() else "BUS UNAVAILABLE"),GOLD,1,true)
 		var meters := 1000 if zoom<2 else (500 if zoom<5 else (100 if zoom<14 else 50))
 		var bar := Vector2(meters*SCALE*zoom,0)
 		draw_line(Vector2(10,296),Vector2(10,296)+bar,Color.WHITE,2)
@@ -214,14 +222,17 @@ func _label(text: String,at: Vector2,tint: Color,labels: Array[Rect2]) -> void:
 	labels.append(rect)
 	game.hud.font.text(self,at.round(),text,tint,1,true,true)
 
+func salvage_markers() -> void:
+	for i in game.motor_pool.WRECKS.size():
+		if not (game.motor_pool.treasure & (1<<i)):
+			game.hud.font.text(self,local(game.motor_pool.WRECKS[i]),"$",GOLD,1,true,true)
+
 func story_markers(story: RefCounted) -> void:
 	var turquoise := Color("51ffdb")
 	for garage: Vector2 in game.motor_pool.SHOPS:
 		game.hud.font.text(self,local(garage),"G",turquoise,1,true,true)
 	if game.riding and game.riding.kind=="submarine":
-		for i in game.motor_pool.WRECKS.size():
-			if not (game.motor_pool.treasure & (1<<i)):
-				game.hud.font.text(self,local(game.motor_pool.WRECKS[i]),"$",GOLD,1,true,true)
+		salvage_markers()
 	if story.garage_open or story.beat in [story.Beat.IMPOUND,story.Beat.DEACON]:
 		for zone: Rect2 in story.Props.ALLEYS:
 			var axis := Vector2.RIGHT if zone.size.x > zone.size.y else Vector2.DOWN

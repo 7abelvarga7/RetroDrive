@@ -62,12 +62,21 @@ func solid(x: float,z: float,w: float,d: float) -> void:
 static func coast(x: float) -> float:
 	return 110.0 + sin(x*0.055)*4+cos(x*0.11)*2-maxf(0,absf(x)-157)*1.86
 
+static func south(x: float) -> float:
+	# Crescent headlands and pockets of sand along the inhabited key.
+	var coves := 9*sin(x*0.043)+4*sin(x*0.128)+13*exp(-pow((x-64)/25,2))
+	return maxf(coast(x)+coves,104.0-2*maxf(0,absf(x)-155))
+
+static func cay(x: float) -> float:
+	var f := clampf((absf(x)-250.0)/23.0,-1,1)
+	return 8.0+(21+4*sin(0.17*x))*sqrt(1.0-f*f)
+
 const Regions := preload("res://world/regions.gd")
 static func land(p: Vector2) -> bool:
 	if (absf(p.x)>=260 or p.y < -156 or p.y>155) and Regions.land(p): return true
 	if Rect2(44,-144,12,84).has_point(p) or Rect2(33,-164,34,22).has_point(p):
 		return true
-	return (absf(p.x) < 203 and absf(p.y) < coast(p.x)) or (absf(p.x) < 268 and absf(p.y) < 8.0) or (absf(p.x) > 233 and absf(p.x) < 268 and absf(p.y) < 22) or (absf(p.y) < 126 and absf(p.x-roundf(p.x/36)*36) <= 2 and absf(p.x) <= 146 and p.y < -91)
+	return (absf(p.x)<204 and p.y> -coast(p.x) and p.y<south(p.x)) or (absf(p.x) < 268 and absf(p.y) < 8.0) or (absf(p.x)>227 and absf(p.x)<273 and absf(p.y)<cay(p.x)) or (absf(p.y) < 126 and absf(p.x-roundf(p.x/36)*36) <= 2 and absf(p.x) <= 146 and p.y < -91)
 
 func resolve(p: Vector2, radius: float, previous: Vector2) -> Vector2:
 	if not land(p):
@@ -110,16 +119,26 @@ func _coastline() -> void:
 	water.position.y = -0.23
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
-	for x in range(-204,204,4):
-		var l := coast(x)
-		var r := coast(x+4)
+	for x in range(-204,204,2):
+		var l := south(x)
+		var r := south(x+2)
 		var m := batch(x,0)
-		m.face(Vector3(x,0,l),Vector3(x+4,0,r),Vector3(x+4,0,-r),Vector3(x,0,-l),SAND)
-		m.face(Vector3(x,0.008,l-19),Vector3(x+4,0.008,r-19),Vector3(x+4,0.008,19-r),Vector3(x,0.008,19-l),LAWN)
-		for s in [-1,1]:
-			m.beam(Vector3(x,-0.06,l*s),Vector3(x+4,-0.06,r*s),0.25,CREAM)
+		var a := coast(x)
+		var b := coast(x+2)
+		m.face(Vector3(x,0,l),Vector3(x+2,0,r),Vector3(x+2,0,-b),Vector3(x,0,-a),SAND)
+		m.face(Vector3(x,0.008,l-19),Vector3(x+2,0.008,r-19),Vector3(x+2,0.008,19-b),Vector3(x,0.008,19-a),LAWN)
+		m.face(Vector3(x,0.012,l),Vector3(x+2,0.012,r),Vector3(x+2,0.012,r-3),Vector3(x,0.012,l-3),Color("dba475"))
+		m.face(Vector3(x,0.021,l),Vector3(x+2,0.021,r),Vector3(x+2,0.021,r-0.24),Vector3(x,0.021,l-0.24),CREAM)
+		m.beam(Vector3(x,-0.06,-a),Vector3(x+2,-0.06,-b),0.25,CREAM)
+		for j in 3:
+			var pos := Vector3(x+j*0.61,0.019,l-4-fposmod(x*1.14+j*6.75,5))
+			m.box(pos,Vector3(0.24,0.01,0.13),Color("f9e2a9") if j%2 else Color("deb27e"))
 	for side in [-1.0,1.0]:
-		block(side*251,-0.2,0,36,0.4,44,SAND)
+		for i in range(-23,23,2):
+			var x: float = side*250+i
+			var a := cay(x)
+			var b := cay(x+2)
+			batch(x,0).face(Vector3(x,0,a),Vector3(x+2,0,b),Vector3(x+2,0,-b),Vector3(x,0,-a),SAND)
 		for i in 12:
 			vegetation.plant("palm",Vector2(side*rng.randf_range(236,265),rng.randf_range(10,20)*(1 if i%2 else -1)))
 		for s in [-1.0,1.0]:
@@ -382,7 +401,7 @@ func _shore() -> void:
 			block(bx,1.95,-118,2.32,0.22,2.84,CREAM)
 		vegetation.plant("palm",Vector2(x+4,-98))
 	for x in range(-150,151,10):
-		var z := coast(x)-11.0
+		var z := south(x)-11.0
 		if absf(absf(x)-BEACH.x) < 12 or absf(x) < 10:
 			continue
 		if x%40 == 0:
@@ -431,7 +450,7 @@ func _local_detail(mat: Material) -> void:
 		var points: Array[Vector2] = []
 		for i in 5:
 			var x: float = district-31+15*i
-			var z := coast(x)-14.0
+			var z := south(x)-14.0
 			# Keep the public footpath clear around the delivery pads.
 			if absf(x) < 8 or absf(absf(x)-92) < 9:
 				continue

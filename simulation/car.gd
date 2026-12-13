@@ -94,6 +94,12 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0) -> v
 	if mods.has("NITRO") and Input.is_key_pressed(KEY_SHIFT):
 		limit *= 1.5
 		accel *= 2.3
+	if not plane and category!="boat" and Terrain.height(pos)>0.1:
+		var slope := clampf((Terrain.height(pos+nose)-Terrain.height(pos-nose))*0.5,-1,1)
+		var traction := 0.9 if kind in ["offroad","dirtbike","atv","monster","buggy"] else 0.67
+		speed -= slope*dt*7.8
+		limit *= traction
+		grip *= traction
 	if flat:
 		limit *= 0.45
 		heading += dt*speed*0.08
@@ -184,14 +190,14 @@ func tick(dt: float) -> void:
 			material_override = matte
 
 func sync() -> void:
-	var level := 0.0 if category=="boat" else Terrain.height(pos)
+	var level := 0.0 if category=="boat" else Terrain.floor_level(pos)
 	position = Vector3(pos.x,level+0.08+altitude+spring,pos.y)
 	var slope := Vector2.ZERO
 	if level>0.01 and altitude<0.3:
 		var along := forward()*1.5
 		var side := along.orthogonal()
-		slope.x = atan((Terrain.height(pos-along)-Terrain.height(pos+along))/3)
-		slope.y = atan((Terrain.height(pos+side)-Terrain.height(pos-side))/3)
+		slope.x = atan((Terrain.floor_level(pos-along)-Terrain.floor_level(pos+along))/3)
+		slope.y = atan((Terrain.floor_level(pos+side)-Terrain.floor_level(pos-side))/3)
 	rotation = Vector3(spring*0.45+pitch+slope.x,heading,tilt+slope.y)
 
 func sleeping() -> bool:

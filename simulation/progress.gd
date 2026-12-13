@@ -38,7 +38,7 @@ func snapshot(g: Node) -> Dictionary:
 		ride.merge({"heading":g.riding.heading,"hp":g.riding.health,"height":g.riding.altitude,"flat":g.riding.flat})
 		if not g.riding.mods.is_empty(): g.motor_pool.store_car(g.riding)
 	return {"version":1,"heroes":heroes,"current":life.current,"owned":life.owned,"defense":life.defense,
-		"feed":life.feed,"station":life.station,"districts":life.discovered,"income":life.income,"attacked":life.attacked,
+		"gps":[life.gps.x,life.gps.y] if life.gps.is_finite() else [],"feed":life.feed,"station":life.station,"districts":life.discovered,"income":life.income,"attacked":life.attacked,
 		"fleet":g.motor_pool.garage,"salvage":g.motor_pool.treasure,"ride":ride,
 		"inventory":sim.inventory,"disguise":sim.disguise,"coffee":sim.coffee,"crouch":sim.crouch,
 		"jail":sim.prison,"release":sim.release,"heat":g.wanted.points,"slot":g.combat.slot,
@@ -102,6 +102,8 @@ func apply(g: Node,data: Dictionary) -> void:
 	life.feed = data.feed
 	life.owned = data.owned
 	life.discovered = data.districts.map(func(id: float) -> int: return int(id))
+	if data.get("gps") is Array and data.gps.size()==2 and typeof(data.gps[0]) in [TYPE_FLOAT,TYPE_INT] and typeof(data.gps[1]) in [TYPE_FLOAT,TYPE_INT]:
+		life.gps = Vector2(data.gps[0],data.gps[1]).clamp(-g.Terrain.LIMIT,g.Terrain.LIMIT)
 	life.station = clampi(int(data.get("station",0)),0,3)
 	life.defense = str(data.get("defense",""))
 	life.income = float(data.get("income",0))

@@ -698,6 +698,7 @@ func save_checks() -> void:
 	g.life.owned.CLUB = true
 	g.life.discovered = [0,1,2,3]
 	g.life.post("NIGHT SHIFT")
+	g.life.gps = Game.Terrain.towns["SKYLINE"]
 	g.life.station = 2
 	g.campaign.index = 3
 	g.campaign.step = 2
@@ -721,6 +722,7 @@ func save_checks() -> void:
 	restored.set_physics_process(false)
 	check(restored.story.beat==Beat.FREE and restored.story.ending=="anchor" and restored.story.ledger=="fudge","arc persistence")
 	check(restored.story.cash==54321.75 and restored.life.owned.has("CLUB"),"ownership")
+	check(restored.life.gps==Game.Terrain.towns["SKYLINE"],"restore town waypoint")
 	check(restored.life.feed[0]=="NIGHT SHIFT" and restored.life.station==2 and restored.life.discovered.size()==4,"phone")
 	check(restored.life.current==1 and restored.life.heroes[0].hair==2 and restored.life.heroes[1].skills[4]==33.25,"both heroes")
 	check(restored.campaign.active and restored.campaign.step==2 and restored.campaign.index==3 and restored.campaign.gear and restored.campaign.quiet and restored.campaign.crew==1,"heist state")
@@ -755,19 +757,23 @@ func check_coast(g: Game) -> void:
 	const t := Game.Terrain
 	var length := 0.0
 	var sea := 0.0
+	var raised := false
 	for path: PackedVector2Array in t.routes:
 		var connected := true
 		var paved := true
 		for i in range(1,path.size()):
 			var d := path[i-1].distance_to(path[i])
 			length += d
-			if not t.dry(path[i]): sea += d
+			if not t.dry(path[i]):
+				sea += d
+				if t.floor_level(path[i])>3.2 and g.regions.underpass(path[i]): raised = true
 			if not Game.Island.land(path[i]): connected = false
 			if i%5==0:
 				for sign_x: float in [-5.8,5.8]:
 					var at: Vector2 = path[i]+t._edge(path,i)*sign_x
 					if t.height(at)>0.06: paved = false
 		check(connected and paved,"continuous drivable route "+str(path[0]))
+	check(raised,"water continues beneath elevated causeways")
 	check(length>42000 and sea>3500,"coastal network and causeways")
 	for center: Vector2 in t.towns.values():
 		check(t.dry(center) and t.road_distance(center)<0.1,"town access "+str(center))
@@ -775,6 +781,8 @@ func check_coast(g: Game) -> void:
 		for side: float in [-1,1]:
 			var p := Vector2(x,side*t.river(side*x))
 			check(not t.dry(p) and g.regions.underpass(p),"open river "+str(p))
+	for p: Vector2 in g.motor_pool.WRECKS:
+		check(not Game.Island.land(p),"salvage below water "+str(p))
 	var summit := Vector2(248,-1944)
 	check(t.height(summit)>40 and not t.dry(Vector2(-50,-1680)),"mountain and inland lake")
 	var car := g.spawn("pickup",summit,0)
@@ -812,6 +820,10 @@ func test_highways(g: Game) -> void:
 			check(g.island.resolve(parked,1.15,Vector2.INF)==parked,"parking in "+name)
 	map.resize_map(true)
 	g.life.gps = Game.Terrain.towns["SUNSET KEY"]
+	g.wanted.raise_stars(2)
+	map.ride_bus()
+	check(g.pos==stop and map.large,"no bus during pursuit")
+	g.wanted.clear(g)
 	map.ride_bus()
 	check(not map.large and g.stream.town_name=="SUNSET KEY" and g.nearest()!=null,"bus to Sunset Key")
 	g.interact()

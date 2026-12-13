@@ -3,7 +3,10 @@ const Car := preload("res://simulation/car.gd")
 const Geometry := preload("res://art/geometry.gd")
 const SHOPS := [Vector2(-75,43),Vector2(525,14)]
 const MODS := ["ENGINE","TURBO","ARMOR","DRIFT TIRES","HYDRAULICS","ARMORED GLASS","NITRO","PAINT","UNDERGLOW"]
-const WRECKS := [Vector2(-72,156),Vector2(130,145),Vector2(212,-84)]
+const WRECKS := [Vector2(-72,156),Vector2(130,145),Vector2(212,-84),
+	Vector2(562,-348),Vector2(-773,459),Vector2(-1124,-816),Vector2(-1960,800),
+	Vector2(-1515,1724),Vector2(1612,735),Vector2(2702,617),Vector2(2065,-217),
+	Vector2(512,-1347),Vector2(-90,1851),Vector2(2180,-527),Vector2(3498,670),Vector2(-2402,-921)]
 var garage: Array = []
 var treasure := 0
 var shop := false

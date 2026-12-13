@@ -28,10 +28,7 @@ var pedestrians: Array[Dictionary] = []
 func populate(game: Node,id: int) -> void:
 	district_id = id
 	for vehicle: Node in visitors:
-		if not is_instance_valid(vehicle) or vehicle == game.riding or vehicle.pilot == "player": continue
-		game.cars.erase(vehicle)
-		if DisplayServer.get_name()=="headless": vehicle.mesh = null
-		vehicle.queue_free()
+		_release(game,vehicle)
 	visitors.clear()
 	for npc: Dictionary in pedestrians:
 		game.traffic.walkers.erase(npc)
@@ -238,6 +235,12 @@ func update(game: Node,dt: float) -> void:
 func _market(game: Node) -> void:
 	var c: Vector2 = Regions.Terrain.towns[town_name]
 	for p: Vector2 in regions.villages.bays[town_name]:
+		var occupied := false
+		for parked: Node in game.cars:
+			if parked.pos.distance_squared_to(p)<16:
+				occupied = true
+				break
+		if occupied: continue
 		var models := ["pickup","taxi","compact","offroad","lowrider","suv"]
 		var car: Node = game.spawn(models[visitors.size()+posmod(int(c.x),4)],p,0,visitors.size()+3)
 		visitors.append(car)
@@ -267,7 +270,7 @@ func _market(game: Node) -> void:
 			geometry_pose(game,npc)
 
 func _release(game: Node,actor: Node) -> void:
-	if not is_instance_valid(actor) or actor==game.riding or actor.pilot=="player": return
+	if not is_instance_valid(actor) or actor==game.riding or actor.pilot=="player" or actor==game.motor_pool.hitch: return
 	game.cars.erase(actor)
 	if DisplayServer.get_name()=="headless": actor.mesh = null
 	actor.queue_free()
@@ -287,10 +290,13 @@ func _coastal_traffic(game: Node) -> void:
 		moored = null
 		if dock>=0:
 			var row: Array = regions.villages.landings[dock]
-			moored = game.spawn(["jetski","speedboat","airboat"][dock%3],row[0],row[1],dock%6)
+			for boat: Node in game.cars:
+				if boat.category=="boat" and boat.pos.distance_squared_to(row[0])<20:
+					return
+			moored = game.spawn(["jetski","speedboat","airboat","submarine"][dock%4],row[0],row[1],dock%6)
 	for i in range(highway.size()-1,-1,-1):
 		var actor: Node = highway[i]
-		if actor==game.riding or actor.pilot!="coast":
+		if not is_instance_valid(actor) or actor==game.riding or actor.pilot!="coast":
 			highway.remove_at(i)
 		elif actor.pos.distance_squared_to(p)>180*180 or actor.pos.distance_to(actor.path[-1])<1:
 			_release(game,actor)
@@ -315,7 +321,7 @@ func _coastal_traffic(game: Node) -> void:
 			if car.pos.distance_squared_to(road[start])<34*34:
 				clear = false
 				break
-		if not clear: continue
+		if not clear or highway.size()>=4: continue
 		var lane := PackedVector2Array()
 		for k in range(start,clampi(start+135*side,-1,road.size()),side):
 			lane.append(road[k]-Regions.Terrain._edge(road,k)*3*side)

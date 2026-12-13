@@ -19,7 +19,9 @@ void fragment() {
 	vec2 tile = floor(p*vec2(1.2,5.)+vec2(time_of_day,0.0));
 	float r = rand_cell(tile);
 	float shimmer = step(0.975,r + 0.07*sin(time_of_day*2.0+tile.y));
-	vec3 day = mix(vec3(0.105,0.54,0.63),vec3(0.22,0.75,0.70),1.0-smoothstep(94.0,110.0,abs(world.z)));
+	float swell = sin(world.x*0.017)+sin(world.z*0.026+world.x*0.014);
+	vec3 day = mix(vec3(0.055,0.36,0.52),vec3(0.14,0.60,0.66),0.55+0.13*floor(swell*2.));
+	if (abs(world.x)<277. && abs(world.z)<170.) day = mix(day,vec3(0.22,0.75,0.70),0.71);
 	vec3 dusk = mix(vec3(0.30,0.15,0.53),vec3(0.96,0.41,0.38),0.42+0.31*sin(p.y*0.12));
 	float path = pow(0.5+0.5*cos(p.x*0.095+0.8*r),7.0);
 	dusk += path * vec3(0.93,0.59,0.18) * (0.65+r);
@@ -31,6 +33,10 @@ void fragment() {
 	float chop = step(0.91,rand_cell(floor(p*vec2(0.38,2.6)+time_of_day*0.25)));
 	sea += vec3(0.09,0.12,0.09)*chop*(1.0-night*0.7);
 	float coast = 110.+4.*sin(world.x*0.055)+2.*cos(world.x*0.11)-max(0.,abs(world.x)-157.)*1.86;
+	if (world.z > 0.) {
+		float dx = (world.x-64.)/25.;
+		coast = max(coast+9.*sin(world.x*0.043)+4.*sin(world.x*0.128)+13.*exp(-dx*dx),104.-2.*max(0.,abs(world.x)-155.));
+	}
 	float d = abs(world.z)-coast;
 	float shoal = texture(coastmap,(world.xz+vec2(4098.,3074.))/vec2(8192.,6144.)).r;
 	if (abs(world.x)>204. || abs(world.z)>135.) {

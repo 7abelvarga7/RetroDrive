@@ -1,6 +1,6 @@
 # LEONIDA · The Weight of No Chains
 
-A single-player isometric sandbox with five connected districts. Run the Windows x64 executable directly. For Hungarian, open **Esc → Language → Magyar** using the arrow keys. **The Weight of No Chains** begins at the trailer park. Jason has $500, a yellow pickup and a meeting at Low Tide. Press **E** to get in. Use **M** to find Low Tide, approach the gold marker on the highway side of the bar and press **E** from the driver's seat to talk to Brian.
+A single-player isometric sandbox with five connected districts. Run the Windows x64 executable directly. For Hungarian, open **Esc → Language → Magyar** using the arrow keys. **The Weight of No Chains** begins at the trailer park. Jason has $500, a yellow pickup and a meeting at Low Tide. Press **E** to get in. Use **M**, then **Space** for the local map to find Low Tide, approach the gold marker on the highway side of the bar and press **E** from the driver's seat to talk to Brian.
 
 Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --path .` from the project root. The Windows export is a standalone x64 executable with the game data embedded. The Compatibility renderer draws a 640 × 360 scene and HUD. Fullscreen at 1920 × 1080 gives exact 3× scaling. Other display sizes may show black borders.
 
@@ -23,10 +23,19 @@ Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --pat
 | F5 / F9 | Save / reload the latest profile. |
 | X / B | Surrender at three or more stars / pay $500 bail in prison. To escape, use E at the yard panel and again at the west gate. |
 | Right / left mouse | Aim / use the selected item on foot. |
-| M | Toggle the map. Space switches to the archipelago. Scroll to zoom there, click for GPS, right-click to clear and press V to filter. Gold marks the objective, red marks threats and turquoise marks shortcuts. |
+| M | Toggle the map. Space toggles the local Key Lento map. On the atlas, scroll to zoom, use arrows or drag with the middle button to pan, click for GPS, right-click to clear and press V to filter. Gold marks the objective, red marks threats and turquoise marks shortcuts. |
 | Esc | Pause. Use arrows to adjust VSync, preview lighting, hold or accelerate the day, toggle the profiler or switch between English and Magyar. The language choice is saved separately from the story checkpoint. |
 | F3 / F11 | Toggle the frame-rate and draw-call display / fullscreen. |
 | R | Recover at the current checkpoint. Chases restart at their staging areas. |
+
+## Island roads and water routes
+
+Press **M** to see the entire island chain. A cyan line follows the road network to your pin, with direct guidance for sea and air travel. The world grid covers 8.192 × 6.144 km including open sea. The new coastal routes alone measure about 43 km along their centerlines. The highlands, tidal flats and offshore keys stream in 128 m cells.
+
+- **Go straight to a new town** on foot before meeting Brian or while free roaming. Open **P → GPS**, cycle with the left and right arrows, pick **Sunset Key** or **Skyline**, press **Enter**, then **F** on the atlas. The bus sets you down by the covered parking spaces. Select the Key Lento pin to return to the trailers. Active jobs, pursuits and later Act 1 checkpoints disable the bus.
+- **Drive the coast** east through Bayside Vice to Coral Point. Follow the southern exit from the city toward Sunset Key for a chain of sea crossings. Head past Pinecrest Ridge to take the forest road to Skyline. Slow down on the steeper tracks or bring an off-roader.
+- **Launch a boat** at one of the 19 light blue markers on the zoomed atlas. Use E beside a moored craft or swim up to it. Cross under the raised highway spans. A mini-sub can dive at the offshore wrecks.
+- **Race for $1,800** from **P → Contracts**. Coastal Express, Keys Marathon, Marsh Run and Ridge Ascent use road vehicles. Sky Islands starts at the airport and requires flight above 4 m. The approach timer gives you 15 minutes to reach the first marker. The race timer begins when you cross it.
 
 ## The Weight of No Chains
 
@@ -39,7 +48,7 @@ Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --pat
 
 | District | Getting there and what to try |
 | --- | --- |
-| Key Lento | Visit the north marina for watercraft. Walk into open water to swim with WASD. Press E next to a boat, steer with WASD and press E to disembark. Use F in the mini-sub to dive or surface. Follow the dollar symbols to three wrecks. |
+| Key Lento | Visit the north marina for watercraft. Walk into open water to swim with WASD. Press E next to a boat, steer with WASD and press E to disembark. Use F in the mini-sub to dive or surface. Follow the dollar symbols to 16 wrecks around the archipelago. |
 | Bayside Vice | Take the eastern causeway. Use E on foot at a monorail station or the lifts by Central Bank and Sky Lounge. Drive the east-west tunnel or take the raised north-south road. Look for exotics along the southern avenue. |
 | Gator Glades | Follow the highway west. Find the airboat in the southern channel, the dirt strip to the north and bikes near the main road. |
 | Port Leonida | Drive north on North Bridge. The airport has planes and helicopters. Find the service vehicles and trailers south of the central road, west of the main junction. |
@@ -57,7 +66,7 @@ The safehouse costs $400. On the board, left/right changes the approach, up/down
 
 ## Free roam and saving
 
-- Jason has driving and combat bonuses. Mari gets faster gadget recovery and $75 upgrades instead of $100. Use the phone to locate a property, see skills, browse 18 contracts, or choose a radio station. Talk 88 uses synthesized sounds and captions.
+- Jason has driving and combat bonuses. Mari gets faster gadget recovery and $75 upgrades instead of $100. Use the phone to locate a property, see skills, browse 23 contracts, or choose a radio station. Talk 88 uses synthesized sounds and captions.
 - The fleet has 62 entries including trailers. F toggles towing or trailer attachment, hydraulics, emergency vehicle utilities, or the mini-sub dive. Hold Shift with nitro installed. E in flight deploys the parachute. Modified vehicles are stored by model. Buy the safehouse for phone delivery on foot.
 - Buy the auto shop, taxi depot, airboat dock or club at the counter. An operating business pays $150 every 90 seconds. If Chirp reports trouble, lose your wanted level and return to that counter.
 - The profile at **user://saves/leonida.json** saves every 15 seconds of play and at checkpoints. An existing Act 1 checkpoint migrates on the next save. Act 1 resumes at the story checkpoint. Later chapters preserve your position and current ride. Ambient traffic resets. The original two jobs remain available with **godot --path . -- --classic** from source.
@@ -83,5 +92,7 @@ godot --path . -s tests/display_benchmark.gd
 ## Implementation
 
 The orthographic camera snaps its right and up coordinates to the 15-pixels-per-metre grid. The outline pass works at native resolution with four adjacent depth samples and a depth-derived normal change. Materials use three lighting bands. Fixed camera-facing foliage is batched by species and block, with cutout shadows. Static architecture uses chunked meshes with vertex colors. Cars share cached meshes by model, paint and missing panels. Sleeping cars skip integration, and a sweep along the highway limits collision pairs. Street lighting uses a pool of ten local lights plus six headlight beams.
+
+Run `godot --headless --path . -s tests/atlas.gd` to redraw the travel chart in `.godot/islands/LEONIDA-Atlas.png` from the game data.
 
 The mission script and color palettes are JSON. All meshes, sprite sheets, portraits, lettering and audio are generated in GDScript. The source tree contains no imported image, model, sound or font files.
