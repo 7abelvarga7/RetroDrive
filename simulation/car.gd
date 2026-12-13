@@ -42,6 +42,10 @@ var cursor := 0
 var cooldown := 0.0
 var stuck := 0.0
 var blocked_time := 0.0
+var bypass := PackedVector2Array()
+var passing_id := 0
+var pass_side := 0.0
+var next_gap_check := 0.0
 var laden := 1.0
 var slip_factor := 1.0
 var brakes := false
@@ -60,6 +64,10 @@ func setup(bank: Fleet, model: String, at: Vector2, angle: float, paint: int) ->
 	laden = float(Fleet.registry[kind].get("mass",1.0))
 	slip_factor = float(Fleet.registry[kind].get("drift",1.0))
 	blocked_time = 0
+	bypass.clear()
+	passing_id = 0
+	pass_side = 0.0
+	next_gap_check = 0.0
 	brakes = false
 	dwell = 0.0
 	stop_index = 0

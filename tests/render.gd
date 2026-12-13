@@ -284,6 +284,48 @@ func story_views() -> void:
 		await capture(game,view)
 	game.free()
 
+func passing_view(game: Game) -> void:
+	var previous := game.daylight.seconds
+	var driver := game.spawn("taxi",Vector2(-12,-2),PI/2,0)
+	var van := game.spawn("van",Vector2(4,-2),PI/2,1)
+	var vehicles: Array[Game.Car] = [driver,van]
+	driver.pilot = "traffic"
+	driver.path = PackedVector2Array([Vector2(40,-2),Vector2(70,-2)])
+	game.player.hide()
+	game.hud.hide()
+	game.daylight.seconds = 1120
+	game.daylight.update(game,0)
+	for i in 320:
+		game.traffic.steer(driver,1.0/60,vehicles,10.0,false,[],game.island)
+		driver.tick(1.0/60)
+		driver.sync()
+		if i not in [130,315]: continue
+		game.pos = (driver.pos+van.pos)*0.5
+		game.weather.lamps(game,0.15)
+		await capture(game,"signal_out" if i==130 else "signal_return")
+		var side := game.weather.indicator(driver)
+		if side!=(1.0 if i==130 else -1.0):
+			push_error("Indicator does not match the lane change")
+			failed = true
+		for rear in [false,true]:
+			var lens := game.fleet.lens(driver.kind,rear)
+			lens.x *= side
+			var found := false
+			for index in game.weather.used:
+				var marker := game.weather.leds.get_instance_transform(index)
+				var color := game.weather.leds.get_instance_color(index)
+				if marker.origin.distance_to(driver.transform*lens)<0.035 and color.r>0.9 and color.g>0.5 and color.b<0.35: found = true
+			if not found:
+				push_error("Turn signal missing from lens")
+				failed = true
+	for actor in vehicles:
+		game.cars.erase(actor)
+		actor.free()
+	game.daylight.seconds = previous
+	game.player.show()
+	game.hud.show()
+	game.weather.lamps(game,game.clock)
+
 func regional_views() -> void:
 	var game: Game = Scene.instantiate()
 	game.story.save_path = ""
@@ -346,6 +388,7 @@ func regional_views() -> void:
 		sample+=1
 	await capture(game,"modern")
 	await occlusion(game)
+	await passing_view(game)
 	game.camera.size = 36
 	game.layers.zoom = 10
 	game.pos = Vector2(-72,151)

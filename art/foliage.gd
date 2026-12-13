@@ -208,6 +208,11 @@ func sprite(kind: String) -> Image:
 # Use the exact roots of the drawn billboards. The index is owned by the
 # main thread and follows the lifetime of each streamed batch.
 const TREES := ["palm","leaf","flame","pine","royal","coconut","banyan","jacaranda","citrus"]
+# A trunk is indexed in every cell touched by this margin. Most passenger
+# cars therefore need a single lookup, even if their nose crosses a seam.
+const TRUNK_CELL := 12.0
+const TRUNK_MARGIN := 3.0
+const MAX_TRUNK := 0.51
 var trunks := {}
 var leases := {}
 
@@ -217,9 +222,9 @@ func register(owner_key: Vector2i,kind: String,poses: Array) -> void:
 	for pose: Transform3D in poses:
 		var base := pose.origin-pose.basis.y*0.5
 		var root := Vector2(base.x,base.z)
-		var radius := clampf(pose.basis.x.length()*0.052,0.22,0.51)
-		var lo := Vector2i(((root-Vector2.ONE*3)/12).floor())
-		var hi := Vector2i(((root+Vector2.ONE*3)/12).floor())
+		var radius := clampf(pose.basis.x.length()*0.052,0.22,MAX_TRUNK)
+		var lo := Vector2i(((root-Vector2.ONE*TRUNK_MARGIN)/TRUNK_CELL).floor())
+		var hi := Vector2i(((root+Vector2.ONE*TRUNK_MARGIN)/TRUNK_CELL).floor())
 		var trunk := Vector3(root.x,root.y,radius)
 		for x in range(lo.x,hi.x+1):
 			for y in range(lo.y,hi.y+1):
@@ -235,8 +240,42 @@ func unregister(owner_key: Vector2i) -> void:
 		if trunks[key].is_empty(): trunks.erase(key)
 	leases.erase(owner_key)
 
+# A round nose turns a direct, off-centre hit into a sideways impulse.
+# Test the full width of both bumpers and keep just the corners rounded.
+func chassis(center: Vector2,axis: Vector2,length: float,width: float) -> Vector2:
+	var side := axis.orthogonal()
+	var extent := (axis.abs()*length+side.abs()*width-Vector2.ONE*(TRUNK_MARGIN-MAX_TRUNK)).max(Vector2.ZERO)
+	var low := Vector2i(((center-extent)/TRUNK_CELL).floor())
+	var high := Vector2i(((center+extent)/TRUNK_CELL).floor())
+	var bevel := minf(0.078,width*0.12)
+	var hull := Vector2(length-bevel,width-bevel)
+	for x in range(low.x,high.x+1):
+		for z in range(low.y,high.y+1):
+			var key := Vector2i(x,z)
+			if not trunks.has(key): continue
+			for tree: Vector3 in trunks[key]:
+				var diff := center-Vector2(tree.x,tree.y)
+				var local := Vector2(diff.dot(axis),diff.dot(side))
+				var gap := local-local.clamp(-hull,hull)
+				var radius := tree.z+bevel
+				if gap.length_squared()>=radius*radius: continue
+				if gap.is_zero_approx():
+					# Deep overlap during a long step or rotation at a post.
+					var depth := hull-local.abs()
+					if depth.x<depth.y:
+						gap = Vector2.RIGHT if local.x>=0 else Vector2.LEFT
+						radius += depth.x
+					else:
+						gap = Vector2.DOWN if local.y>=0 else Vector2.UP
+						radius += depth.y
+				else:
+					radius -= gap.length()
+					gap = gap.normalized()
+				center += (axis*gap.x+side*gap.y)*(radius+0.001)
+	return center
+
 func resolve(p: Vector2,radius: float,previous: Vector2) -> Vector2:
-	var key := Vector2i((p/12).floor())
+	var key := Vector2i((p/TRUNK_CELL).floor())
 	if not trunks.has(key): return p
 	for tree: Vector3 in trunks[key]:
 		var at := Vector2(tree.x,tree.y)

@@ -74,6 +74,21 @@ func marker(car: Node3D,offset: Vector3,size: Vector3,tint: Color) -> void:
 	leds.set_instance_color(used,tint)
 	used += 1
 
+# Return the local X side of the next turn. A temporary lane change has
+# two separate signals, one before pulling out and one before merging.
+static func indicator(car: Car) -> float:
+	if car.pilot not in ["traffic","coast","line","response"] or car.path.is_empty(): return 0.0
+	var lateral := car.forward().orthogonal()
+	if not car.bypass.is_empty():
+		if car.bypass.size()==2 and car.pos.distance_squared_to(car.bypass[0])>16: return 0.0
+		return car.pass_side if car.bypass.size()==3 else -car.pass_side
+	if car.path.size()<3 or car.pos.distance_squared_to(car.path[car.cursor])>225: return 0.0
+	var n := car.cursor+4
+	if car.pilot=="coast": n = mini(n,car.path.size()-1)
+	var aim := car.pos.direction_to(car.path[n%car.path.size()])
+	var turn := aim.dot(lateral)
+	return signf(turn) if absf(turn)>0.105 else 0.0
+
 func lamps(game: Node,t: float) -> void:
 	used = 0
 	beacon.visible = false
@@ -101,6 +116,14 @@ func lamps(game: Node,t: float) -> void:
 			for z in [3.49,-0.47]:
 				marker(car,Vector3(-1.33,1.44,z),Vector3(0.068,1.93,0.69),Color("ffa850"))
 				marker(car,Vector3(-1.37,0.42,z),Vector3(0.28,0.12,0.86),Color("ffe5b6"))
+		if car.category!="bike" and fposmod(t+car.tint*0.137,0.78)<0.39:
+			var blink := indicator(car)
+			if blink!=0:
+				for rear in [false,true]:
+					var mount := Car.Fleet.lens(car.kind,rear)
+					mount.x *= blink
+					mount.z += -0.022 if rear else 0.022
+					marker(car,mount,Vector3(0.195,0.14,0.076),Color("ffad35"))
 		if game.daylight.night>0.08:
 			var lens := Car.Fleet.lens(car.kind)
 			for sign_x in ([0] if car.category=="bike" else [-1,1]):

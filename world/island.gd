@@ -114,6 +114,11 @@ static func land(p: Vector2) -> bool:
 	return (absf(p.x)<204 and p.y> -coast(p.x) and p.y<south(p.x)) or (absf(p.x) < 268 and absf(p.y) < 8.0) or (absf(p.x)>227 and absf(p.x)<273 and absf(p.y)<cay(p.x)) or (absf(p.y) < 126 and absf(p.x-roundf(p.x/36)*36) <= 2 and absf(p.x) <= 146 and p.y < -91)
 
 func resolve(p: Vector2, radius: float, previous: Vector2) -> Vector2:
+	var result := resolve_walls(p,radius,previous)
+	if result==previous and p!=previous: return previous
+	return vegetation.resolve(result,radius,previous)
+
+func resolve_walls(p: Vector2,radius: float,previous: Vector2) -> Vector2:
 	if not land(p):
 		return previous
 	var key := Vector2i((p/16).floor())
@@ -130,7 +135,7 @@ func resolve(p: Vector2, radius: float, previous: Vector2) -> Vector2:
 				if delta == Vector2.ZERO:
 					return previous
 				p += delta.normalized()*(radius-delta.length())
-	return vegetation.resolve(p,radius,previous)
+	return p
 
 func build(mat: Material,stream: Node) -> void:
 	rng.seed = 1979

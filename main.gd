@@ -670,7 +670,7 @@ func _physics_process(dt: float) -> void:
 		elif car.pos != before and not (story and car == story.junk and story.beat == Story.Beat.DECOY):
 			stream.landmarks.strike(self,car,before)
 			var corrected := _resolve_chassis(car,before)
-			if not corrected.is_equal_approx(car.pos):
+			if corrected!=car.pos:
 				var n := car.pos.direction_to(corrected)
 				var hit := -car.velocity.dot(n)
 				car.pos = corrected
@@ -706,8 +706,10 @@ func _physics_process(dt: float) -> void:
 	follow(dt)
 
 func _on_foot_contacts() -> void:
+	var level := Terrain.flyover(pos) if on_flyover else Terrain.floor_level(pos)
 	for car in cars:
-		if pos.distance_squared_to(car.pos)>25 or absf(car.position.y-(Terrain.flyover(pos) if on_flyover else Terrain.floor_level(pos)))>1.5:
+		var reach := car.half_axis+car.radius+0.35
+		if pos.distance_squared_to(car.pos)>reach*reach or not car.visible or absf(car.position.y-level)>1.5:
 			continue
 		var direction := car.forward()
 		var nearest_point := car.pos+direction*clampf((pos-car.pos).dot(direction),-car.half_axis,car.half_axis)
@@ -722,7 +724,11 @@ func _on_foot_contacts() -> void:
 			extra = 1.3
 			hurt(roundi(impact*1.5))
 			audio.play("impact")
-		pos = island.resolve(nearest_point+normal*(car.radius+0.34+extra),0.32,pos)
+		var pushed := nearest_point+normal*(car.radius+0.34+extra)
+		if on_flyover:
+			pos = Vector2(clampf(pushed.x,571.08,580.92),pushed.y)
+			if Terrain.flyover(pos)<=0: on_flyover = false
+		else: pos = island.resolve(pushed,0.32,pos)
 
 func _resolve_chassis(car: Car,previous: Vector2) -> Vector2:
 	if car.upper_deck and car.altitude<0.3 and absf(car.pos.y)<88:
@@ -730,20 +736,22 @@ func _resolve_chassis(car: Car,previous: Vector2) -> Vector2:
 		return Vector2(clampf(car.pos.x,576-span,576+span),car.pos.y)
 	var travel := car.pos-previous
 	var steps := maxi(1,ceili(travel.length()/maxf(0.27,car.radius*0.78)))
-	var nose := car.forward()*car.half_axis
-	# Resolve the first impact along the sweep, including boosts and long frames.
+	var f := car.forward()
+	var nose := f*car.half_axis
+	var long_body := car.half_axis>car.radius*1.8 and not car.flying
+	# Sweep wall samples and the oriented tree contact together. At distant
+	# coordinates a relative float comparison can miss centimetres of travel.
 	for i in steps:
-		var target := previous+travel*(float(i+1)/steps)
-		var result := island.resolve(target,car.radius,previous)
-		var ends := [nose,-nose]
-		if car.half_axis>car.radius*1.8 and not car.flying:
-			ends.append(nose*0.5)
-			ends.append(nose*-0.5)
-		for offset: Vector2 in ends:
+		var target := car.pos if i==steps-1 else previous+travel*(float(i+1)/steps)
+		var result := island.resolve_walls(target,car.radius,previous)
+		for end in (4 if long_body else 2):
+			var offset := nose*(1.0 if end<2 else 0.5)
+			if end%2: offset = -offset
 			var point := result+offset
-			var resolved := island.resolve(point,car.radius,previous+offset)
-			if not point.is_equal_approx(resolved): result += resolved-point
-		if not result.is_equal_approx(target): return result
+			var resolved := island.resolve_walls(point,car.radius,previous+offset)
+			if point!=resolved: result += resolved-point
+		result = island.vegetation.chassis(result,f,car.half_axis+car.radius,car.radius)
+		if result!=target: return result
 	return car.pos
 
 func _collisions() -> void:
@@ -753,7 +761,7 @@ func _collisions() -> void:
 	sweep_order.clear()
 	for i in cars.size():
 		var car := cars[i]
-		if car.altitude<=1.5:
+		if car.visible and car.altitude<=1.5:
 			sweep_order.append(Vector2(car.pos.x-car.radius-car.half_axis,i))
 	sweep_order.sort()
 	for i in sweep_order.size():
@@ -762,7 +770,7 @@ func _collisions() -> void:
 		for j in range(i+1,sweep_order.size()):
 			if sweep_order[j].x>a.pos.x+reach: break
 			var b := cars[int(sweep_order[j].y)]
-			if a.pilot.is_empty() and b.pilot.is_empty(): continue
+			if a.pilot.is_empty() and b.pilot.is_empty() and a.velocity==Vector2.ZERO and b.velocity==Vector2.ZERO: continue
 			var range_limit := reach+b.radius+b.half_axis
 			if a.pos.distance_squared_to(b.pos)>range_limit*range_limit: continue
 			if absf(a.position.y-b.position.y)>2.3: continue

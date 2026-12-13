@@ -1099,6 +1099,13 @@ func controller_checks(g: Game) -> void:
 	pad_axis(g,JOY_AXIS_TRIGGER_LEFT,1)
 	for step in 24: g._physics_process(1.0/60.0)
 	check(car.pos.x<stopped.x-0.2,"reverse away from a solid trunk")
+	car.pos = tree+Vector2(-6,car.radius*0.74)
+	car.velocity = Vector2.RIGHT*25
+	car.sync()
+	pad_axis(g,JOY_AXIS_TRIGGER_LEFT,0)
+	pad_axis(g,JOY_AXIS_TRIGGER_RIGHT,1)
+	for step in 64: g._physics_process(1.0/60.0)
+	check(car.pos.x<tree.x-2 and absf(car.pos.y-tree.y-car.radius*0.74)<0.06 and car.velocity.length()<0.1,"off-centre impact cannot steer itself around a trunk")
 	g._connection_changed(6,false)
 	if g.riding: g.leave()
 	g.pos = start

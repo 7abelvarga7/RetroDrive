@@ -99,6 +99,7 @@ func honk(game: Node) -> void:
 	for npc: Dictionary in game.traffic.walkers:
 		var offset: Vector2 = npc.pos-game.pos
 		if offset.length_squared()<95 and npc.down<=0 and not npc.get("off_shift",false):
+			if game.riding.upper_deck!=npc.get("upper",false) and game.Terrain.flyover(npc.pos)>1.6: continue
 			if game.riding.velocity.length_squared()<9 and int(npc.sprite.get_meta("variant",0))%3==0:
 				npc.greeting = 1.12
 				continue
@@ -174,7 +175,8 @@ func _traffic(game: Node,dt: float) -> void:
 			voice.position = Vector3(view.x,view.y*0.56,-3-absf(view.y)*0.75)
 	if pass_lock>0 and traffic_lock>0: return
 	for car: Car in game.cars:
-		if car.pilot not in ["traffic","coast","line","response"] or car.pos.distance_squared_to(game.pos)>350: continue
+		if car.pilot.is_empty() or car.pos.distance_squared_to(game.pos)>350: continue
+		if car.pilot not in ["traffic","coast","line","response"]: continue
 		var approach: Vector2 = game.pos-car.pos
 		if pass_lock<=0 and car.velocity.length()>6 and car.velocity.dot(approach)>3 and absf(car.forward().cross(approach))<8:
 			_play_at(roadside[0],car,"drive_by" if car.velocity.length()<14 else "race_pass",-24)

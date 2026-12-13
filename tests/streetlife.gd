@@ -7,6 +7,9 @@ const Foliage := preload("res://art/foliage.gd")
 func verify(g: Game,check: Callable) -> void:
 	_cast(g,check)
 	_stroll(g,check)
+	_pass_queue(g,check)
+	_rejoin(g,check)
+	_bumpers(g,check)
 	_classics(g,check)
 	_traffic(g,check)
 	_streets(g,check)
@@ -135,6 +138,90 @@ func _stroll(g: Game,check: Callable) -> void:
 	g.on_flyover = false
 	g.pos = old
 	g.People.pose(g.player,old,g.facing,0,g.clock)
+
+func _pass_queue(g: Game,check: Callable) -> void:
+	var driver := Game.Car.new()
+	var van := Game.Car.new()
+	var traffic := Game.Car.new()
+	driver.setup(g.fleet,"taxi",Vector2(-12,-2),PI/2,3)
+	van.setup(g.fleet,"van",Vector2(4,-2),PI/2,2)
+	traffic.setup(g.fleet,"sedan",Vector2(-20,-6),PI/2,3)
+	traffic.velocity = Vector2.RIGHT*12
+	traffic.pilot = "traffic"
+	driver.path = PackedVector2Array([Vector2(40,-2),Vector2(70,-2)])
+	driver.pilot = "traffic"
+	var cars: Array[Game.Car] = [driver,van,traffic]
+	var dt := 1.0/60
+	for i in 240:
+		g.traffic.steer(driver,dt,cars,10.0,false,[],g.island)
+		driver.tick(dt)
+		driver.sync()
+	check.call(driver.bypass.is_empty() and driver.velocity.length()<0.1 and driver.pos.x< -1.7,"hold behind van with fast traffic beside it")
+	cars.erase(traffic)
+	for i in 40:
+		g.traffic.steer(driver,dt,cars,0.0,false,[],g.island)
+		driver.tick(dt)
+	check.call(driver.bypass.is_empty() and driver.velocity.is_zero_approx(),"no bypass on red or during a scheduled stop")
+	var gap := INF
+	var signals := {}
+	var paved := true
+	for i in 680:
+		g.traffic.steer(driver,dt,cars,10.0,false,[],g.island)
+		driver.tick(dt)
+		driver.sync()
+		signals[g.weather.indicator(driver)] = true
+		var a := driver.forward()*driver.half_axis
+		var b := van.forward()*van.half_axis
+		var points := Geometry2D.get_closest_points_between_segments(driver.pos-a,driver.pos+a,van.pos-b,van.pos+b)
+		gap = minf(gap,points[0].distance_to(points[1])-driver.radius-van.radius)
+		if absf(driver.pos.y)+driver.radius>8: paved = false
+		if driver.pos.x>29: break
+	check.call(paved and gap>0.01 and driver.pos.x>29 and absf(driver.pos.y+2)<0.4 and driver.bypass.is_empty(),"pass a parked van from a standstill and merge clear of its bumper")
+	check.call(signals.has(1.0) and signals.has(-1.0) and g.weather.indicator(driver)==0,"signal out and back, cancel on the straight")
+	for car in [driver,van,traffic]:
+		car.mesh = null
+		car.free()
+
+func _rejoin(g: Game,check: Callable) -> void:
+	for index in range(12,20):
+		var actor := g.traffic.walkers[index].duplicate()
+		var start: Vector2 = actor.pos
+		var visible: bool = actor.sprite.visible
+		actor.sprite.hide()
+		var distance := 0.0
+		actor.fear = 0.79
+		actor.escape = Vector2.RIGHT
+		for i in 180:
+			g.traffic._walk(g,actor,1.0/30)
+			distance = maxf(distance,start.distance_to(actor.pos))
+		check.call(distance>0.4 and actor.pos.distance_to(start)<0.08 and not actor.has("trail") and actor.has("seat"),"resume local activity after a scare "+str(index))
+		actor.sprite.visible = visible
+	var stranded := {"pos":Vector2(571.1,5),"upper":true}
+	var safe := g.traffic._walk_step(g,stranded,Vector2.LEFT)
+	check.call(safe.x>=571.08-0.0001 and stranded.upper,"flyover rail holds an exiting pedestrian")
+
+func _bumpers(g: Game,check: Callable) -> void:
+	var trees := Foliage.new()
+	var key := Vector2i(5,-10)
+	var trunk := Vector2(11.94,-12.09)
+	var basis := Foliage.plant_basis("royal",7.0)
+	trees.register(key,"royal",[Transform3D(basis,Vector3(trunk.x,0,trunk.y)+basis.y*0.5)])
+	for kind in ["taxi","van","metro","scooter"]:
+		var size: Array = g.fleet.SPECS[kind]
+		var width: float = size[0]*0.49
+		var length: float = size[1]*0.5
+		var precise := true
+		for i in 16:
+			var axis := Vector2.from_angle(i*PI/8)
+			for end: float in [-1,1]:
+				var p := trunk+axis*end*(length+0.06)+axis.orthogonal()*width*0.74
+				var push := trees.chassis(p,axis,length,width)-p
+				if push.dot(axis)*end<0.28 or absf(push.dot(axis.orthogonal()))>0.002: precise = false
+				var clear := trunk+axis*length*0.4+axis.orthogonal()*(width+0.4)
+				if trees.chassis(clear,axis,length,width)!=clear: precise = false
+		check.call(precise,"front and rear tree stops across cell seams "+kind)
+	trees.unregister(key)
+	check.call(trees.chassis(trunk,Vector2.DOWN,2.4,1.1)==trunk,"unloaded palms leave no collision")
 
 func _classics(g: Game,check: Callable) -> void:
 	for kind in ["taxi","van","pickup","limo","rally","cruiser","roadster","convertible"]:
