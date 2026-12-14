@@ -95,6 +95,9 @@ func _draw() -> void:
 		dialogue()
 		return
 	guide()
+	if game.view.active and not game.riding and not game.stream.aboard and game.knocked_down<=0:
+		draw_rect(Rect2(318,178,4,4),INK)
+		draw_rect(Rect2(319,179,2,2),CREAM)
 	if game.combat.aiming:
 		var p: Vector2 = game.pad.pointer(game).round()
 		var hit: bool = game.combat.marker > 0
@@ -133,7 +136,7 @@ func status() -> void:
 		name_label = "%s %d%%" % [Language.get_text(game.riding.kind),ceili(game.riding.health)]
 		font.text(self,Vector2(514,78),"%3d KM/H"%roundi(game.riding.velocity.length()*3.6),Color("64e5cb"))
 	elif game.sandbox.crouch and not game.stream.aboard and game.life.inside=="":
-		var button := "LS" if game.pad.active else "C"
+		var button := "RB" if game.pad.active else "C"
 		font.text(self,Vector2(514,78),button+" "+Language.get_text("STAND UP"),Color("64e5cb"))
 	font.text(self,Vector2(629-name_label.length()*6,44),name_label,CREAM,1,false,true)
 	for i in 6:
@@ -152,7 +155,7 @@ func status() -> void:
 		panel(Rect2(10,36,168,17),INK)
 		font.text(self,Vector2(15,41),Language.get_text("%d FPS   %d DRAWS") % [Engine.get_frames_per_second(),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)],GOLD)
 	if game.sandbox.call_time>0:
-		var at: Vector2 = game.camera.unproject_position(game.ground(game.sandbox.witness.pos)+Vector3.UP*2.65)
+		var at: Vector2 = screen_point(game.ground(game.sandbox.witness.pos)+Vector3.UP*2.65)
 		font.text(self,at,"911  %.1f"%game.sandbox.call_time,GOLD,1,true,true)
 	if game.sandbox.armor>0:
 		draw_rect(Rect2(530,21,game.sandbox.armor,2),Color("73deff"))
@@ -180,11 +183,22 @@ func pad_prompt(message: String) -> String:
 			words[i] = bindings[word]+(":" if words[i].ends_with(":") else "")
 	return " ".join(words)
 
+# Perspective projection is undefined in the camera plane. Pin targets
+# behind the player to the correct edge instead of mirroring them ahead.
+func screen_point(at: Vector3) -> Vector2:
+	var camera: Camera3D = game.camera
+	if game.view.active:
+		var relative := camera.to_local(at)
+		if relative.z>=-camera.near:
+			var side := Vector2(relative.x,maxf(relative.z,0.1))
+			return Vector2(320,180)+side.normalized()*640
+	return camera.unproject_position(at)
+
 func guide() -> void:
 	var goal: Vector2 = game.goal()
 	if game.sandbox.prison: goal = game.sandbox.EXIT if game.sandbox.release else game.sandbox.PANEL
 	if goal.is_finite():
-		var pt: Vector2 = game.camera.unproject_position(game.ground(goal)+Vector3.UP*2.75)
+		var pt: Vector2 = screen_point(game.ground(goal)+Vector3.UP*2.75)
 		var dir := (pt-Vector2(320,180)).normalized()
 		if not Rect2(24,61,592,248).has_point(pt):
 			pt = Vector2(320,180)+dir/maxf(absf(dir.x)/292.0,absf(dir.y)/115.0)
@@ -225,7 +239,7 @@ func guide() -> void:
 			var car: Car = game.riding
 			if car.altitude > 1:
 				var landing: Vector2 = game.missions.landing(car.pos,car.velocity,car.altitude)
-				var pt: Vector2 = game.camera.unproject_position(game.ground(landing))
+				var pt: Vector2 = screen_point(game.ground(landing))
 				var target: Vector2 = game.story.closest_drop(landing) if game.story else game.Island.BEACH
 				var good := landing.distance_to(target)<=7.0
 				draw_arc(pt,6,0,TAU,16,Color("79ff8e") if good else CREAM,1)

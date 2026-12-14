@@ -23,6 +23,7 @@ var attacked := 0
 var inside := ""
 var door := Vector2.ZERO
 var interior := MeshInstance3D.new()
+var enclosure := MeshInstance3D.new()
 var clerk: Sprite3D
 var tab := 0
 var prior := 0
@@ -52,6 +53,24 @@ func setup(g: Node) -> void:
 	g.scene.add_child(other)
 	if g.story and not g.story.peaceful: g.story.cast[16].hide()
 	g.scene.add_child(interior)
+	interior.add_child(enclosure)
+	enclosure.hide()
+	enclosure.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shell := Geometry.new()
+	shell.box(Vector3(0,4.08,0),Vector3(18,0.16,15),Color("cbb6a0"))
+	shell.box(Vector3(8.8,2,0),Vector3(0.4,4,15),Color("977991"))
+	shell.box(Vector3(0,2,7.2),Vector3(18,4,0.45),Color("977991"))
+	for x in [-5,0,5]:
+		shell.box(Vector3(x,3.97,0),Vector3(2.4,0.075,0.65),Color(1,0.91,0.68,0.33))
+		shell.box(Vector3(x,1.35,6.95),Vector3(2.5,2.69,0.14),Color("382944"))
+		for side in [-1,1]:
+			shell.box(Vector3(x+side*0.59,1.54,6.85),Vector3(1.07,1.93,0.1),Color("377287"))
+			shell.box(Vector3(x+side*0.59,1.18,6.78),Vector3(1.15,0.075,0.08),Color("ffbc67"))
+	for z in [-4,0,4]:
+		shell.box(Vector3(8.56,1.86,z),Vector3(0.1,1.66,2.59),Color("423647"))
+		for i in 5:
+			shell.box(Vector3(8.49,1.29+i*0.29,z),Vector3(0.04,0.26,2.34),Color("ff956e").lerp(Color("367d9a"),i*0.25))
+	if DisplayServer.get_name()!="headless": enclosure.mesh = shell.build(g.street_material)
 	interior.hide()
 	clerk = g.people.cast_member(25)
 	g.scene.add_child(clerk)

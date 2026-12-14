@@ -259,7 +259,7 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 		if d.length_squared() > (324 if ambient else 100):
 			continue
 		var range_ahead := d.dot(f)
-		if other.pilot == "traffic" and range_ahead > 0 and absf(f.dot(other.forward())) < 0.5:
+		if other.pilot in ["traffic","line","response","coast"] and range_ahead > 0 and absf(f.dot(other.forward())) < 0.5:
 			var closing := other.velocity-car.velocity
 			var time := clampf(-d.dot(closing)/maxf(0.01,closing.length_squared()),0,0.95)
 			if (d+closing*time).length_squared() < 13 and car.get_instance_id() > other.get_instance_id():
@@ -267,7 +267,7 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 		if not ambient:
 			if range_ahead>0 and absf(d.cross(f))<1.95:
 				target_speed = minf(target_speed,maxf(0,(range_ahead-5.4)*2.1))
-		elif range_ahead>0 and absf(d.cross(f))<car.radius+other.radius+0.18:
+		elif range_ahead>0 and absf(d.cross(f))<car.radius+other.radius+0.18+other.half_axis*absf(f.cross(other.forward())):
 			var parked := other.wreck or other.pilot.is_empty()
 			if other.pilot=="player" and (car.blocked_time>3.5 or other.get_instance_id()==car.passing_id):
 				parked = true
@@ -383,7 +383,7 @@ func _arrive(npc: Dictionary) -> void:
 		npc.next = choices[npc.rhythm.randi()%choices.size()]
 
 func _street_speed(car: Car,speed: float) -> float:
-	var limit := junctions.cap(car,speed)
+	var limit := junctions.cap(car,speed,self)
 	if limit<=0: return 0
 	var forward := car.forward()
 	# A walker already in the road retains priority through a signal
@@ -483,11 +483,11 @@ func update(game: Node,dt: float) -> void:
 			if car.pos.distance_squared_to(game.pos)<900 and fmod(game.clock,0.15)<dt:
 				game.effects.puff(car.position-car.transform.basis.z*3,Color("d5ffff"),0.46)
 		elif car.pilot=="coast":
-			steer(car,dt,game.cars,junctions.cap(car,14.0),false,near_cars(car.pos),game.island)
+			steer(car,dt,game.cars,junctions.cap(car,14.0,self),false,near_cars(car.pos),game.island)
 		elif car.pilot=="line":
 			steer(car,dt,game.cars,_street_speed(car,junctions.bus_speed(car,dt)),true,near_cars(car.pos),game.island)
 		elif car.pilot=="response":
-			steer(car,dt,game.cars,junctions.cap(car,10.5),true,near_cars(car.pos),game.island)
+			steer(car,dt,game.cars,junctions.cap(car,10.5,self),true,near_cars(car.pos),game.island)
 		elif car.pilot == "diner":
 			steer(car,dt,game.cars,6.0,false,near_cars(car.pos),game.island)
 			if car.pos.distance_to(car.path[-1]) < 0.6:
@@ -495,8 +495,6 @@ func update(game: Node,dt: float) -> void:
 		elif car.pilot == "traffic":
 			if game.sandbox.chaos>0 and absf(car.pos.y)<8:
 				car.velocity = car.forward()*17
-			elif game.sandbox.red and absf(car.pos.y)<8 and absf(absf(wrapf(car.pos.x,-50,50))-40)<1.5:
-				car.velocity = Vector2.ZERO
 			else:
 				steer(car,dt,game.cars,_street_speed(car,10.2),true,near_cars(car.pos),game.island)
 	# Stagger distant, undisturbed walkers. Keep accumulated time and always

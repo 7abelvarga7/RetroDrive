@@ -1,6 +1,8 @@
 extends RefCounted
 
 const TEXT: Dictionary = {
+	"F4  CAMERA": "F4  NÉZET",
+	"L3  CAMERA": "L3  NÉZET",
 	"STAND UP": "FELÁLLÁS",
 	"UP  BUS": "FEL  BUSZ",
 	"EXIT VEHICLE FOR BUS": "A BUSZHOZ SZÁLLJ KI",

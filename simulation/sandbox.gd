@@ -30,14 +30,11 @@ var release := false
 var response: Car
 var assistance := {}
 var timer := 0.0
-var signals: Array[MeshInstance3D] = []
 var chaos := 0.0
 var hack_delay := 0.0
 var chopper: Car
 var rappel := 0.0
 var id_car: Car
-var signal_clock := 0.0
-var red := false
 
 func _init() -> void:
 	for row: Dictionary in gear:
@@ -50,13 +47,6 @@ func setup(g: Node) -> void:
 	spike.mesh = m.build(g.fleet.material)
 	spike.hide()
 	g.scene.add_child(spike)
-	for x in g.Island.CROSS:
-		var signal_light := MeshInstance3D.new()
-		signal_light.position = Vector3(x+5,3,8)
-		signal_light.mesh = g.effects.cube(Color("68ea95"))
-		signal_light.scale = Vector3(0.44,0.65,0.44)
-		g.scene.add_child(signal_light)
-		signals.append(signal_light)
 	for p: Vector2 in ATMS+[PANEL]:
 		m = Geometry.new()
 		m.box(Vector3.UP,Vector3(1.12,2,0.8),Color("263357"))
@@ -312,11 +302,6 @@ func update(g: Node,dt: float) -> void:
 		if get(key)>0: set(key,maxf(0,get(key)-dt))
 	police(g,dt)
 	if prison and not release: g.pos = g.pos.clamp(Vector2(468,-1170),Vector2(584,-1030))
-	signal_clock += dt
-	var stop := fmod(signal_clock,12)>8 and chaos<=0
-	if stop!=red:
-		red = stop
-		for lamp in signals: lamp.mesh = g.effects.cube(Color("ff4050") if red else Color("54ffbc"))
 	respond(g,dt)
 	for i in range(fires.size()-1,-1,-1):
 		var fire := fires[i]

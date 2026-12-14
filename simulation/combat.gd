@@ -27,16 +27,18 @@ func update(game: Node,dt: float) -> void:
 	cooldown = maxf(0,cooldown-dt)
 	marker = maxf(0,marker-dt)
 	var pressed: bool = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (not game.riding and game.pad.trigger(true)>0.22)
-	aiming = not game.riding and (pressed or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or game.pad.stick(true)!=Vector2.ZERO or game.pad.trigger(false)>0.22)
+	aiming = not game.riding and (pressed or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or (not game.view.active and game.pad.stick(true)!=Vector2.ZERO) or game.pad.trigger(false)>0.22)
 	var trigger: bool = pressed and (not held or catalog[slot].mode == "auto")
 	held = pressed
 	if not aiming:
 		return
-	var mouse: Vector2 = game.pad.pointer(game)
-	var origin: Vector3 = game.camera.project_ray_origin(mouse)
-	var ray: Vector3 = game.camera.project_ray_normal(mouse)
-	var point: Vector3 = origin+ray*((game.ground(game.pos).y+1.02-origin.y)/ray.y)
-	var dir: Vector2 = game.pos.direction_to(Vector2(point.x,point.z))
+	var dir: Vector2 = game.facing
+	if not game.view.active:
+		var mouse: Vector2 = game.pad.pointer(game)
+		var origin: Vector3 = game.camera.project_ray_origin(mouse)
+		var ray: Vector3 = game.camera.project_ray_normal(mouse)
+		var point: Vector3 = origin+ray*((game.ground(game.pos).y+1.02-origin.y)/ray.y)
+		dir = game.pos.direction_to(Vector2(point.x,point.z))
 	game.facing = dir
 	if cooldown <= 0 and trigger:
 		strike(game,dir)

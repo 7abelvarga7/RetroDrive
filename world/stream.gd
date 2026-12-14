@@ -164,6 +164,7 @@ class Job:
 			if kind in Foliage.TREES:
 				clearance = Foliage.setback(kind,Foliage.HEIGHTS[kind]*row[1])
 				if not Regions.neighborhoods.canopy_clear(p,clearance): continue
+			elif not Regions.neighborhoods.driveway_clear(p): continue
 			var inside := false
 			for plot: Rect2 in plots:
 				if plot.grow(clearance).has_point(p):

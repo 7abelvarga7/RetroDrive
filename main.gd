@@ -32,6 +32,7 @@ const STEP := 1.0/15.0
 @onready var pixels: SubViewport = $Pixels
 var scene := Node3D.new()
 var camera := Camera3D.new()
+var view := preload("res://world/perspective.gd").new()
 var sun := DirectionalLight3D.new()
 var ink := ShaderMaterial.new()
 var fleet := Fleet.new()
@@ -99,6 +100,7 @@ func _ready() -> void:
 	scene.add_child(effects)
 	add_child(audio)
 	_setup_camera()
+	view.setup(self)
 	people.catalog = fleet.catalog
 	_build()
 	daylight.setup(self)
@@ -244,6 +246,9 @@ func end_run(result: String) -> void:
 	outcome = result
 	audio.motor(false,0)
 	ink.set_shader_parameter("monochrome",true)
+	daylight.pools.hide()
+	daylight.beams.hide()
+	for cone in weather.cones: cone.hide()
 	hud.queue_redraw()
 
 func restart() -> void:
@@ -278,6 +283,10 @@ static func ground(at: Vector2) -> Vector3:
 	return Vector3(at.x,Terrain.floor_level(at),at.y)
 
 func follow(dt: float) -> void:
+	if view.active:
+		shake = move_toward(shake,0,15*dt)
+		view.follow(self,dt)
+		return
 	var target := ground(pos)+Vector3.UP*(8.5 if stream.aboard else 0.0)
 	if on_flyover and not riding: target.y = Terrain.flyover(pos)
 	if layers.roof.is_finite(): target.y = regions.TERRACE
@@ -288,12 +297,12 @@ func follow(dt: float) -> void:
 		target += Vector3(riding.velocity.x,0,riding.velocity.y)*0.32+Vector3.UP*riding.altitude*0.54
 	focus = focus.lerp(target,1-exp(-dt*8))
 	var basis := camera.transform.basis
-	var view := basis.inverse()*focus
+	var local_focus := basis.inverse()*focus
 	shake = move_toward(shake,0,15*dt)
 	var step := 1.0/layers.zoom
-	view.x = roundf(view.x/step+randf_range(-shake,shake))*step
-	view.y = roundf(view.y/step+randf_range(-shake,shake))*step
-	camera.position = basis*(view+Vector3(0,0,340 if layers.tall else 88))
+	local_focus.x = roundf(local_focus.x/step+randf_range(-shake,shake))*step
+	local_focus.y = roundf(local_focus.y/step+randf_range(-shake,shake))*step
+	camera.position = basis*(local_focus+Vector3(0,0,340 if layers.tall else 88))
 
 func goal() -> Vector2:
 	if sandbox.prison: return sandbox.EXIT if sandbox.release else sandbox.PANEL
@@ -315,6 +324,9 @@ func _input(event: InputEvent) -> void:
 	if settings.running: return
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		pad.handle(self,event)
+		return
+	if event is InputEventMouseMotion and view.free_look(self):
+		if view.captured: view.motion += event.screen_relative
 		return
 	if pad.active and ((event is InputEventKey or event is InputEventMouseButton) and event.pressed or event is InputEventMouseMotion and event.relative.length()>2):
 		pad.reset(self)
@@ -378,6 +390,9 @@ func route_input(event: InputEvent) -> void:
 			if event.keycode == KEY_V and event.pressed: life.filter = (life.filter+1)%3
 			if event.keycode == KEY_SPACE and event.pressed:
 				hud.map.atlas = not hud.map.atlas
+			return
+		if event.keycode==KEY_F4 and event.pressed and not combat.wheel:
+			view.toggle(self)
 			return
 		if event.pressed and event.keycode==KEY_F5 and progress.enabled:
 			missions.notify(self,"GAME SAVED")
@@ -624,6 +639,7 @@ func running() -> bool:
 
 func _physics_process(dt: float) -> void:
 	if not settings.running: pad.tick(self,dt)
+	if view.requested or view.active: view.sync_mode(self)
 	hud.queue_redraw()
 	if motor_pool.shop and riding:
 		motor_pool.preview(self,dt)
@@ -639,10 +655,11 @@ func _physics_process(dt: float) -> void:
 	clock += dt
 	progress.update(self,dt)
 	audio.tune(self)
+	if view.active and view.focused: view.look(self,dt)
 	if life.inside!="":
 		_cancel_entry()
-		var walk := _motion(false).limit_length().rotated(-PI/4)
-		if walk!=Vector2.ZERO: facing = walk.normalized()
+		var walk := view.walk(_motion(false))
+		if walk!=Vector2.ZERO and not view.active: facing = walk.normalized()
 		pos = life.ROOM+(pos-life.ROOM+walk*dt*4).clamp(Vector2(-8,-1.65),Vector2(8,6))
 		People.pose(player,pos,facing,walk.length()*4,clock)
 		follow(dt)
@@ -674,11 +691,11 @@ func _physics_process(dt: float) -> void:
 		var lift := -pad.stick(true).y if pad.active else axis(KEY_SHIFT,KEY_CTRL)
 		riding.drive(dt,-input.y*(1+bonus),input.x,not riding.flying and braking(),lift,running())
 	elif not stream.aboard:
-		var walk := input.limit_length().rotated(-PI/4)
+		var walk := view.walk(input)
 		var speed := 6.6 if running() else 3.6
 		if knocked_down > 0:
 			walk = Vector2.ZERO
-		if walk != Vector2.ZERO and not combat.aiming:
+		if walk != Vector2.ZERO and not combat.aiming and not view.active:
 			facing = walk.normalized()
 		speed *= 1+float(life.heroes[life.current].skills[2])*0.0015
 		if sandbox.crouch: speed *= 0.52
@@ -879,6 +896,7 @@ func _notification(what: int) -> void:
 		story.save()
 
 func _exit_tree() -> void:
+	view.release()
 	# Release instance references while the 4.3 dummy renderer still owns mesh storage.
 	if DisplayServer.get_name()=="headless":
 		for node: MeshInstance3D in scene.find_children("*","MeshInstance3D",true,false):

@@ -123,6 +123,7 @@ func update(g: Node,dt: float) -> void:
 		if spray.life<=0: sprays.remove_at(i)
 
 func project(g: Node) -> void:
+	if g.view.active: return
 	g.camera.size = 360/zoom
 	g.camera.far = 720 if tall else 180
 	g.ink.set_shader_parameter("range_z",g.camera.far-0.1)

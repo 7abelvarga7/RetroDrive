@@ -42,10 +42,13 @@ func setup(game: Node) -> void:
 	shape.bottom_radius = 1.0
 	shape.height = 1.0
 	shape.radial_segments = 10
+	shape.cap_top = false
+	shape.cap_bottom = false
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(1,0.83,0.54,0.17)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	# The ink screen copy runs at 100. Draw this depth-tested mist after it.
 	mat.render_priority = 101
@@ -55,13 +58,14 @@ func setup(game: Node) -> void:
 	wash.width = 8
 	wash.height = 32
 	wash.gradient = gradient
-	wash.fill_to = Vector2.DOWN
+	wash.fill_to = Vector2(0,0.86)
 	mat.albedo_texture = wash
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	shape.material = mat
 	for lamp: SpotLight3D in game.daylight.headlights:
 		var beam := MeshInstance3D.new()
 		beam.mesh = shape
+		beam.material_override = mat.duplicate()
 		beam.position.z = -0.5
 		beam.rotation.x = PI/2
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -96,6 +100,9 @@ func lamps(game: Node,t: float) -> void:
 	for car: Car in game.cars:
 		var d: float = car.pos.distance_squared_to(game.pos)
 		if d>1764 or car.wreck or car.flying or not car.visible: continue
+		# Keep the projected road light but never draw the exterior bulbs
+		# in front of the driver or a floating light bar inside the cab.
+		if game.view.active and car==game.riding: continue
 		var spec: Dictionary = game.fleet.registry[car.kind]
 		var urgent: bool = car.kind in ["cruiser","swat"] or spec.get("beacon",false)
 		if urgent and not car.pilot.is_empty():
@@ -187,4 +194,4 @@ func draw(hud: Control,time: float) -> void:
 	for i in int(116*rain):
 		var start := Vector2(fposmod(i*197-time*95,640),fposmod(i*53+time*(175+i%5*35),360)).floor()
 		hud.draw_line(start,start+Vector2(-2,5),Color(0.7,0.82,1,0.48))
-	if flash>0: hud.draw_rect(Rect2(0,0,640,360),Color(0.95,0.96,1,flash*0.44))
+	if flash>0: hud.draw_rect(Rect2(0,0,640,360),Color(0.95,0.96,1,flash*0.115))

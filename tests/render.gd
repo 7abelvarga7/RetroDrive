@@ -74,8 +74,46 @@ func run() -> void:
 	game.free()
 	await story_views()
 	await regional_views()
+	await first_person_views()
 	await create_timer(0.4).timeout
 	quit(1 if failed else 0)
+
+func first_person_views() -> void:
+	var g: Game = Scene.instantiate()
+	g.story.save_path = ""
+	g.testing = true
+	root.add_child(g)
+	g.set_physics_process(false)
+	g.pos = Vector2(-22,9.3)
+	g.facing = Vector2.RIGHT
+	g.People.pose(g.player,g.pos,g.facing,0,0)
+	g.view.toggle(g)
+	await capture(g,"first_promenade")
+	g.daylight.seconds = 1150
+	g.weather.rain = 1
+	g.weather.mode = 2
+	g.weather.update(g,0.01)
+	for kind in ["solace","scooter","metro"]:
+		var car := g.spawn(kind,Vector2(-30,2.1),-PI/2)
+		g.story._seat(g,car)
+		g.weather.lamps(g,0.1)
+		await capture(g,"first_"+kind)
+		g.leave()
+		car.hide()
+	g.daylight.seconds = 520
+	g.weather.rain = 0
+	g.weather.mode = 1
+	g.weather.update(g,0.01)
+	g.stream.aboard = true
+	g.pos = Vector2(g.stream.rail.position.x,g.stream.rail.position.z)
+	await capture(g,"first_train")
+	g.stream.aboard = false
+	g.life.enter(g,"SAFEHOUSE")
+	g.People.pose(g.player,g.pos,g.facing,0,0)
+	await capture(g,"first_room")
+	g.view.toggle(g)
+	await capture(g,"room_return")
+	g.free()
 
 func capture(game: Game,view: String) -> void:
 	game.stream.focus(game.pos,true,2 if game.layers.tall else 1)

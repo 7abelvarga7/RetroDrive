@@ -43,6 +43,7 @@ func movement(driving: bool) -> Vector2:
 	return v
 
 func pointer(g: Node) -> Vector2:
+	if g.view.active and not g.combat.wheel: return Vector2(320,180)
 	if not active: return g.pixels.get_mouse_position()
 	if g.combat.wheel: return Vector2(320,180)+stick(true)*105
 	var dir := stick(true).normalized()
@@ -128,7 +129,8 @@ func handle(g: Node,event: InputEvent) -> void:
 		JOY_BUTTON_DPAD_LEFT: _send(g,KEY_V if g.life.inside!="" else KEY_H)
 		JOY_BUTTON_DPAD_RIGHT: _send(g,KEY_B if g.sandbox.prison else KEY_G)
 		JOY_BUTTON_RIGHT_STICK: _send(g,KEY_J)
-		JOY_BUTTON_LEFT_STICK: _send(g,KEY_C)
+		JOY_BUTTON_LEFT_STICK: _send(g,KEY_F4)
+		JOY_BUTTON_RIGHT_SHOULDER: _send(g,KEY_C)
 		JOY_BUTTON_A:
 			if g.riding: _send(g,KEY_SPACE)
 		JOY_BUTTON_Y:

@@ -208,6 +208,7 @@ func run() -> void:
 	preload("res://tests/city.gd").new().impact(game,check)
 	game.free()
 	player_controls()
+	perspective_controls()
 	story_arc()
 	sandbox_checks()
 	print("Regional mission checks")
@@ -315,6 +316,127 @@ func finish_lines(world: Game) -> void:
 		press(world,KEY_ENTER)
 	check(false,"stuck dialogue")
 
+func perspective_controls() -> void:
+	var g: Game = Scene.instantiate()
+	g.story.save_path = ""
+	root.add_child(g)
+	g.set_physics_process(false)
+	var dt := 1.0/60
+	g.pos = Vector2(80,0)
+	g.facing = Vector2.UP
+	g._physics_process(dt)
+	pad_button(g,JOY_BUTTON_LEFT_STICK,true)
+	pad_button(g,JOY_BUTTON_LEFT_STICK,true)
+	pad_button(g,JOY_BUTTON_LEFT_STICK,false)
+	check(g.view.active and not g.sandbox.crouch and g.camera.projection==Camera3D.PROJECTION_PERSPECTIVE,"L3 toggles exactly once")
+	check(not g.People.rig_for(g.player).visible and g.camera.position.y>1.35,"first person eye above pavement without clipping head")
+	var start := g.pos
+	pad_axis(g,JOY_AXIS_RIGHT_X,1)
+	for i in 21: g._physics_process(dt)
+	pad_axis(g,JOY_AXIS_RIGHT_X,0)
+	check(g.view.forward().x>0.72 and g.pos.is_equal_approx(start),"turn head without walking")
+	check(g.view.forward().rotated(g.hud.map.bearing()).is_equal_approx(Vector2.UP),"first person minimap bearing")
+	pad_axis(g,JOY_AXIS_LEFT_Y,-1)
+	for i in 9: g._physics_process(dt)
+	pad_axis(g,JOY_AXIS_LEFT_Y,0)
+	check(start.direction_to(g.pos).dot(g.view.forward())>0.99,"walk relative to eye")
+	tap(g,JOY_BUTTON_RIGHT_SHOULDER)
+	for i in 8: g._physics_process(dt)
+	check(g.sandbox.crouch and g.view.eye<1.34,"RB crouch lowers eye")
+	tap(g,JOY_BUTTON_START)
+	check(not g.view.free_look(g),"pause frees cursor")
+	tap(g,JOY_BUTTON_B)
+	var at := Vector2(87,-4)
+	var van := g.spawn("van",at,PI/2)
+	var mask := van.layers
+	g.pos = at+Vector2(0,van.radius+0.75)
+	tap(g,JOY_BUTTON_Y)
+	g._physics_process(dt)
+	check(g.riding==van and g.view.cabin.visible and not g.sandbox.crouch,"first person Y enters van")
+	check(g.view.forward().dot(van.forward())>0.999 and van.visible and van.layers&g.camera.cull_mask==0,"view along chassis, gameplay car remains visible")
+	pad_axis(g,JOY_AXIS_LEFT_X,0.85)
+	g._physics_process(dt)
+	pad_axis(g,JOY_AXIS_LEFT_X,0)
+	check(g.view.cabin.steering>0 and is_instance_valid(g.view.cabin.shell.mesh),"steer in cockpit")
+	tap(g,JOY_BUTTON_LEFT_STICK)
+	check(g.camera.projection==Camera3D.PROJECTION_ORTHOGONAL and not g.view.cabin.visible and van.layers==mask and g.riding==van,"switch while driving restores body")
+	press(g,KEY_F4)
+	press(g,KEY_E)
+	g._physics_process(dt)
+	check(not g.riding and g.view.active and van.layers==mask and not g.view.mounted,"keyboard exit in first person")
+	for kind in ["scooter","metro","seaplane","speedboat"]:
+		var car := g.spawn(kind,at,0.0)
+		g.story._seat(g,car)
+		check(g.view.cabin.bars==(kind=="scooter") and g.view.cabin.visible and g.camera.position.is_finite(),"cab of "+kind)
+		car.pilot = ""
+		g.riding = null
+	g.stream.aboard = true
+	g.follow(dt)
+	check(g.view.cabin.train and g.camera.position.y>9,"train forward view")
+	g.stream.aboard = false
+	g.player.show()
+	g.life.enter(g,"SAFEHOUSE")
+	g._physics_process(dt)
+	check(g.life.enclosure.is_visible_in_tree() and g.view.forward().y< -0.99,"first person interior faces counter")
+	g.life.exit_room(g)
+	g._physics_process(dt)
+	press(g,KEY_F4)
+	check(not g.view.active and g.People.rig_for(g.player).visible and not g.life.enclosure.visible,"return to isometric on foot")
+	check(is_equal_approx(g.camera.size,360/g.layers.zoom) and g.camera.far==180,"restore pixel projection")
+	street_regressions(g)
+	g.free()
+
+func street_regressions(g: Game) -> void:
+	var layout := g.regions.neighborhoods
+	var skipped := 0
+	var tested := 0
+	for rows: Array in layout.parking.values():
+		for row: Array in rows:
+			var axis := Vector2(sin(row[1]),cos(row[1]))
+			for d: float in [-2.6,0,2.6]:
+				if layout.canopy_clear(row[0]+axis*d,0.1): skipped+=1
+				tested+=1
+	check(tested>=4200 and skipped==0,"tree exclusions at bumper, seat and trunk of each driveway")
+	var signals := g.traffic.junctions
+	signals.tick(2)
+	var bus := g.spawn("metro",Vector2(-50,-6),PI/2)
+	var half := bus.radius+bus.half_axis
+	bus.pos.x -= 4.5+2.86+half
+	bus.sync()
+	var other := g.spawn("taxi",Vector2(-36,-6),PI/2)
+	var cars: Array[Game.Car] = [bus,other]
+	g.traffic.index_cars(cars)
+	check(signals.cap(bus,9.0,g.traffic)<0.01,"bus waits on green for tail clearance")
+	other.pos.y = -2
+	g.traffic.index_cars(cars)
+	check(signals.cap(bus,9.0,g.traffic)==9.0,"adjacent queue does not block an open lane")
+	other.heading = 0
+	other.pos = Vector2(-50,-6)
+	g.traffic.index_cars(cars)
+	check(signals.cap(bus,9.0,g.traffic)<0.01,"wait for cross traffic on green")
+	bus.pos.x+=4.0
+	check(signals.cap(bus,9.0,g.traffic)==9.0,"never stop a committed bus at a line behind it")
+	g.pos = Vector2(1,-6)
+	var lights := g.daylight
+	lights.seconds = 0
+	lights.rate = 0
+	lights.refresh = 0
+	lights.update(g,1.0)
+	var batch := lights.pools.multimesh
+	check(lights.pools.visible and batch.visible_instance_count>lights.lamps.size(),"night pools independent of dynamic light slots")
+	var first := batch.get_instance_transform(0)
+	g.pos.x += 24
+	lights.update(g,0.4)
+	check(first==batch.get_instance_transform(0),"moving past another lamp keeps pool fixed")
+	g.story._seat(g,bus)
+	for i in 20:
+		lights.align_headlights(g,1.0/60)
+	check(lights.holders[0]==bus and lights.brightness[0]==1 and lights.headlights[0].light_energy>0,"player retains full headlight pair")
+	check(lights.beams.multimesh.visible_instance_count>0,"steady bumper light independent of long throw")
+	lights.seconds = 570
+	lights.update(g,1.0)
+	check(not lights.pools.visible and not lights.beams.visible and not lights.headlights[0].visible,"no daytime lamp residue")
+
 func player_controls() -> void:
 	var g: Game = Scene.instantiate()
 	g.story.save_path = ""
@@ -325,7 +447,7 @@ func player_controls() -> void:
 	for hero in 2:
 		g.pos = Vector2(80,0)
 		if hero==0: press(g,KEY_C)
-		else: tap(g,JOY_BUTTON_LEFT_STICK)
+		else: tap(g,JOY_BUTTON_RIGHT_SHOULDER)
 		pad_axis(g,JOY_AXIS_LEFT_X,0.85)
 		for i in 25: g._physics_process(dt)
 		var rig := g.People.rig_for(g.player)
@@ -340,7 +462,7 @@ func player_controls() -> void:
 				var palm := sk.get_bone_global_pose(sk.find_bone(side+"Hand")).origin.y
 				var foot := sk.get_bone_global_pose(sk.find_bone(side+"Foot")).origin.y
 				check(palm<head-0.3 and absf(foot-0.08)<0.05,"hands down and feet planted "+side+rig.body_name)
-			if low: tap(g,JOY_BUTTON_LEFT_STICK)
+			if low: tap(g,JOY_BUTTON_RIGHT_SHOULDER)
 		if hero==0: g.life.switch(g)
 	var at := Vector2(87,-4)
 	var van := g.spawn("van",at,PI/2)

@@ -72,6 +72,7 @@ func draw(hud: Control) -> void:
 	hud.panel(Rect2(175,56,290,246),Color("22203d"))
 	hud.draw_rect(Rect2(175,56,290,4),Color("55dcc3"))
 	hud.font.text(hud,Vector2(194,77),"KEY LENTO",hud.CREAM,2)
+	hud.font.text(hud,Vector2(349,80),"L3  CAMERA" if hud.game.pad.active else "F4  CAMERA",hud.GOLD)
 	hud.font.text(hud,Vector2(192,103),"PAUSE  /  GRAPHICS + DEBUG",hud.GOLD)
 	hud.font.text(hud,Vector2(320,340),"PSX CHARACTER CREATOR FREE BY HEYHEYTHERE  /  CC BY 4.0",hud.CREAM,1,true)
 	var names := ["RESUME","VSYNC","LIGHT PREVIEW","DAY CYCLE","PROFILER","LANGUAGE","WEATHER"]

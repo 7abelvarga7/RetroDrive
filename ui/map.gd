@@ -79,9 +79,12 @@ func resize_map(big: bool) -> void:
 	clip.position = Vector2(44,27) if big else Vector2(11,267)
 	queue_redraw()
 
+func bearing() -> float:
+	return game.view.yaw if game.view.active else PI/4
+
 func local(p: Vector2) -> Vector2:
 	if large and atlas: return WORLD_CENTER+(p-pan)*SCALE*zoom
-	return CENTER+p if large else (size/2+(p-game.pos).rotated(PI/4)*0.85).round()
+	return CENTER+p if large else (size/2+(p-game.pos).rotated(bearing())*0.85).round()
 
 func navigate(cursor: Vector2,button: int) -> void:
 	if not Rect2(Vector2.ZERO,size).has_point(cursor): return
@@ -164,10 +167,10 @@ func gps_distance() -> float:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("307c89"))
 	if not large:
-		draw_set_transform(size/2,PI/4,Vector2.ONE*0.85)
+		draw_set_transform(size/2,bearing(),Vector2.ONE*0.85)
 	if not large or atlas:
 		if atlas: draw_set_transform(WORLD_CENTER-pan*SCALE*zoom,0,Vector2.ONE*SCALE*zoom)
-		else: draw_set_transform(size/2-game.pos.rotated(PI/4)*0.85,PI/4,Vector2.ONE*0.85)
+		else: draw_set_transform(size/2-game.pos.rotated(bearing())*0.85,bearing(),Vector2.ONE*0.85)
 		draw_texture_rect(chart,Rect2(-Terrain.HALF-Vector2(2,2),Terrain.HALF*2),false)
 		for road: Rect2 in game.regions.streets.roads:
 			if atlas or road.grow(74).has_point(game.pos): draw_rect(road,Color("5b5266"))
@@ -231,8 +234,9 @@ func _draw() -> void:
 		draw_circle(pt,3,GOLD)
 	var player := local(game.pos)
 	var dir: Vector2 = game.riding.forward() if game.riding else game.facing
+	if game.stream.aboard: dir = Vector2.from_angle(PI/2-game.stream.rail.rotation.y)
 	if not large:
-		dir = dir.rotated(PI/4)
+		dir = dir.rotated(bearing())
 	draw_circle(player,5,INK)
 	draw_colored_polygon(PackedVector2Array([player+dir*6,player-dir*3+dir.orthogonal()*3,player-dir*3-dir.orthogonal()*3]),Color.WHITE)
 	draw_rect(Rect2(Vector2.ZERO,size),INK,false,4)

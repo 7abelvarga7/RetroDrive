@@ -101,20 +101,45 @@ func tick(clock: float) -> void:
 			lamps.multimesh.set_instance_transform(idx,Transform3D(Basis.from_scale(size),points[i]+Vector3.UP*(1-j)*0.37))
 			lamps.multimesh.set_instance_color(idx,[RED,AMBER,GREEN][j] if j==aspect(time,axis) else OFF)
 
-func cap(car: Node,speed: float) -> float:
+# Reserve enough space beyond the far crosswalk to clear the tail,
+# measured in the incoming lane so an adjacent queue does not block it.
+static func exit_blocked(car: Node,center: Vector2,f: Vector2,half: float,nearby: Array) -> bool:
+	var far_edge := half+2.86
+	var room: float = far_edge+2*(car.half_axis+car.radius)+1.2
+	for other: Node in nearby:
+		if other==car or not other.visible or absf(other.position.y-car.position.y)>2.3: continue
+		var d: Vector2 = other.pos-center
+		var axis: Vector2 = other.forward()
+		var cross_span: float = other.radius+other.half_axis*absf(axis.cross(f))
+		var along: float = other.radius+other.half_axis*absf(axis.dot(f))
+		var ahead := d.dot(f)
+		if ahead+along<=-far_edge or ahead-along>=room: continue
+		if absf((other.pos-car.pos).cross(f))>car.radius+cross_span+0.28: continue
+		if absf(axis.dot(f))<0.66:
+			# Cross traffic still clearing after the previous green.
+			if absf(ahead)<half+along: return true
+		elif axis.dot(f)>0.0 and other.velocity.dot(f)<2.4:
+			return true
+	return false
+
+func cap(car: Node,speed: float,traffic: RefCounted = null) -> float:
 	var f: Vector2 = car.forward()
 	var horizontal := absf(f.x)>0.91
 	if not horizontal and absf(f.y)<0.91: return speed
 	var light := aspect(time,horizontal)
-	if light==2: return speed
+	if light==2 and not traffic: return speed
 	for p in centers:
 		var delta: Vector2 = p-car.pos
 		if delta.length_squared()>1156 or not approach(p,f): continue
 		var half := road_half(p)
 		if absf(delta.cross(f))>(half.y if horizontal else half.x)+0.6: continue
-		var gap: float = delta.dot(f)-(half.x if horizontal else half.y)-car.half_axis-car.radius-2.86
+		var extent := half.x if horizontal else half.y
+		var gap: float = delta.dot(f)-extent-car.half_axis-car.radius-2.86
 		if gap< -0.9: continue
-		if light==1 and gap<car.velocity.length_squared()/26: return speed
+		if light==2:
+			if gap>16: continue
+			if not exit_blocked(car,p,f,extent,traffic.near_cars(p+f*extent)): continue
+		elif light==1 and gap<car.velocity.length_squared()/26: return speed
 		return minf(speed,sqrt(15*maxf(0,gap)))
 	return speed
 

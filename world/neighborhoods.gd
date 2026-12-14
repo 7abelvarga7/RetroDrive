@@ -10,6 +10,7 @@ var signs := {}
 var clearances := {}
 var walls := {}
 var roofs := {}
+var drives := {}
 
 func _roof(bounds: Rect2) -> void:
 	var low := Vector2i((bounds.grow(8).position/32).floor())
@@ -20,7 +21,15 @@ func _roof(bounds: Rect2) -> void:
 			if not roofs.has(cell): roofs[cell] = []
 			roofs[cell].append(bounds)
 
+# Index the full driveway up to the pavement across cell boundaries.
+# Reject both the visible tree and its collider before a cell is baked.
+func driveway_clear(p: Vector2) -> bool:
+	for row: Array in drives.get(Vector2i((p/32).floor()),[]):
+		if row[1].has_point(row[0]*p): return false
+	return true
+
 func canopy_clear(p: Vector2,margin: float) -> bool:
+	if not driveway_clear(p): return false
 	for rect: Rect2 in roofs.get(Vector2i((p/32).floor()),[]):
 		var at := p
 		var wall := rect
@@ -183,6 +192,16 @@ func _lot(p: Vector2,out: Vector2,half: float,serial: int,highway: bool) -> void
 		var cell := _key(bay)
 		if not parking.has(cell): parking[cell] = []
 		parking[cell].append([bay,angle,serial,biome,frame*Vector2(-4.25,11.6)])
+		var drive := Rect2(1.84,4.57,4.12,6.9) if shop else Rect2(3.69,0.14,4.12,11.33)
+		var area: Rect2 = frame*drive
+		var low := Vector2i((area.position/32).floor())
+		var high := Vector2i((area.end/32).floor())
+		var row := [frame.affine_inverse(),drive]
+		for x in range(low.x,high.x+1):
+			for z in range(low.y,high.y+1):
+				var slot := Vector2i(x,z)
+				if not drives.has(slot): drives[slot] = []
+				drives[slot].append(row)
 	count+=1
 
 func bake(key: Vector2i,g: Geometry,poses: Array) -> void:

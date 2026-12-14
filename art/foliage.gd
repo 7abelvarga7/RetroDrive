@@ -77,9 +77,22 @@ func region_batch(key: Vector2i,plants: Dictionary) -> MultiMesh:
 			i += 1
 	return multi
 
+func set_eye(enabled: bool,at: Vector3) -> void:
+	var eye := Vector3(at.x,1 if enabled else 0,at.z)
+	if atlas_mesh: atlas_mesh.material.set_shader_parameter("eye",eye)
+	for quad: QuadMesh in meshes.values(): quad.material.set_shader_parameter("eye",eye)
+
 func set_wind(speed: float) -> void:
 	if atlas_mesh: atlas_mesh.material.set_shader_parameter("wind",speed)
 	for quad: QuadMesh in meshes.values(): quad.material.set_shader_parameter("wind",speed)
+
+static func parking_clear(p: Vector2,bays: Array) -> bool:
+	for bay: Dictionary in bays:
+		var off: Vector2 = p-bay.p
+		if off.length_squared()>64: continue
+		var axis := Vector2(sin(bay.angle),cos(bay.angle))
+		if absf(off.cross(axis))<2.06 and absf(off.dot(axis))<3.5: return false
+	return true
 
 func bake(root: Node3D) -> void:
 	for cell: Vector2i in groups:
@@ -90,6 +103,9 @@ func bake(root: Node3D) -> void:
 					var pose: Transform3D = poses[i]
 					var foot := pose.origin-pose.basis.y*0.5
 					var p := Vector2(foot.x,foot.z)
+					if not parking_clear(p,root.parking):
+						poses.remove_at(i)
+						continue
 					var margin := setback(kind,pose.basis.x.length())
 					for wall: Rect2 in root.cells.get(Vector2i((p/16).floor()),[]):
 						if minf(wall.size.x,wall.size.y)<3.0: continue

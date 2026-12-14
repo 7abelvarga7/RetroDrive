@@ -175,6 +175,7 @@ func bake(key: Vector2i,g: Geometry,poses: Array) -> void:
 			var edge := p+normal*half
 			if on_grid(edge,1.8,id) or Terrain.road_distance(edge)<8.3: continue
 			if bridge:
+				_paint(g,edge-normal*0.36,t,y+0.008,length,0.13,CREAM)
 				var a := Vector3(edge.x,0,edge.y)
 				var along := Vector3(t.x,0,t.y)
 				g.box(a-Vector3.UP*0.15,along*length+Vector3(0.25,0.38,0.25),Color("71677b"))
