@@ -444,7 +444,7 @@ func route_input(event: InputEvent) -> void:
 		if event.keycode == KEY_E: interact()
 
 # Use the same capsule as foot contact, including both ends of long vehicles.
-# A small facing bias resolves close pairs without selecting a distant car.
+# Between two parked cars, let the player turn to choose a nearby door.
 func nearest(extra := 0.0) -> Car:
 	if layers.roof.is_finite() or stream.aboard: return null
 	var best := INF
@@ -470,7 +470,10 @@ func nearest(extra := 0.0) -> Car:
 			if not car.upper_deck and gap>0.35 and not clear_path(pos,pos+toward.normalized()*gap): continue
 		if story and story.beat==Story.Beat.PICKUP and car==story.pickup and delta.length_squared()<3.85*3.85:
 			return car
-		var score := gap-0.28*facing.dot(toward.normalized())
+		var alignment := facing.dot(toward.normalized())
+		var score := gap-0.28*alignment
+		if gap<=1.8 and alignment>=0.7 and not car.flying and car.category!="boat":
+			score -= 1.0
 		if score<best:
 			best = score
 			found = car

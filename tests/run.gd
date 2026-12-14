@@ -365,6 +365,9 @@ func player_controls() -> void:
 	check(g.nearest()==van,"look toward van between cars")
 	g.facing = Vector2.DOWN
 	check(g.nearest()==other,"look toward taxi between cars")
+	other.pos = g.pos+Vector2(0,other.radius+0.42)
+	g.facing = Vector2.UP
+	check(g.nearest()==van,"choose the door ahead with another car immediately behind")
 	other.hide()
 	g.pos = at+Vector2(0,van.radius+g.ENTRY_REACH+0.3)
 	press(g,KEY_E)
