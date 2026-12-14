@@ -99,6 +99,8 @@ func switch(g: Node) -> void:
 	g.sandbox.armor = int(hero.armor)
 	g.sandbox.disguise = ""
 	g.knocked_down = 0
+	g._cancel_entry()
+	g.sandbox.crouch = false
 	g.player.show()
 	other.hide()
 	other.set_meta("gesture","")

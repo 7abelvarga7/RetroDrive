@@ -3,6 +3,7 @@ extends "res://assets/characters/psx_creator/character.gd"
 const PALETTE := ["e96572","4cd4be","9d85cb","f4bd54","f7dfba","4e86bc","afebdc"]
 const DENIM := ["223452","3a5479","9a5849","e5c489"]
 var previous := -1.0
+var crouch_blend := 0.0
 const HAIR := ["392734","743d2d","e7ab55","362539","663d2c","a84835"]
 const COMPLEXION := ["fff1d8","d29a79","a76e5e","ffcfae","916056","ffedde"]
 
@@ -141,7 +142,7 @@ func _exit_tree() -> void:
 			var old := part.mesh
 			if old: part.mesh = null
 
-func animate(direction: Vector2,speed: float,clock: float,action: String,aiming := false) -> void:
+func animate(direction: Vector2,speed: float,clock: float,action: String,aiming := false,crouching := false) -> void:
 	var dt := clampf(clock-previous,0,0.1)
 	if direction.length_squared()>0.0001:
 		var angle := atan2(direction.x,direction.y)
@@ -158,6 +159,11 @@ func animate(direction: Vector2,speed: float,clock: float,action: String,aiming 
 	if action=="walk": rate = clampf(speed/1.55,0.75,1.55)
 	if action=="run": rate = clampf(speed/5.1,0.8,1.4)
 	player.advance(dt*rate)
+	if action in ["idle","walk","run"]:
+		crouch_blend = move_toward(crouch_blend,float(crouching),dt*5.5)
+		if crouch_blend>0: _crouch(smoothstep(0,1,crouch_blend))
+	else:
+		crouch_blend = 0.0
 	if aiming:
 		for side in ["Left","Right"]:
 			var arm := skeleton.find_bone(side+"Arm")
@@ -168,8 +174,7 @@ func animate(direction: Vector2,speed: float,clock: float,action: String,aiming 
 			pose.basis = Basis(Quaternion(delta.normalized(),Vector3.BACK))*pose.basis
 			skeleton.set_bone_global_pose(arm,pose)
 
-# Work in the rig's local space. Keep both bone lengths from the seated
-# animation and solve the elbow towards the outside of each arm.
+# All limb targets and bend directions use the skeleton's local space.
 func _turn(index: int,axis: Vector3,toward: Vector3) -> void:
 	var pose := skeleton.get_bone_global_pose(index)
 	pose.basis = Basis(Quaternion(axis.normalized(),toward.normalized()))*pose.basis
@@ -191,17 +196,56 @@ func drive_pose(grip: Vector3,straddle: bool) -> void:
 		var arm := skeleton.find_bone(prefix+"Arm")
 		var elbow := skeleton.find_bone(prefix+"ForeArm")
 		var hand := skeleton.find_bone(prefix+"Hand")
-		var a := skeleton.get_bone_global_pose(arm).origin
-		var b := skeleton.get_bone_global_pose(elbow).origin
-		var c := skeleton.get_bone_global_pose(hand).origin
 		var target := Vector3(side*grip.x,grip.y,grip.z)/scale
-		var u := a.distance_to(b)
-		var v := b.distance_to(c)
-		var direction := a.direction_to(target)
-		var length := clampf(a.distance_to(target),absf(u-v)+0.001,u+v-0.001)
-		var along := (u*u-v*v+length*length)/(2*length)
-		var out := Vector3(side*0.4,-1,0).slide(direction).normalized()
-		var joint := direction*along+out*sqrt(maxf(0,u*u-along*along))
-		_turn(arm,b-a,joint)
-		var forearm := skeleton.get_bone_global_pose(hand).origin-a-joint
-		_turn(elbow,forearm,direction*length-joint)
+		_reach(arm,elbow,hand,target,Vector3(side*0.4,-1,0))
+
+# Keep the relaxed upper body of the current gait. Lower the pelvis and
+# bend each knee towards the toes without sliding either animated foot.
+func _crouch(weight: float) -> void:
+	var hips := skeleton.find_bone("Hips")
+	var pelvis := skeleton.get_bone_global_pose(hips)
+	var shift := Vector3(0,-0.22,-0.115)*weight
+	pelvis.origin += shift
+	skeleton.set_bone_global_pose(hips,pelvis)
+	var spine := skeleton.find_bone("Spine")
+	var back := skeleton.get_bone_global_pose(spine)
+	back.basis = Basis(Vector3.RIGHT,0.34*weight)*back.basis
+	skeleton.set_bone_global_pose(spine,back)
+	var head := skeleton.find_bone("Head")
+	var gaze := skeleton.get_bone_global_pose(head)
+	gaze.basis = Basis(Vector3.RIGHT,-0.3*weight)*gaze.basis
+	skeleton.set_bone_global_pose(head,gaze)
+	for side: float in [-1,1]:
+		var prefix := "Left" if side>0 else "Right"
+		var thigh := skeleton.find_bone(prefix+"UpLeg")
+		var knee := skeleton.find_bone(prefix+"Leg")
+		var foot := skeleton.find_bone(prefix+"Foot")
+		var ankle := skeleton.get_bone_global_pose(foot)
+		ankle.origin -= shift
+		_reach(thigh,knee,foot,ankle.origin,Vector3(side*0.21,0,1))
+		# Restore the sole's pitch, retaining the solved leg length.
+		ankle.origin = skeleton.get_bone_global_pose(foot).origin
+		skeleton.set_bone_global_pose(foot,ankle)
+		var arm := skeleton.find_bone(prefix+"Arm")
+		var upper := skeleton.get_bone_global_pose(arm)
+		upper.basis = Basis(Vector3.RIGHT,-0.54*weight)*upper.basis
+		skeleton.set_bone_global_pose(arm,upper)
+		var elbow := skeleton.find_bone(prefix+"ForeArm")
+		var forearm := skeleton.get_bone_global_pose(elbow)
+		forearm.basis = Basis(Vector3.RIGHT,-0.79*weight)*forearm.basis
+		skeleton.set_bone_global_pose(elbow,forearm)
+
+func _reach(root: int,middle: int,tip: int,target: Vector3,pole: Vector3) -> void:
+	var a := skeleton.get_bone_global_pose(root).origin
+	var b := skeleton.get_bone_global_pose(middle).origin
+	var c := skeleton.get_bone_global_pose(tip).origin
+	var u := a.distance_to(b)
+	var v := b.distance_to(c)
+	var direction := a.direction_to(target)
+	var length := clampf(a.distance_to(target),absf(u-v)+0.001,u+v-0.001)
+	var along := (u*u-v*v+length*length)/(2*length)
+	var out := pole.slide(direction).normalized()
+	var joint := direction*along+out*sqrt(maxf(0,u*u-along*along))
+	_turn(root,b-a,joint)
+	var end := skeleton.get_bone_global_pose(tip).origin-a-joint
+	_turn(middle,end,direction*length-joint)

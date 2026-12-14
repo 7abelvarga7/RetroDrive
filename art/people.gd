@@ -91,7 +91,7 @@ static func rig_for(sprite: Sprite3D) -> Civilian:
 		rig.configure(sprite.get_meta("catalog"),sprite.get_meta("variant"),sprite.get_meta("role"),sprite.get_meta("style",{}))
 	return rig
 
-static func pose(sprite: Sprite3D, pos: Vector2, direction: Vector2, speed: float, clock: float, aiming := false, fallen := false) -> void:
+static func pose(sprite: Sprite3D, pos: Vector2, direction: Vector2, speed: float, clock: float, aiming := false, fallen := false, crouching := false) -> void:
 	var projected := direction.rotated(PI/4.0) * Vector2(1,0.57735)
 	var column := posmod(roundi(projected.angle()*8/PI),16)
 	var row := 0
@@ -105,7 +105,7 @@ static func pose(sprite: Sprite3D, pos: Vector2, direction: Vector2, speed: floa
 		if not sprite.visible: return
 		var action: String = sprite.get_meta("gesture","")
 		if fallen and action!="hit": action = "death"
-		rig_for(sprite).animate(direction,speed,clock,action,aiming and not fallen)
+		rig_for(sprite).animate(direction,speed,clock,action,aiming and not fallen,crouching and not fallen)
 	else:
 		sprite.position = Vector3(pos.x,0.12+Terrain.floor_level(pos),pos.y)
 

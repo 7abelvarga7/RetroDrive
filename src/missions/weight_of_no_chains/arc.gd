@@ -317,7 +317,10 @@ func _count(bits: int) -> int:
 func near(game: Node) -> bool:
 	if beat == Beat.CROWN: return true
 	if garage_open and game.pos.distance_to(Props.GARAGE) < 4 and not peaceful:
-		return true
+		return game.riding!=null or game.nearest()==null
+	# Don't consume the entry key just to ask the player to bring this car.
+	if beat==Beat.LEDGER and game.pos.distance_to(waypoint())<5.4 and not game.riding and game.nearest():
+		return false
 	if beat == Beat.IMPOUND: return game.pos.distance_to(Props.KEY) < 3
 	return beat in [Beat.LEDGER,Beat.DEACON,Beat.RECKONING,Beat.HANDOFF,Beat.BURN] and game.pos.distance_to(waypoint()) < 5.4
 

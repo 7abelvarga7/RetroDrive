@@ -132,6 +132,9 @@ func status() -> void:
 	if game.riding:
 		name_label = "%s %d%%" % [Language.get_text(game.riding.kind),ceili(game.riding.health)]
 		font.text(self,Vector2(514,78),"%3d KM/H"%roundi(game.riding.velocity.length()*3.6),Color("64e5cb"))
+	elif game.sandbox.crouch and not game.stream.aboard and game.life.inside=="":
+		var button := "LS" if game.pad.active else "C"
+		font.text(self,Vector2(514,78),button+" "+Language.get_text("STAND UP"),Color("64e5cb"))
 	font.text(self,Vector2(629-name_label.length()*6,44),name_label,CREAM,1,false,true)
 	for i in 6:
 		var center := Vector2(547+i*15,62)
@@ -203,7 +206,14 @@ func guide() -> void:
 		var label := "%dM" % roundi(game.pos.distance_to(goal))
 		font.text(self,pt-Vector2(0,14),label,CREAM,1,true,true)
 	var prompt := ""
-	var nearby: Car = game.nearest() if not game.riding else null
+	var can_board: bool = not game.riding and not game.sandbox.prison and game.life.inside=="" and game.motor_pool.air_time<=0 and game.knocked_down<=0 and not (game.story and game.story.peaceful)
+	var nearby: Car = game.nearest() if can_board else null
+	var entry := ""
+	if nearby:
+		if game.story and game.story.beat==game.story.Beat.LEDGER and nearby==game.story.pickup:
+			entry = "E   ENTER YELLOW PICKUP     M   MAP     ESC   PAUSE"
+		else:
+			entry = Language.get_text("E   ENTER %s") % Language.get_text(nearby.kind).to_upper()
 	if game.missions.near(game):
 		prompt = "E   INTERACT"
 	elif game.riding:
@@ -220,12 +230,10 @@ func guide() -> void:
 				var good := landing.distance_to(target)<=7.0
 				draw_arc(pt,6,0,TAU,16,Color("79ff8e") if good else CREAM,1)
 				draw_line(pt-Vector2(3,0),pt+Vector2(3,0),INK,1)
-	elif game.story and game.story.beat == game.story.Beat.LEDGER and game.pos.distance_to(game.story.pickup.pos)<4:
-		prompt = "E   ENTER YELLOW PICKUP     M   MAP     ESC   PAUSE"
+	elif nearby:
+		prompt = entry
 	elif game.story and game.story.beat == game.story.Beat.IMPOUND and not game.story.disabled and not game.story.alarm:
 		prompt = "9  DINER BAGEL    AIM AT THE RED LENS    LEFT CLICK  TOSS"
-	elif nearby:
-		prompt = Language.get_text("E   ENTER %s") % Language.get_text(nearby.kind).to_upper()
 	elif game.clock < 16:
 		prompt = "WASD MOVE    SHIFT RUN    TAB WHEEL    M MAP    ESC PAUSE"
 	for station: Vector2 in game.regions.RAIL:
@@ -252,7 +260,11 @@ func guide() -> void:
 	if game.stream.aboard: prompt = "E   LEAVE MONORAIL"
 	if game.pad.active and prompt.begins_with("9  "):
 		prompt = "LB  BAGEL    RS  AIM    RT  TOSS"
+	var shared := nearby!=null and prompt!=entry
 	prompt = pad_prompt(Language.get_text(prompt))
+	if shared:
+		var direct := Language.get_text("F   ENTER %s") % Language.get_text(nearby.kind).to_upper()
+		prompt += "    "+pad_prompt(direct)
 	if prompt != "":
 		panel(Rect2(313-prompt.length()*3,327,prompt.length()*6+14,19),INK)
 		font.text(self,Vector2(320,333),prompt,CREAM,1,true)

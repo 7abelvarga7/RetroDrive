@@ -116,28 +116,27 @@ func update(game: Node,dt: float) -> void:
 # Use the parcel's actual orientation, rather than its larger axis-aligned bounds.
 static func beam_range(island: Node,origin: Vector2,dir: Vector2) -> float:
 	var reach := 15.0
-	var cell := Vector2i.MAX
-	for step in 5:
-		var key := Vector2i(((origin+dir*step*3.75)/16).floor())
-		if key==cell: continue
-		cell = key
-		for rect: Rect2 in island.cells.get(key,[]):
-			var p := origin
-			var v := dir
-			var box := rect
-			if island.oriented.has(rect):
-				var entry: Array = island.oriented[rect]
-				p = entry[0]*origin
-				v = entry[0].basis_xform(dir)
-				box = entry[1]
-			if minf(box.size.x,box.size.y)<1.5: continue
-			if absf(v.x)<0.00001: v.x = 0.00001
-			if absf(v.y)<0.00001: v.y = 0.00001
-			var a := (box.position-p)/v
-			var b := (box.end-p)/v
-			var start := maxf(minf(a.x,b.x),minf(a.y,b.y))
-			var end := minf(maxf(a.x,b.x),maxf(a.y,b.y))
-			if end>=maxf(start,0): reach = minf(reach,maxf(0.35,start+0.64))
+	# add_wall indexes each solid one 16 m cell past its bounds. Every
+	# facade within a 15 m beam is already in the lamp's own bucket.
+	var key := Vector2i((origin/16).floor())
+	for rect: Rect2 in island.cells.get(key,[]):
+		if origin.distance_squared_to(origin.clamp(rect.position,rect.end))>reach*reach+0.001: continue
+		var p := origin
+		var v := dir
+		var box := rect
+		if island.oriented.has(rect):
+			var entry: Array = island.oriented[rect]
+			p = entry[0]*origin
+			v = entry[0].basis_xform(dir)
+			box = entry[1]
+		if minf(box.size.x,box.size.y)<1.5: continue
+		if absf(v.x)<0.00001: v.x = 0.00001
+		if absf(v.y)<0.00001: v.y = 0.00001
+		var a := (box.position-p)/v
+		var b := (box.end-p)/v
+		var start := maxf(minf(a.x,b.x),minf(a.y,b.y))
+		var end := minf(maxf(a.x,b.x),maxf(a.y,b.y))
+		if end>=maxf(start,0): reach = minf(reach,maxf(0.35,start+0.64))
 	return reach
 
 func align_headlights(game: Node) -> void:

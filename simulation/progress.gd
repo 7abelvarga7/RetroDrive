@@ -40,7 +40,7 @@ func snapshot(g: Node) -> Dictionary:
 	return {"version":1,"heroes":heroes,"current":life.current,"owned":life.owned,"defense":life.defense,
 		"gps":[life.gps.x,life.gps.y] if life.gps.is_finite() else [],"feed":life.feed,"station":life.station,"districts":life.discovered,"income":life.income,"attacked":life.attacked,
 		"fleet":g.motor_pool.garage,"salvage":g.motor_pool.treasure,"ride":ride,
-		"inventory":sim.inventory,"disguise":sim.disguise,"coffee":sim.coffee,"crouch":sim.crouch,
+		"inventory":sim.inventory,"disguise":sim.disguise,"coffee":sim.coffee,
 		"jail":sim.prison,"release":sim.release,"heat":g.wanted.points,"slot":g.combat.slot,
 		"day":g.daylight.seconds,"weather":g.weather.mode,"rooftop":g.layers.roof.is_finite(),
 		"campaign":{"index":c.index,"step":c.step,"active":c.active,"approach":c.approach,
@@ -118,7 +118,7 @@ func apply(g: Node,data: Dictionary) -> void:
 	sim.armor = actor.armor
 	sim.coffee = float(data.get("coffee",0))
 	sim.disguise = str(data.get("disguise",""))
-	sim.crouch = data.get("crouch",false)
+	sim.crouch = false # Stance is a temporary input, including on older saves.
 	for item: String in sim.inventory:
 		sim.inventory[item] = maxi(0,int(data.inventory.get(item,sim.inventory[item])))
 	life.outfit(g)

@@ -214,6 +214,12 @@ func story_views() -> void:
 	arc.save_path = ""
 	root.add_child(game)
 	game.set_physics_process(false)
+	for low in [true,false]:
+		game.sandbox.crouch = low
+		for i in 20:
+			game.clock += 1.0/60
+			game.People.pose(game.player,game.pos,Vector2.ONE.normalized(),0,game.clock,false,false,low)
+		await capture(game,"player_crouch" if low else "player_stand")
 	for view in ["trailers","pause","booth","ledger","impound","alley","airlift","barricade","race","choice","crown","dawn","receipt","change","magyar_pause","magyar_dialogue"]:
 		arc.message = ""
 		game.settings.active = false

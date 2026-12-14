@@ -46,6 +46,11 @@ var pos := Vector2.ZERO
 var on_flyover := false
 var facing := Vector2.DOWN
 var riding: Car
+# A tap on the last step to the door belongs to that car only.
+var entry_target: Car
+var entry_left := 0.0
+const ENTRY_REACH := 2.9
+const ENTRY_GRACE := 0.28
 var clock := 0.0
 var focus := Vector3.ZERO
 var shake := 0.0
@@ -242,8 +247,10 @@ func end_run(result: String) -> void:
 	hud.queue_redraw()
 
 func restart() -> void:
+	_cancel_entry()
 	if life.inside!="": life.exit_room(self)
 	sandbox.prison = false
+	sandbox.crouch = false
 	motor_pool.air_time = 0
 	motor_pool.canopy.hide()
 	stream.aboard = false
@@ -419,7 +426,8 @@ func route_input(event: InputEvent) -> void:
 		if event.keycode == KEY_H and not stream.aboard and not sandbox.prison:
 			var door := life.entrance(self)
 			if door!="": life.enter(self,door)
-		if event.keycode == KEY_C: sandbox.crouch = not sandbox.crouch
+		if event.keycode == KEY_C and not riding and not stream.aboard and motor_pool.air_time<=0:
+			sandbox.crouch = not sandbox.crouch
 		if event.keycode == KEY_X and wanted.stars>=3: end_run("BOOKED")
 		if event.keycode == KEY_B and sandbox.prison and missions.cash>=500:
 			missions.cash -= 500
@@ -430,62 +438,103 @@ func route_input(event: InputEvent) -> void:
 			return
 		if event.keycode == KEY_J and riding: audio.road.honk(self)
 		if event.keycode == KEY_G: motor_pool.open(self)
-		if event.keycode == KEY_F: motor_pool.action(self)
+		if event.keycode == KEY_F:
+			if riding: motor_pool.action(self)
+			elif not sandbox.prison and motor_pool.air_time<=0: _request_entry()
 		if event.keycode == KEY_E: interact()
 
-func nearest() -> Car:
-	var best := 3.85
+# Use the same capsule as foot contact, including both ends of long vehicles.
+# A small facing bias resolves close pairs without selecting a distant car.
+func nearest(extra := 0.0) -> Car:
+	if layers.roof.is_finite() or stream.aboard: return null
+	var best := INF
 	var found: Car
 	for car in cars:
-		if car==sandbox.chopper or not car.visible: continue
+		var delta := car.pos-pos
+		var reach := maxf(5.15,car.half_axis+maxf(3.85,car.radius+ENTRY_REACH))+extra
+		if delta.length_squared()>reach*reach: continue
+		if car==sandbox.chopper or not car.visible or car.wreck or car.altitude>=0.5 or car.health<=0: continue
 		if car.upper_deck!=on_flyover and Terrain.flyover(car.pos)>1.4: continue
-		if story and not story.can_board(car):
-			continue
-		if car == missions.van and missions.stage <= Missions.Stage.CHASE:
-			continue
-		var d := pos.distance_to(car.pos)
-		if story and story.beat==Story.Beat.PICKUP and car==story.pickup and d<3.85 and not car.wreck and car.health>0:
+		if story and not story.can_board(car): continue
+		if car==missions.van and missions.stage<=Missions.Stage.CHASE: continue
+		var toward := delta
+		var gap: float
+		if car.flying or car.category=="boat":
+			gap = maxf(0,delta.length()-1.3)
+			if gap>=3.85+extra: continue
+		else:
+			var axis := car.forward()
+			toward -= axis*clampf(delta.dot(axis),-car.half_axis,car.half_axis)
+			gap = toward.length()-car.radius
+			if gap>maxf(3.85-car.radius,ENTRY_REACH)+extra: continue
+			if not car.upper_deck and gap>0.35 and not clear_path(pos,pos+toward.normalized()*gap): continue
+		if story and story.beat==Story.Beat.PICKUP and car==story.pickup and delta.length_squared()<3.85*3.85:
 			return car
-		if car.kind in ["metro","bus"]:
-			var aisle := car.forward()*car.half_axis
-			d = pos.distance_to(Geometry2D.get_closest_point_to_segment(pos,car.pos-aisle,car.pos+aisle))
-		if car.category in ["boat","plane","heli"]:
-			d = maxf(0.0,d-1.3)
-		if d < best and not car.wreck and car.altitude < 0.5 and car.health > 0:
-			best = d
+		var score := gap-0.28*facing.dot(toward.normalized())
+		if score<best:
+			best = score
 			found = car
 	return found
 
+func _cancel_entry() -> void:
+	entry_target = null
+	entry_left = 0.0
+
+func _request_entry() -> void:
+	_cancel_entry()
+	if knocked_down>ENTRY_GRACE: return
+	var car := nearest()
+	if car and knocked_down<=0:
+		_board(car)
+		return
+	entry_target = car if car else nearest(1.0)
+	if entry_target: entry_left = ENTRY_GRACE
+
+func _finish_entry(dt: float) -> void:
+	entry_left -= dt
+	if entry_left<=0 or not is_instance_valid(entry_target) or riding or stream.aboard or sandbox.prison or motor_pool.air_time>0 or (story and story.peaceful):
+		_cancel_entry()
+	elif knocked_down<=0 and nearest()==entry_target:
+		_board(entry_target)
+
 func interact() -> void:
+	_cancel_entry()
 	if sandbox.prison:
 		sandbox.prison_action(self)
 		return
 	if motor_pool.air_time>0: return
 	if campaign.interact(self): return
 	if layers.access(self) or stream.transit(self): return
-	if knocked_down > 0 or missions.interact(self):
+	if knocked_down>0:
+		if not riding and not missions.near(self): _request_entry()
 		return
+	if missions.interact(self): return
 	if riding:
 		if riding.flying and riding.altitude>=0.5:
 			motor_pool.bail(self)
 		elif riding.altitude < 0.5:
 			leave()
 		return
-	riding = nearest()
-	if riding:
-		if riding.pilot in ["traffic","coast","line","response"]: traffic.eject(self,riding)
-		stream.claim(riding)
-		sandbox.lose_id(self)
-		if riding.category=="exotic" and not sandbox.unlocked and sandbox.disguise!="VALET JACKET":
-			wanted.report(23)
-		elif riding.pilot != "":
-			sandbox.report(self,17)
-		sandbox.unlocked = false
-		sandbox.swim = false
-		riding.pilot = "player"
-		player.visible = false
-		pos = riding.pos
-		if riding.flying or riding.category=="boat": audio.play("ring",-15)
+	_request_entry()
+
+func _board(car: Car) -> void:
+	_cancel_entry()
+	sandbox.crouch = false
+	if pad.active and pad.trigger(true)>0: pad.block_rt = true
+	riding = car
+	if riding.pilot in ["traffic","coast","line","response"]: traffic.eject(self,riding)
+	stream.claim(riding)
+	sandbox.lose_id(self)
+	if riding.category=="exotic" and not sandbox.unlocked and sandbox.disguise!="VALET JACKET":
+		wanted.report(23)
+	elif riding.pilot != "":
+		sandbox.report(self,17)
+	sandbox.unlocked = false
+	sandbox.swim = false
+	riding.pilot = "player"
+	player.visible = false
+	pos = riding.pos
+	if riding.flying or riding.category=="boat": audio.play("ring",-15)
 
 # Use the same two-dimensional hull as pedestrian contact. A curbside exit
 # must not push the player back inside the car, across a fence or onto a car
@@ -576,10 +625,11 @@ func _physics_process(dt: float) -> void:
 	if motor_pool.shop and riding:
 		motor_pool.preview(self,dt)
 		return
-	if life.phone or campaign.planning or sandbox.menu or settings.active or outcome != "" or missions.message != "" or hud.map.large:
+	if life.phone or campaign.planning or sandbox.menu or settings.active or outcome != "" or missions.message != "" or hud.map.large or (story and story.choosing):
+		_cancel_entry()
 		return
-	if story and story.choosing: return
 	if combat.wheel:
+		_cancel_entry()
 		audio.motor(false,0)
 		if Time.get_ticks_msec()-life.tab>=200: combat.select(pad.pointer(self))
 		return
@@ -587,6 +637,7 @@ func _physics_process(dt: float) -> void:
 	progress.update(self,dt)
 	audio.tune(self)
 	if life.inside!="":
+		_cancel_entry()
 		var walk := _motion(false).limit_length().rotated(-PI/4)
 		if walk!=Vector2.ZERO: facing = walk.normalized()
 		pos = life.ROOM+(pos-life.ROOM+walk*dt*4).clamp(Vector2(-8,-1.65),Vector2(8,6))
@@ -604,6 +655,7 @@ func _physics_process(dt: float) -> void:
 	motor_pool.update(self,dt)
 	sandbox.update(self,dt)
 	knocked_down = maxf(0,knocked_down-dt)
+	if entry_left>0: _finish_entry(dt)
 	if knocked_down <= 0 and not stream.aboard:
 		combat.update(self,dt)
 	else:
@@ -644,8 +696,8 @@ func _physics_process(dt: float) -> void:
 			if elevation<=0: on_flyover = false
 			elif elevation<0.53 and absf(walk.y)>0.3: on_flyover = true
 			_on_foot_contacts()
-		player.set_meta("gesture","cower" if sandbox.crouch and walk.is_zero_approx() and not combat.aiming else "")
-		People.pose(player,pos,facing,walk.length()*speed,clock,combat.aiming,knocked_down > 0.0)
+		People.pose(player,pos,facing,walk.length()*speed,clock,combat.aiming,knocked_down>0,
+			sandbox.crouch and not sandbox.swim and motor_pool.air_time<=0)
 		if layers.roof.is_finite(): player.position.y = regions.TERRACE+0.04
 		player.position.y += maxf(0,motor_pool.air_time*4)
 		if sandbox.swim: player.position.y -= 0.96+0.08*sin(clock*6)

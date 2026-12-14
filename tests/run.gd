@@ -207,6 +207,7 @@ func run() -> void:
 	missions(game)
 	preload("res://tests/city.gd").new().impact(game,check)
 	game.free()
+	player_controls()
 	story_arc()
 	sandbox_checks()
 	print("Regional mission checks")
@@ -313,6 +314,91 @@ func finish_lines(world: Game) -> void:
 		if world.story.message.is_empty(): return
 		press(world,KEY_ENTER)
 	check(false,"stuck dialogue")
+
+func player_controls() -> void:
+	var g: Game = Scene.instantiate()
+	g.story.save_path = ""
+	root.add_child(g)
+	g.set_physics_process(false)
+	var dt := 1.0/60
+	# Exercise the same input, physics and animation sequence used in play.
+	for hero in 2:
+		g.pos = Vector2(80,0)
+		if hero==0: press(g,KEY_C)
+		else: tap(g,JOY_BUTTON_LEFT_STICK)
+		pad_axis(g,JOY_AXIS_LEFT_X,0.85)
+		for i in 25: g._physics_process(dt)
+		var rig := g.People.rig_for(g.player)
+		check(g.sandbox.crouch and rig.playing=="walk","moving in stealth "+rig.body_name)
+		pad_axis(g,JOY_AXIS_LEFT_X,0)
+		for low in [true,false]:
+			for i in 25: g._physics_process(dt)
+			var sk := rig.skeleton
+			var head := sk.get_bone_global_pose(sk.find_bone("Head")).origin.y
+			check(rig.playing=="idle" and (head>1.08 and head<1.31 if low else head>1.34),"natural stopped pose "+rig.body_name)
+			for side in ["Left","Right"]:
+				var palm := sk.get_bone_global_pose(sk.find_bone(side+"Hand")).origin.y
+				var foot := sk.get_bone_global_pose(sk.find_bone(side+"Foot")).origin.y
+				check(palm<head-0.3 and absf(foot-0.08)<0.05,"hands down and feet planted "+side+rig.body_name)
+			if low: tap(g,JOY_BUTTON_LEFT_STICK)
+		if hero==0: g.life.switch(g)
+	var at := Vector2(87,-4)
+	var van := g.spawn("van",at,PI/2)
+	var nose := van.half_axis+van.radius
+	g.pos = at+Vector2(nose+1.9,0)
+	press(g,KEY_C)
+	press(g,KEY_E)
+	check(g.riding==van and not g.sandbox.crouch,"E at front bumper, clears crouch")
+	if g.riding: tap(g,JOY_BUTTON_Y)
+	g.pos = at-Vector2(nose+1.9,0)
+	tap(g,JOY_BUTTON_Y)
+	check(g.riding==van,"Y at rear bumper")
+	if g.riding: press(g,KEY_E)
+	g.pos = at+Vector2(0,van.radius+1.5)
+	var fence := Rect2(at+Vector2(-1,van.radius+0.6),Vector2(2,0.2))
+	g.island.add_wall(fence)
+	press(g,KEY_E)
+	check(not g.riding and not g.entry_target,"no entry through fence")
+	g.island.remove_wall(fence)
+	var other := g.spawn("taxi",g.pos+Vector2(0,2.5),PI/2)
+	g.facing = Vector2.UP
+	check(g.nearest()==van,"look toward van between cars")
+	g.facing = Vector2.DOWN
+	check(g.nearest()==other,"look toward taxi between cars")
+	other.hide()
+	g.pos = at+Vector2(0,van.radius+g.ENTRY_REACH+0.3)
+	press(g,KEY_E)
+	check(not g.riding and g.entry_target==van,"early tap latches only approaching vehicle")
+	for i in 20: g._physics_process(dt)
+	check(not g.riding and not g.entry_target,"entry window expires")
+	tap(g,JOY_BUTTON_Y)
+	pad_axis(g,JOY_AXIS_LEFT_X,0.72)
+	pad_axis(g,JOY_AXIS_LEFT_Y,-0.72)
+	for i in 16: g._physics_process(dt)
+	check(g.riding==van and not g.entry_target,"single Y tap while walking to door")
+	if g.riding: g.leave()
+	van.pos = g.story.Props.BOOTH
+	g.pos = van.pos+Vector2(0,-1.5)
+	press(g,KEY_E)
+	check(g.riding==van and g.story.beat==Beat.LEDGER,"board at marker that requires a vehicle")
+	if g.riding: g.leave()
+	van.pos = g.regions.RAIL[0]
+	van.pilot = "traffic"
+	g.pos = van.pos+Vector2(0,1.8)
+	var count_before := g.traffic.walkers.size()
+	pad_axis(g,JOY_AXIS_TRIGGER_RIGHT,0.8)
+	tap(g,JOY_BUTTON_X)
+	check(g.pad.trigger(true)==0,"no held trigger on direct entry")
+	check(g.riding==van and van.pilot=="player" and not g.stream.aboard and g.traffic.walkers.size()==count_before+1,"X takes occupied vehicle at a station")
+	if g.riding: g.leave()
+	g.pos = van.pos+Vector2(0,1.8)
+	press(g,KEY_F)
+	check(g.riding==van and not g.stream.aboard,"F takes parked vehicle at a station")
+	if g.riding: g.leave()
+	van.wreck = true
+	press(g,KEY_F)
+	check(g.riding!=van,"wreck cannot be boarded")
+	g.free()
 
 func story_arc() -> void:
 	if FileAccess.file_exists(CHECKPOINT):

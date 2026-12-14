@@ -125,6 +125,8 @@ func resolve_walls(p: Vector2,radius: float,previous: Vector2) -> Vector2:
 	if cells.has(key):
 		for rect: Rect2 in cells[key]:
 			var delta := p - p.clamp(rect.position,rect.end)
+			# Only transform candidates that touch the enclosing rectangle.
+			if delta.length_squared()>radius*radius+0.001: continue
 			if oriented.has(rect):
 				var record: Array = oriented[rect]
 				var xf: Transform2D = record[0]

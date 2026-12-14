@@ -19,8 +19,8 @@ Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --hea
 | Tab | Tap to switch between Jason and Mari. Hold for the wheel, use Q to change pages and point before releasing. Keys 1–9 select page one directly. |
 | P | Open the phone. Up/down selects an app, left/right changes the option and Enter confirms. |
 | I / T | Browse gear with the arrows, Enter to use. In a vehicle, T moves a stack between your inventory and trunk. |
-| C / H | Toggle crouch / enter a nearby property on foot. Inside, walk to the counter and use F, V for a register raid where available, or E to exit. |
-| F / G | Use a vehicle utility / open the mod shop with a vehicle at Mari’s Auto or Metro Customs. |
+| C / H | Toggle crouch / enter a nearby property on foot. Boarding, switching heroes and reloading reset crouch. Inside, walk to the counter and use F, V for a register raid where available, or E to exit. |
+| F / G | On foot, F boards a nearby vehicle directly, even at an objective. While driving, F uses the vehicle utility. G opens the mod shop with a vehicle at Mari’s Auto or Metro Customs. |
 | F5 / F9 | Save / reload the latest profile. |
 | X / B | Surrender at three or more stars / pay $500 bail in prison. To escape, use E at the yard panel and again at the west gate. |
 | Right / left mouse | Aim / use the selected item on foot. |
@@ -37,7 +37,7 @@ Press a button or move a stick to switch to controller prompts. The layout uses 
 | --- | --- |
 | Left stick · RT · LT | Walk or steer, accelerate, brake or reverse |
 | A · B | Run on foot. In vehicles use A for the handbrake or a supply drop, B for installed nitro |
-| Y · X | Interact, board or leave a vehicle · use the vehicle utility or transfer items in the inventory |
+| Y · X | Interact, board or leave a vehicle · board directly on foot, use the vehicle utility while driving or transfer items in the inventory |
 | Left stick click · right stick | Toggle crouch · aim or adjust altitude |
 | LB · RB | Tap LB to switch character or hold it and aim the right stick to select on the wheel. RB changes page |
 | D-pad ↑ ↓ ← → | Phone, inventory, enter property or use register, customs or bail |
