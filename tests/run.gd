@@ -414,6 +414,23 @@ func street_regressions(g: Game) -> void:
 	other.pos = Vector2(-50,-6)
 	g.traffic.index_cars(cars)
 	check(signals.cap(bus,9.0,g.traffic)<0.01,"wait for cross traffic on green")
+	bus.pos.x+=0.015
+	signals.tick(10.1)
+	check(signals.cap(bus,9.0,g.traffic)==0,"amber cannot release a stationary queue a centimetre past the stop mark")
+	signals.tick(2)
+	var turner := g.spawn("taxi",Vector2(-40.35,2),-PI/2)
+	turner.path = g.traffic.routes[0]
+	turner.cursor = 27
+	other.pos = Vector2(-50,-2)
+	other.heading = PI/2
+	other.sync()
+	cars = [turner,other]
+	g.traffic.index_cars(cars)
+	check(signals.cap(turner,10.0,g.traffic)<0.6,"a stopped car on the rounded turn blocks entry")
+	other.pos = Vector2(-30,-7)
+	other.sync()
+	g.traffic.index_cars(cars)
+	check(signals.cap(turner,10.0,g.traffic)==10,"the turn opens as the obstruction clears")
 	bus.pos.x+=4.0
 	check(signals.cap(bus,9.0,g.traffic)==9.0,"never stop a committed bus at a line behind it")
 	g.pos = Vector2(1,-6)

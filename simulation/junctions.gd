@@ -101,6 +101,25 @@ func tick(clock: float) -> void:
 			lamps.multimesh.set_instance_transform(idx,Transform3D(Basis.from_scale(size),points[i]+Vector3.UP*(1-j)*0.37))
 			lamps.multimesh.set_instance_color(idx,[RED,AMBER,GREEN][j] if j==aspect(time,axis) else OFF)
 
+# A turning lane can cross two other lanes before it reaches its exit.
+# Sweep the next rounded corner against the full spine of a stopped car.
+# Only inspect the short samples of this bend and its first outbound stretch.
+static func turn_blocked(car: Node,other: Node,center: Vector2) -> bool:
+	var path: PackedVector2Array = car.path
+	if path.is_empty() or path[car.cursor].distance_squared_to(center)>12.0*12.0: return false
+	var axis: Vector2 = other.forward()*other.half_axis
+	var spacing: float = car.radius+other.radius+0.58
+	var a: Vector2 = car.pos
+	for i in mini(11,path.size()):
+		var b := path[(car.cursor+i)%path.size()]
+		var outbound := i>0 and a.distance_squared_to(b)>10
+		if outbound: b = a.move_toward(b,7.5+2.0*(car.half_axis+car.radius))
+		var pts := Geometry2D.get_closest_points_between_segments(a,b,other.pos-axis,other.pos+axis)
+		if pts[0].distance_squared_to(pts[1])<spacing*spacing: return true
+		if outbound: break
+		a = b
+	return false
+
 # Reserve enough space beyond the far crosswalk to clear the tail,
 # measured in the incoming lane so an adjacent queue does not block it.
 static func exit_blocked(car: Node,center: Vector2,f: Vector2,half: float,nearby: Array) -> bool:
@@ -114,6 +133,7 @@ static func exit_blocked(car: Node,center: Vector2,f: Vector2,half: float,nearby
 		var along: float = other.radius+other.half_axis*absf(axis.dot(f))
 		var ahead := d.dot(f)
 		if ahead+along<=-far_edge or ahead-along>=room: continue
+		if other.velocity.length_squared()<6.25 and turn_blocked(car,other,center): return true
 		if absf((other.pos-car.pos).cross(f))>car.radius+cross_span+0.28: continue
 		if absf(axis.dot(f))<0.66:
 			# Cross traffic still clearing after the previous green.
@@ -139,7 +159,10 @@ func cap(car: Node,speed: float,traffic: RefCounted = null) -> float:
 		if light==2:
 			if gap>16: continue
 			if not exit_blocked(car,p,f,extent,traffic.near_cars(p+f*extent)): continue
-		elif light==1 and gap<car.velocity.length_squared()/26: return speed
+		# Only a moving vehicle too close to brake may finish on amber.
+		# A tiny negative gap from settling at the line must not release a queue.
+		elif light==1 and car.velocity.length_squared()>2.25 and gap<car.velocity.length_squared()/26:
+			if not traffic or not exit_blocked(car,p,f,extent,traffic.near_cars(p+f*extent)): return speed
 		return minf(speed,sqrt(15*maxf(0,gap)))
 	return speed
 

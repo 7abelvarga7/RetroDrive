@@ -228,6 +228,18 @@ static func _begin_pass(car: Car,obstacle: Car,cars: Array[Car],island: Node) ->
 		return true
 	return false
 
+# At a bend, a car beside the next lane may lie straight ahead of the
+# current heading. Follow the scripted curve when deciding whether to brake.
+static func _in_lane(car: Car,point: Vector2) -> bool:
+	var a := car.pos
+	for i in range(car.cursor,mini(car.cursor+10,car.path.size())):
+		var b := car.path[i]
+		if Geometry2D.get_closest_point_to_segment(point,a,b).distance_squared_to(point)<1.95*1.95:
+			return true
+		if b.distance_squared_to(car.pos)>144: break
+		a = b
+	return false
+
 static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, loop := true, nearby: Array[Car] = [],island: Node = null) -> void:
 	var obeying_stop := target_speed<0.5
 	var path := car.path
@@ -262,10 +274,10 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 		if other.pilot in ["traffic","line","response","coast"] and range_ahead > 0 and absf(f.dot(other.forward())) < 0.5:
 			var closing := other.velocity-car.velocity
 			var time := clampf(-d.dot(closing)/maxf(0.01,closing.length_squared()),0,0.95)
-			if (d+closing*time).length_squared() < 13 and car.get_instance_id() > other.get_instance_id():
+			if time>0.0 and (d+closing*time).length_squared() < 13 and car.get_instance_id() > other.get_instance_id():
 				target_speed = 0
 		if not ambient:
-			if range_ahead>0 and absf(d.cross(f))<1.95:
+			if range_ahead>0 and absf(d.cross(f))<1.95 and _in_lane(car,other.pos):
 				target_speed = minf(target_speed,maxf(0,(range_ahead-5.4)*2.1))
 		elif range_ahead>0 and absf(d.cross(f))<car.radius+other.radius+0.18+other.half_axis*absf(f.cross(other.forward())):
 			var parked := other.wreck or other.pilot.is_empty()
