@@ -1,6 +1,8 @@
-# LEONIDA | Afterburn driving blueprint
+# LEONIDA | Afterburn driving blueprint · Godot and GDScript only
 
 **Proposed design only · No implementation authorized by this document**
+
+**No new tools or downloads.** Use the project's existing Godot installation, typed GDScript and built-in engine features for development, testing and play. Keep the current renderer, physics backend and build workflow. All new source and fixtures stay in plain text. No external simulators, native extensions, plugins, asset packs or separate analysis programs are required or planned. Research links identify the sources of measurements only. The finished controller and its tests must work offline.
 
 The player should be able to predict where the front bumper will meet a ball, repeat that touch on a wall, then recover on all four wheels without fighting the camera. Start with one original buggy, one ball and one practice surface. Use Rocket League as a movement reference. Keep LEONIDA's identity, art, sound, courses and objectives.
 
@@ -22,11 +24,13 @@ Reviewed RetroDrive main at bde6afd. The root project.godot currently selects th
 
 ## 2. Simulation design
 
-Use Godot 4.3+ typed GDScript, tabs and snake_case. Keep the existing renderer, VSync and nearest-neighbor 640 × 360 output. Target 60 FPS on an i5 12th Gen with Iris Xe and 16 GB. Do not assume Jolt is installed or change the project's global physics backend.
+Use the existing Godot version with typed GDScript, tabs and snake_case. Keep the existing renderer, VSync and nearest-neighbor 640 × 360 output. Target 60 FPS on an i5 12th Gen with Iris Xe and 16 GB. Keep the street simulation at its existing tick rate.
 
-Preferred first prototype is a standalone fixed-step arena solver with swept collision queries against static geometry and explicit car–ball contacts. Advance at 120 Hz, normally two steps per 60 Hz update. Sample controls once per event, queue edges by tick and consume each edge once. Retain fractional time, cap catch-up work and log overruns. Pause clears accumulated time. Interpolate previous and current poses once for rendering. Snap both poses on teleport.
+Use a standalone fixed-step arena solver with swept collision queries against static geometry and explicit car–ball contacts. Advance at 120 Hz, normally two steps per 60 Hz update. Sample controls once per event, queue edges by tick and consume each edge once. Retain fractional time, cap catch-up work and log overruns. Pause clears accumulated time. Interpolate previous and current poses once for rendering. Snap both poses on teleport.
 
-An alternative prototype can use a RigidBody3D with four suspension probes and custom force integration. A separate World3D does not create its own physics clock. Calling a force function twice per tick does not produce two engine collision steps. Benchmark genuine 120 Hz engine stepping separately before considering this route. Never let two solvers advance the same body.
+The arena solver owns all moving poses. Each 1/120 s substep must advance contacts and motion together. Query static geometry through Godot's PhysicsDirectSpaceState3D during the physics callback. Use the current substep poses for moving bodies, independent of the scene tree's last rendered transforms. Never rely on two force calls to produce two engine steps.
+
+For each tick, consume the input for that tick, sample support, resolve jump and dodge eligibility, integrate forces and torques, sweep motion, resolve impacts, then publish the new state. Record any exhausted collision or catch-up budget. Keep the previous pose for interpolation. Use Godot's built-in vector, basis and quaternion operations and normalize orientation after integration.
 
 ### Proposed responsibilities under simulation/afterburn/
 
@@ -74,7 +78,7 @@ Choose scale S from the intended collision length divided by the reference colli
 4. Limit sideways correction by available grip. Powerslide reduces rear grip and increases yaw authority. Restore grip progressively on release. Tune entry, sustained drift and exit independently. Never force velocity to match heading instantly.
 5. Give each wheel a suspension carrier, steering pivot and rolling mesh. Integrate signed travel divided by tire radius using point velocity relative to the surface. Steer front pivots independently, preserve reverse rotation and let airborne spin decay. Keep cached body meshes shared and wheel transforms per instance.
 
-**Visual gate** — Film a slow turn, straight reverse, drift and landing. A marked tire rolls one revolution per circumference without slip. Neither front steering nor compression may erase accumulated spin.
+**Visual gate** — Use the in-game replay to inspect a slow turn, straight reverse, drift and landing. A marked tire rolls one revolution per circumference without slip. Neither front steering nor compression may erase accumulated spin.
 
 ## 5. Air control, surface transitions and recovery
 
@@ -128,17 +132,23 @@ Use a world-space rig following interpolated poses. Chase blends horizontal head
 
 Start steering and air sensitivities at 1.40, radial deadzone at 0.07 and dodge threshold at 0.70. Measure dodge magnitude after radial correction and before sensitivity amplification. Apply deadzone once. Free roll routes lateral input from yaw to roll. Opposed directional roll buttons cancel. Expose rebinding, inversion, vibration and calibration. No extra input smoothing by default. Menus consume actions first. Clear held actions on device loss, focus change and restart. Disable practice resets in scored runs or mark the attempt invalid.
 
-## 8. Original assets and tools
+## 8. Procedural assets and built-in diagnostics
 
 Design a short, wide buggy with a high cabin, exposed tires, readable bumper, twin exhausts, customizable paint and brake lights. Use a simple offset box hitbox and independent wheel probes. Preview hitbox, center of mass and contact points in a debug view. Keep the nose unmistakable at 640 × 360. Use a patterned ball so spin is visible.
 
 Follow repository rules for plain text and runtime generation. Generate meshes, materials, boost trails, engine pitch, tire scrub, landing sounds and impact audio from local parameters. Pool effects, cap simultaneous sounds and vary intensity by load or impulse. Keep art separate from collision data.
 
-- [Godot](https://godotengine.org/) provides the runtime, profiler and headless checks.
-- [Blender](https://www.blender.org/) can help plan proportions offline. Translate dimensions into procedural geometry. Keep binary models out of this repository.
-- [Kenney](https://kenney.nl/assets) and [Poly Haven](https://polyhaven.com/) are optional visual references for props and lighting.
-- [RocketSim](https://github.com/ZealanL/RocketSim) and [Smish research](https://www.smish.dev/rocket_league/) are optional comparison resources. Use original test geometry. No proprietary arena data or runtime dependency is planned.
-- [godot-cpp](https://github.com/godotengine/godot-cpp) is a future option only if profiling demonstrates a bottleneck and the repository's build constraints are addressed.
+| Task | Existing Godot workflow |
+|---|---|
+| Buggy and arena | Use ArrayMesh or SurfaceTool for reusable parts, MultiMesh for repeated scenery and primitive collision shapes for probes and bounds. |
+| Sound and feedback | Extend the existing procedural audio routines. Drive pitch, volume and particle emission from physics events. |
+| Movement inspection | Draw contact normals, velocity, body bounds and the predicted path in a toggleable debug overlay. Provide pause, single-tick advance and replay from a saved spawn. |
+| Calibration | Use a typed GDScript SceneTree test runner following tests/run.gd. Load local JSON fixtures with FileAccess, run fixed input sequences and print expected values, measured values and errors. |
+| Performance | Use the built-in profiler, Time.get_ticks_usec() and Godot performance monitors. Measure solver, collision queries and presentation separately. |
+
+Keep a small local table of reference curves with units, source and valid speed range. Interpolate between samples and clamp outside the measured range. Store independently measured targets separately from regression traces captured in LEONIDA. A repeatable replay verifies consistency. Only a comparison against independent data can establish accuracy. Mark unmeasured maneuvers as pending calibration.
+
+If the solver exceeds budget, profile first. Reuse query objects and buffers, filter static geometry by collision layer, reject distant pairs before expensive sweeps and cache surface samples where valid. Repeat the same trace after each change. Keep the 120 Hz step and stay within the existing toolset.
 
 ## 9. Delivery sequence and acceptance
 
