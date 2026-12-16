@@ -92,10 +92,10 @@ func _bake(plan: PackedVector2Array,radius: float) -> void:
 	for i in points.size():
 		points[i] = path.sample_baked(i*step)
 		bounds = bounds.expand(points[i])
-	_read_bends()
-
-func _read_bends() -> void:
 	corners.clear()
+
+func read_bends() -> void:
+	if not corners.is_empty(): return
 	var total_angle := 0.0
 	var peak := 0.0
 	var apex := 0.0
@@ -115,6 +115,7 @@ func _read_bends() -> void:
 			peak = curvature
 
 func next_bend(s: float) -> Vector3:
+	read_bends()
 	if corners.is_empty(): return Vector3(INF,0,0)
 	var pos := fposmod(s-2,total)
 	var index := corners.bsearch(Vector3(pos,-INF,-INF))

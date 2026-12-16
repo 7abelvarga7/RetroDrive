@@ -3,6 +3,9 @@ const Terrain := preload("res://world/terrain.gd")
 const Island := preload("res://world/island.gd")
 const INK := Color("221d35")
 const GOLD := Color("ffc654")
+# Reuse only the immutable survey between scene reloads. Map transforms,
+# stop selection, routes and the player's guidance stay local to each HUD.
+static var survey := {}
 var clip := Control.new()
 var terrain: ImageTexture
 var chart: ImageTexture
@@ -34,6 +37,29 @@ func setup(parent: Node) -> void:
 	stops = Terrain.towns.duplicate()
 	stops.merge(game.traffic.Junctions.STOPS)
 	stops.merge(Terrain.frontier.stations)
+	stops["KEY LENTO"] = Vector2(-103,74)
+	clip.clip_contents = true
+	clip.mouse_filter = MOUSE_FILTER_IGNORE
+	game.hud.add_child(clip)
+	clip.add_child(self)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mouse_filter = MOUSE_FILTER_IGNORE
+	if survey.is_empty():
+		_bake_survey()
+		survey = {"exterior":exterior,"terrain":terrain,"chart":chart,"roads":road_lines,"bounds":road_bounds,
+			"overview":road_overview,"town":town_roads,"circuits":racing_lines}
+	else:
+		exterior = survey.exterior
+		terrain = survey.terrain
+		chart = survey.chart
+		road_lines = survey.roads
+		road_bounds = survey.bounds
+		road_overview = survey.overview
+		town_roads = survey.town
+		racing_lines = survey.circuits
+	resize_map(false)
+
+func _bake_survey() -> void:
 	exterior = _texture(Terrain.frontier.atlas.duplicate())
 	for path in Terrain.routes: _index_road(path,5)
 	town_roads = road_lines.size()
@@ -45,13 +71,6 @@ func setup(parent: Node) -> void:
 		for k in range(0,route.points.size(),3): line.append(Terrain.Heartland.gate(i)+route.points[k])
 		line.append(line[0])
 		racing_lines.append(line)
-	stops["KEY LENTO"] = Vector2(-103,74)
-	clip.clip_contents = true
-	clip.mouse_filter = MOUSE_FILTER_IGNORE
-	game.hud.add_child(clip)
-	clip.add_child(self)
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	mouse_filter = MOUSE_FILTER_IGNORE
 	var img := Image.create(552,306,false,Image.FORMAT_RGBA8)
 	img.fill(Color.TRANSPARENT)
 	var region_chart: Image = Terrain.chart.duplicate()
@@ -87,7 +106,6 @@ func setup(parent: Node) -> void:
 		if not Rect2(-272,-165,544,300).has_point(rect.get_center()): continue
 		img.fill_rect(Rect2i(Vector2i(rect.position+CENTER),Vector2i(rect.size)),Color("c37566"))
 	terrain = _texture(img)
-	resize_map(false)
 
 func _texture(image: Image) -> ImageTexture:
 	if image.get_format()==Image.FORMAT_RGBA8: image.fix_alpha_edges()

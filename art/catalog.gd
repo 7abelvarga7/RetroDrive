@@ -3,6 +3,9 @@ extends RefCounted
 # Source units vary from centimetres to whole city blocks. Asset transforms are
 # applied once, before batching. The simulation's car nose is +Z, the library's -Z.
 static var entries: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/asset_catalog.json"))
+# Only the fixed world landmarks use this cache. Raw geometry is shared
+# across scene reloads. Lighting and shader parameters belong to each scene.
+static var _landmarks := {}
 var materials := {}
 var lighting := Vector3.INF
 var lit_materials := 0
@@ -55,15 +58,17 @@ class Batch:
 		var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var normal_basis := xf.basis.inverse().transposed()
 		vertices.append_array(xf*verts)
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL] if a[Mesh.ARRAY_NORMAL]!=null else PackedVector3Array()
+		var tint: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR]!=null else PackedColorArray()
+		if a[Mesh.ARRAY_TEX_UV]!=null: uv.append_array(a[Mesh.ARRAY_TEX_UV])
+		else: uv.resize(vertices.size())
 		for i in verts.size():
-			normals.append((normal_basis*a[Mesh.ARRAY_NORMAL][i]).normalized() if a[Mesh.ARRAY_NORMAL]!=null else Vector3.UP)
-			var tint := color
-			if a[Mesh.ARRAY_COLOR]!=null:
-				tint *= a[Mesh.ARRAY_COLOR][i]
-				tint.a = color.a
-			colors.append(tint)
-			if a[Mesh.ARRAY_TEX_UV]!=null: uv.append(a[Mesh.ARRAY_TEX_UV][i])
-			else: uv.append(Vector2.ZERO)
+			normals.append((normal_basis*n[i]).normalized() if not n.is_empty() else Vector3.UP)
+			var shade := color
+			if not tint.is_empty():
+				shade *= tint[i]
+				shade.a = color.a
+			colors.append(shade)
 		if hub.w>0:
 			axles.resize(vertices.size())
 			for i in range(offset,vertices.size()):
@@ -80,7 +85,7 @@ class Batch:
 				indices[i] = indices[i+1]
 				indices[i+1] = tmp
 
-	func finish(mesh: ArrayMesh,mat: Material) -> void:
+	func arrays() -> Array:
 		var a := []
 		a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = vertices
@@ -90,10 +95,8 @@ class Batch:
 		if not axles.is_empty():
 			axles.resize(vertices.size())
 			a[Mesh.ARRAY_TEX_UV2] = axles
-			mesh.set_meta("axles",true)
 		a[Mesh.ARRAY_INDEX] = indices
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
-		mesh.surface_set_material(mesh.get_surface_count()-1,mat)
+		return a
 
 func _read(id: String) -> Array:
 	if surfaces.has(id): return surfaces[id]
@@ -156,9 +159,31 @@ func _hubs(parts: Array) -> Dictionary:
 		hubs[key] = Vector4(-p.x,p.y,-p.z,box.size.y*0.5)
 	return hubs
 
+func landmark(id: String) -> ArrayMesh:
+	if models.has(id): return models[id]
+	if not _landmarks.has(id):
+		_landmarks[id] = _geometry(id,Color.WHITE,0,-1,"")
+	models[id] = _assemble(_landmarks[id])
+	return models[id]
+
+func _assemble(groups: Dictionary) -> ArrayMesh:
+	var result := ArrayMesh.new()
+	for texture: Variant in groups:
+		var a: Array = groups[texture]
+		if a[Mesh.ARRAY_TEX_UV2]!=null: result.set_meta("axles",true)
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+		result.surface_set_material(result.get_surface_count()-1,ink(texture))
+	return result
+
 func model(id: String,paint := Color.WHITE,lost := 0,single := -1,trim := "") -> ArrayMesh:
 	var car := paint!=Color.WHITE
 	if not car and models.has(id): return models[id]
+	var mesh := _assemble(_geometry(id,paint,lost,single,trim))
+	if not car: models[id] = mesh
+	return mesh
+
+func _geometry(id: String,paint: Color,lost: int,single: int,trim: String) -> Dictionary:
+	var car := paint!=Color.WHITE
 	var batches := {}
 	var parts := _read(id)
 	var hubs := _hubs(parts) if car else {}
@@ -237,7 +262,6 @@ func model(id: String,paint := Color.WHITE,lost := 0,single := -1,trim := "") ->
 		# Keep the detail in the donor’s vertex-colour surface.
 		var body: Batch = batches.values()[0]
 		body.add(detail.build(ink(null)).surface_get_arrays(0),Transform3D.IDENTITY,Color.WHITE)
-	var result := ArrayMesh.new()
-	for texture: Variant in batches: batches[texture].finish(result,ink(texture))
-	if not car: models[id] = result
-	return result
+	var groups := {}
+	for texture: Variant in batches: groups[texture] = batches[texture].arrays()
+	return groups

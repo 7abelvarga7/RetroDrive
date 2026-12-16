@@ -39,6 +39,12 @@ func _navigation(t: SceneTree,g: Node) -> void:
 	g.life.gps = dest
 
 func _opponent(t: SceneTree) -> void:
+	for level in [9,13,16,18,20]:
+		var solo := Match.new(Match.DUEL,level,0)
+		for j in 120*45:
+			solo.step()
+			if solo.against>0: break
+		t.check(solo.against>0,"unopposed goal at level "+str(level))
 	var r := Match.new(Match.DUEL,25,0)
 	var b := r.ball()
 	b.reset(Vector3(29,9,0),Vector3(26,3,-12))

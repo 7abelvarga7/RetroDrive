@@ -263,6 +263,7 @@ func _grid(g: Node) -> void:
 	lap_start = 0.0
 	laps_done = 0
 	personal_best = false
+	route.read_bends()
 	pilot.plan(route,level)
 	for row in racers:
 		var i: int = row.id

@@ -9,6 +9,8 @@ var locked := 0.0
 var reversing := 0.0
 var stall := 0.0
 var attack := false
+var flanking := 0.0
+var setting_up := false
 var forecast := Orb.new(Orb.PULSE,Vector3.ZERO)
 
 # Predict a rebound with the same spin, drag, corner and goal geometry as the
@@ -49,6 +51,39 @@ func drive(c: Car,dt: float) -> void:
 	if not c.grounded:
 		c.stick.y = clampf(-c.face().y*2.7,-1,1)
 		c.stick.x *= 0.42
+
+# A loose ball rewards a patient approach behind it. Pick a side once
+# so the driver does not alternate between two ways around the same ball.
+func _approach(c: Car,b: Orb,point: Vector3,line: Vector3,width: float,depth: float) -> void:
+	var to := (point-c.p).slide(Vector3.UP)
+	var along := to.dot(line)
+	var side := line.cross(Vector3.UP)
+	var lateral := -to.dot(side)
+	var dist := to.length()
+	var aligned := along>0 and absf(lateral)<maxf(1.2,0.28*along)
+	var bank := absf(point.x)>width-7 or absf(point.z)>depth-6
+	if aligned or dist>24 or (bank and along>1.2 and absf(lateral)<5): setting_up = false
+	elif not setting_up and (along<2 or absf(lateral)>0.62*along):
+		setting_up = true
+		flanking = signf(lateral) if absf(lateral)>1.0 else (1.0 if point.x>0 else -1.0)
+	if setting_up:
+		attack = false
+		aim = point-line*10.0
+		if along<2:
+			var lane := side*flanking*7.7
+			if absf(aim.x+lane.x)>width-3: lane = -lane
+			aim += lane
+		pace = clampf(c.p.distance_to(aim)*0.84,5.2,18)
+	elif along>0:
+		attack = true
+		var setup := minf(8,along*0.68)
+		aim = point-line*setup
+		if aligned:
+			aim = point+line*clampf(4.0-absf(lateral)*2,0,4)
+		pace = lerpf(9.0,23.0,skill)+minf(4,b.v.length())
+		if not aligned: pace = minf(pace,clampf(along,6,14))
+	aim.x = clampf(aim.x,-width+3.3,width-3.3)
+	aim.z = clampf(aim.z,-depth+3.3,depth-3.3)
 
 func duel(c: Car,b: Orb,dt: float,t: float,width: float,depth: float) -> void:
 	decision -= dt
@@ -97,7 +132,6 @@ func duel(c: Car,b: Orb,dt: float,t: float,width: float,depth: float) -> void:
 			# Cut across the starting diagonal early to arrive nose-on.
 			var lead := clampf((-c.p.z-9.0)*0.39,0,8.0)
 			aim = b.p-Vector3.BACK*lead
-		aim.x += sin(t*2.4)*3.9*(1-skill)
 		aim.x = clampf(aim.x,-width+2,width-2)
 		aim.z = clampf(aim.z,-depth+2,depth-2)
 		pace = lerpf(9.0,45.0,skill)
@@ -107,6 +141,11 @@ func duel(c: Car,b: Orb,dt: float,t: float,width: float,depth: float) -> void:
 			var align := (b.p-c.p).slide(Vector3.UP).normalized().dot(line)
 			var control := lerpf(8,24,smoothstep(0.33,0.96,align))
 			pace = minf(pace,control+b.v.length()*0.43)
+		if (b.last>=0 or absf(b.p.z)>1) and b.p.y<4 and b.v.length_squared()<100 and dist<30:
+			_approach(c,b,predicted,line,width,depth)
+		else: setting_up = false
+		var error := 3.2*(1.0-skill)*lerpf(1.0,0.15,smoothstep(0.10,0.68,skill) if attack else 0.0)
+		aim.x = clampf(aim.x+sin(t*2.4)*error,-width+2,width-2)
 	drive(c,dt)
 	var lined_up := c.face().dot(c.p.direction_to(b.p))>0.74
 	# Meet an incoming lob before it crosses the goal line. Test relative
