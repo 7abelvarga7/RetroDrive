@@ -1,0 +1,50 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://addons/low_poly_cyberpunk_street/models/shop_noodles_model.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="box0"]
+size = Vector3(0.1000, 4.0000, 0.2500)
+
+[sub_resource type="BoxShape3D" id="box1"]
+size = Vector3(1.8000, 1.3000, 0.2500)
+
+[sub_resource type="BoxShape3D" id="box2"]
+size = Vector3(0.1000, 4.0000, 0.2500)
+
+[sub_resource type="BoxShape3D" id="box3"]
+size = Vector3(1.8000, 2.5800, 0.0600)
+
+[sub_resource type="BoxShape3D" id="box4"]
+size = Vector3(1.9600, 0.6105, 0.1600)
+
+[node name="shop_noodles" instance=ExtResource("1")]
+
+[node name="Collision" type="StaticBody3D" parent="shop_noodles"]
+
+[node name="Box" type="CollisionShape3D" parent="shop_noodles/Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9500, 2.0000, -0.0000)
+shape = SubResource("box0")
+
+[node name="Collision" type="StaticBody3D" parent="shop_noodles/shop_noodles_1"]
+
+[node name="Box" type="CollisionShape3D" parent="shop_noodles/shop_noodles_1/Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, 3.3500, -0.0000)
+shape = SubResource("box1")
+
+[node name="Collision" type="StaticBody3D" parent="shop_noodles/shop_noodles_2"]
+
+[node name="Box" type="CollisionShape3D" parent="shop_noodles/shop_noodles_2/Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9500, 2.0000, -0.0000)
+shape = SubResource("box2")
+
+[node name="Collision" type="StaticBody3D" parent="shop_noodles/shop_noodles_4"]
+
+[node name="Box" type="CollisionShape3D" parent="shop_noodles/shop_noodles_4/Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, 1.4100, 0.0200)
+shape = SubResource("box3")
+
+[node name="Collision" type="StaticBody3D" parent="shop_noodles/shop_noodles_5"]
+
+[node name="Box" type="CollisionShape3D" parent="shop_noodles/shop_noodles_5/Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, 3.0947, 0.2050)
+shape = SubResource("box4")

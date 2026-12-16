@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://addons/low_poly_cyberpunk_street/models/blade_open_model.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="box0"]
+size = Vector3(0.3280, 2.1710, 1.0200)
+
+[node name="blade_open" instance=ExtResource("1")]
+
+[node name="Collision" type="StaticBody3D" parent="blade_open"]
+
+[node name="Box" type="CollisionShape3D" parent="blade_open/Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, -1.0255, 0.5100)
+shape = SubResource("box0")

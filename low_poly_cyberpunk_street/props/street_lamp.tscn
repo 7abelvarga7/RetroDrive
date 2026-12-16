@@ -1,0 +1,5 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://addons/low_poly_cyberpunk_street/models/street_lamp_model.glb" id="1"]
+
+[node name="street_lamp" instance=ExtResource("1")]

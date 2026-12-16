@@ -1,0 +1,1307 @@
+{
+ "atlas": 2048,
+ "atlas_used": 632,
+ "fps": 30,
+ "clear": 0.35,
+ "props": [
+  {
+   "name": "road_lane",
+   "title": "Road with a Centre Line",
+   "group": "ground",
+   "place": "floor",
+   "note": "a dashed amber line down its west edge: lay it either side of the road's middle",
+   "tris": 8,
+   "size": [
+    2.0,
+    2.0,
+    0.0
+   ],
+   "min": [
+    -1.0,
+    -1.0,
+    0.0
+   ],
+   "max": [
+    1.0,
+    1.0,
+    0.0
+   ],
+   "parts": [
+    {
+     "name": "road_lane",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 8,
+     "min": [
+      -1.0,
+      -1.0,
+      0.0
+     ],
+     "max": [
+      1.0,
+      1.0,
+      0.0
+     ]
+    }
+   ],
+   "anims": []
+  },
+  {
+   "name": "pavement",
+   "title": "Pavement",
+   "group": "ground",
+   "place": "floor",
+   "note": "half-metre concrete pavers, wet",
+   "tris": 8,
+   "size": [
+    2.0,
+    2.0,
+    0.0
+   ],
+   "min": [
+    -1.0,
+    -1.0,
+    0.0
+   ],
+   "max": [
+    1.0,
+    1.0,
+    0.0
+   ],
+   "parts": [
+    {
+     "name": "pavement",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 8,
+     "min": [
+      -1.0,
+      -1.0,
+      0.0
+     ],
+     "max": [
+      1.0,
+      1.0,
+      0.0
+     ]
+    }
+   ],
+   "anims": []
+  },
+  {
+   "name": "wall_tiles",
+   "title": "Tiled Wall",
+   "group": "walls",
+   "place": "floor",
+   "note": "small teal tiles, grimy",
+   "tris": 36,
+   "size": [
+    2.0,
+    0.25,
+    4.0
+   ],
+   "min": [
+    -1.0,
+    -0.125,
+    0.0
+   ],
+   "max": [
+    1.0,
+    0.125,
+    4.0
+   ],
+   "parts": [
+    {
+     "name": "wall_tiles",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 36,
+     "min": [
+      -1.0,
+      -0.125,
+      0.0
+     ],
+     "max": [
+      1.0,
+      0.125,
+      4.0
+     ]
+    }
+   ],
+   "anims": []
+  },
+  {
+   "name": "wall_post",
+   "title": "Wall Post",
+   "group": "walls",
+   "place": "floor",
+   "note": "fills the corner where walls meet",
+   "tris": 34,
+   "size": [
+    0.27,
+    0.27,
+    4.0
+   ],
+   "min": [
+    -0.135,
+    -0.135,
+    0.0
+   ],
+   "max": [
+    0.135,
+    0.135,
+    4.0
+   ],
+   "parts": [
+    {
+     "name": "wall_post",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 34,
+     "min": [
+      -0.135,
+      -0.135,
+      0.0
+     ],
+     "max": [
+      0.135,
+      0.135,
+      4.0
+     ]
+    }
+   ],
+   "anims": []
+  },
+  {
+   "name": "shop_noodles",
+   "title": "Noodle Shop",
+   "group": "shopfronts",
+   "place": "floor",
+   "note": "its counter and menus lit warm behind the glass",
+   "tris": 1512,
+   "size": [
+    2.0,
+    1.21,
+    4.0
+   ],
+   "min": [
+    -1.0,
+    -0.285,
+    0.0
+   ],
+   "max": [
+    1.0,
+    0.925,
+    4.0
+   ],
+   "parts": [
+    {
+     "name": "shop_noodles",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 24,
+     "min": [
+      -1.0,
+      -0.125,
+      0.0
+     ],
+     "max": [
+      -0.9,
+      0.125,
+      4.0
+     ]
+    },
+    {
+     "name": "shop_noodles_1",
+     "parent": "shop_noodles",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 24,
+     "min": [
+      -0.9,
+      -0.125,
+      2.7
+     ],
+     "max": [
+      0.9,
+      0.125,
+      4.0
+     ]
+    },
+    {
+     "name": "shop_noodles_2",
+     "parent": "shop_noodles",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 24,
+     "min": [
+      0.9,
+      -0.125,
+      0.0
+     ],
+     "max": [
+      1.0,
+      0.125,
+      4.0
+     ]
+    },
+    {
+     "name": "shop_noodles_3",
+     "parent": "shop_noodles",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 24,
+     "min": [
+      -0.95,
+      -0.125,
+      0.0
+     ],
+     "max": [
+      0.95,
+      0.925,
+      2.75
+     ]
+    },
+    {
+     "name": "shop_noodles_4",
+     "parent": "shop_noodles",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 64,
+     "min": [
+      -0.9,
+      -0.05,
+      0.12
+     ],
+     "max": [
+      0.9,
+      0.01,
+      2.7
+     ]
+    },
+    {
+     "name": "shop_noodles_5",
+     "parent": "shop_noodles",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 1352,
+     "min": [
+      -0.98,
+      -0.285,
+      2.7895
+     ],
+     "max": [
+      0.98,
+      -0.125,
+      3.4
+     ]
+    }
+   ],
+   "anims": [],
+   "mesh_parts": [
+    "shop_noodles_3"
+   ]
+  },
+  {
+   "name": "wall_doorway",
+   "title": "Doorway",
+   "group": "openings",
+   "place": "floor",
+   "note": "fits the security door and the sliding doors",
+   "tris": 72,
+   "size": [
+    2.0,
+    0.25,
+    4.0
+   ],
+   "min": [
+    -1.0,
+    -0.125,
+    0.0
+   ],
+   "max": [
+    1.0,
+    0.125,
+    4.0
+   ],
+   "parts": [
+    {
+     "name": "wall_doorway",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 24,
+     "min": [
+      -1.0,
+      -0.125,
+      0.0
+     ],
+     "max": [
+      -0.55,
+      0.125,
+      4.0
+     ]
+    },
+    {
+     "name": "wall_doorway_1",
+     "parent": "wall_doorway",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 24,
+     "min": [
+      -0.55,
+      -0.125,
+      2.3
+     ],
+     "max": [
+      0.55,
+      0.125,
+      4.0
+     ]
+    },
+    {
+     "name": "wall_doorway_2",
+     "parent": "wall_doorway",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 24,
+     "min": [
+      0.55,
+      -0.125,
+      0.0
+     ],
+     "max": [
+      1.0,
+      0.125,
+      4.0
+     ]
+    }
+   ],
+   "anims": []
+  },
+  {
+   "name": "blade_open",
+   "title": "Blade Sign, Open",
+   "group": "neon",
+   "place": "wall",
+   "note": "24H in yellow, open all night",
+   "tris": 1152,
+   "size": [
+    0.328,
+    1.02,
+    2.171
+   ],
+   "min": [
+    -0.164,
+    -1.02,
+    -2.111
+   ],
+   "max": [
+    0.164,
+    0.0,
+    0.06
+   ],
+   "parts": [
+    {
+     "name": "blade_open",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 1152,
+     "min": [
+      -0.164,
+      -1.02,
+      -2.111
+     ],
+     "max": [
+      0.164,
+      0.0,
+      0.06
+     ]
+    }
+   ],
+   "anims": [],
+   "frame": [
+    [
+     -0.2,
+     -1.1,
+     -2.151
+    ],
+    [
+     0.2,
+     0.0,
+     0.1
+    ]
+   ]
+  },
+  {
+   "name": "sign_noodles",
+   "title": "Noodles Sign",
+   "group": "neon",
+   "place": "wall",
+   "note": "a bowl with chopsticks and steam over NOODLES",
+   "tris": 1968,
+   "size": [
+    1.3,
+    0.27,
+    1.3
+   ],
+   "min": [
+    -0.65,
+    -0.27,
+    0.0
+   ],
+   "max": [
+    0.65,
+    0.0,
+    1.3
+   ],
+   "parts": [
+    {
+     "name": "sign_noodles",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 1968,
+     "min": [
+      -0.65,
+      -0.27,
+      0.0
+     ],
+     "max": [
+      0.65,
+      0.0,
+      1.3
+     ]
+    }
+   ],
+   "anims": []
+  },
+  {
+   "name": "neon_tube_pink",
+   "title": "Neon Tube, Pink",
+   "group": "neon",
+   "place": "wall",
+   "note": "a straight 1.9 m tube on its clips: trim along a fascia, a window or a stair",
+   "tris": 64,
+   "size": [
+    1.9,
+    0.068,
+    0.05
+   ],
+   "min": [
+    -0.95,
+    -0.068,
+    -0.025
+   ],
+   "max": [
+    0.95,
+    0.0,
+    0.025
+   ],
+   "parts": [
+    {
+     "name": "neon_tube_pink",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 64,
+     "min": [
+      -0.95,
+      -0.068,
+      -0.025
+     ],
+     "max": [
+      0.95,
+      0.0,
+      0.025
+     ]
+    }
+   ],
+   "anims": []
+  },
+  {
+   "name": "holo_koi",
+   "title": "Hologram, Koi",
+   "group": "holograms",
+   "place": "floor",
+   "note": "a projector on the ground and a koi of light swimming round over it",
+   "tris": 1588,
+   "size": [
+    1.444,
+    1.324,
+    1.482
+   ],
+   "min": [
+    -0.722,
+    -0.626,
+    0.0
+   ],
+   "max": [
+    0.722,
+    0.698,
+    1.482
+   ],
+   "parts": [
+    {
+     "name": "holo_koi",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 338,
+     "min": [
+      -0.7221,
+      -0.6261,
+      0.0
+     ],
+     "max": [
+      0.7221,
+      0.6261,
+      1.0015
+     ]
+    },
+    {
+     "name": "holo_koi_fish",
+     "parent": "holo_koi",
+     "pivot": [
+      0.0,
+      0.0,
+      1.35
+     ],
+     "tris": 1250,
+     "min": [
+      -0.5299,
+      0.3016,
+      1.2182
+     ],
+     "max": [
+      0.6208,
+      0.698,
+      1.4818
+     ]
+    }
+   ],
+   "anims": [
+    {
+     "name": "swim",
+     "seconds": 12.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "name": "noodle_stall",
+   "title": "Noodle Stall",
+   "group": "market",
+   "place": "floor",
+   "note": "a counter, two stock pots steaming, bowls and a lit menu under a canopy; stools out front",
+   "tris": 3224,
+   "size": [
+    2.5,
+    1.962,
+    2.453
+   ],
+   "min": [
+    -1.25,
+    -1.11,
+    -0.003
+   ],
+   "max": [
+    1.25,
+    0.853,
+    2.45
+   ],
+   "parts": [
+    {
+     "name": "noodle_stall",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 92,
+     "min": [
+      -1.15,
+      -0.625,
+      0.0
+     ],
+     "max": [
+      1.15,
+      0.425,
+      0.99
+     ]
+    },
+    {
+     "name": "noodle_stall_pots",
+     "parent": "noodle_stall",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 940,
+     "min": [
+      -0.18,
+      -0.042,
+      0.99
+     ],
+     "max": [
+      0.942,
+      0.342,
+      1.6639
+     ]
+    },
+    {
+     "name": "noodle_stall_bowls",
+     "parent": "noodle_stall",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 486,
+     "min": [
+      -0.83,
+      -0.3761,
+      0.99
+     ],
+     "max": [
+      0.0124,
+      -0.2239,
+      1.1516
+     ]
+    },
+    {
+     "name": "noodle_stall_roof",
+     "parent": "noodle_stall",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 968,
+     "min": [
+      -1.2501,
+      -0.87,
+      1.82
+     ],
+     "max": [
+      1.2501,
+      0.8525,
+      2.45
+     ]
+    },
+    {
+     "name": "noodle_stall_pole1",
+     "parent": "noodle_stall",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 12,
+     "min": [
+      -1.25,
+      -0.85,
+      0.0
+     ],
+     "max": [
+      -1.21,
+      -0.81,
+      2.45
+     ]
+    },
+    {
+     "name": "noodle_stall_pole2",
+     "parent": "noodle_stall",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 12,
+     "min": [
+      -1.25,
+      0.81,
+      0.0
+     ],
+     "max": [
+      -1.21,
+      0.85,
+      2.3
+     ]
+    },
+    {
+     "name": "noodle_stall_pole3",
+     "parent": "noodle_stall",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 12,
+     "min": [
+      1.21,
+      -0.85,
+      0.0
+     ],
+     "max": [
+      1.25,
+      -0.81,
+      2.45
+     ]
+    },
+    {
+     "name": "noodle_stall_pole4",
+     "parent": "noodle_stall",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 12,
+     "min": [
+      1.21,
+      0.81,
+      0.0
+     ],
+     "max": [
+      1.25,
+      0.85,
+      2.3
+     ]
+    },
+    {
+     "name": "noodle_stall_stools",
+     "parent": "noodle_stall",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 690,
+     "min": [
+      -0.86,
+      -1.11,
+      -0.0029
+     ],
+     "max": [
+      0.86,
+      -0.79,
+      0.45
+     ]
+    }
+   ],
+   "anims": []
+  },
+  {
+   "name": "vending_drinks",
+   "title": "Vending Machine, Drinks",
+   "group": "machines",
+   "place": "floor",
+   "note": "a lit front of cold drinks, neon up its edges; a press drops a can",
+   "tris": 664,
+   "size": [
+    0.94,
+    0.813,
+    2.02
+   ],
+   "min": [
+    -0.47,
+    -0.418,
+    0.0
+   ],
+   "max": [
+    0.47,
+    0.395,
+    2.02
+   ],
+   "parts": [
+    {
+     "name": "vending_drinks",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 636,
+     "min": [
+      -0.47,
+      -0.418,
+      0.0
+     ],
+     "max": [
+      0.47,
+      0.395,
+      2.02
+     ]
+    },
+    {
+     "name": "vending_drinks_goods",
+     "parent": "vending_drinks",
+     "pivot": [
+      -0.12,
+      -0.245,
+      0.52
+     ],
+     "tris": 28,
+     "min": [
+      -0.153,
+      -0.278,
+      0.46
+     ],
+     "max": [
+      -0.087,
+      -0.212,
+      0.58
+     ]
+    }
+   ],
+   "anims": [
+    {
+     "name": "drop",
+     "seconds": 1.2,
+     "loop": false
+    }
+   ],
+   "use": {
+    "kind": "button",
+    "clip": "drop"
+   },
+   "mesh_parts": [
+    "vending_drinks"
+   ]
+  },
+  {
+   "name": "door_security",
+   "title": "Security Door",
+   "group": "doors",
+   "place": "floor",
+   "note": "two leaves part into the wall; for a doorway, opened by a card reader",
+   "tris": 328,
+   "size": [
+    1.38,
+    0.284,
+    2.46
+   ],
+   "min": [
+    -0.69,
+    -0.244,
+    0.0
+   ],
+   "max": [
+    0.69,
+    0.04,
+    2.46
+   ],
+   "parts": [
+    {
+     "name": "door_security",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 18,
+     "min": [
+      -0.69,
+      -0.212,
+      0.0
+     ],
+     "max": [
+      -0.55,
+      -0.125,
+      2.3
+     ]
+    },
+    {
+     "name": "door_security_jamb",
+     "parent": "door_security",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 18,
+     "min": [
+      0.55,
+      -0.212,
+      0.0
+     ],
+     "max": [
+      0.69,
+      -0.125,
+      2.3
+     ]
+    },
+    {
+     "name": "door_security_lintel",
+     "parent": "door_security",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 152,
+     "min": [
+      -0.69,
+      -0.223,
+      2.3
+     ],
+     "max": [
+      0.69,
+      -0.125,
+      2.46
+     ]
+    },
+    {
+     "name": "door_security_left",
+     "parent": "door_security",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 12,
+     "min": [
+      -0.56,
+      -0.04,
+      0.0
+     ],
+     "max": [
+      0.0,
+      0.04,
+      2.3
+     ]
+    },
+    {
+     "name": "door_security_right",
+     "parent": "door_security",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 12,
+     "min": [
+      0.0,
+      -0.04,
+      0.0
+     ],
+     "max": [
+      0.56,
+      0.04,
+      2.3
+     ]
+    },
+    {
+     "name": "door_security_lamp_idle",
+     "parent": "door_security",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 58,
+     "min": [
+      0.304,
+      -0.244,
+      2.3648
+     ],
+     "max": [
+      0.336,
+      -0.219,
+      2.3952
+     ]
+    },
+    {
+     "name": "door_security_lamp",
+     "parent": "door_security",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 58,
+     "min": [
+      0.364,
+      -0.244,
+      2.3648
+     ],
+     "max": [
+      0.396,
+      -0.219,
+      2.3952
+     ]
+    }
+   ],
+   "anims": [
+    {
+     "name": "open",
+     "seconds": 1.4,
+     "loop": false
+    }
+   ],
+   "use": {
+    "kind": "powered",
+    "clip": "open",
+    "lit": [
+     "door_security_lamp"
+    ],
+    "idle": [
+     "door_security_lamp_idle"
+    ]
+   }
+  },
+  {
+   "name": "street_lamp",
+   "title": "Street Lamp",
+   "group": "street",
+   "place": "floor",
+   "note": "a 6 m post, its arm out over the road and a strip of light under its head",
+   "tris": 420,
+   "size": [
+    0.36,
+    2.771,
+    6.161
+   ],
+   "min": [
+    -0.18,
+    -2.6,
+    0.0
+   ],
+   "max": [
+    0.18,
+    0.171,
+    6.161
+   ],
+   "parts": [
+    {
+     "name": "street_lamp",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 420,
+     "min": [
+      -0.18,
+      -2.6,
+      0.0
+     ],
+     "max": [
+      0.18,
+      0.1712,
+      6.1606
+     ]
+    }
+   ],
+   "anims": [],
+   "mesh_parts": [
+    "street_lamp"
+   ]
+  },
+  {
+   "name": "cone",
+   "title": "Traffic Cone",
+   "group": "street",
+   "place": "floor",
+   "note": "an orange cone, its white bands reflective",
+   "tris": 50,
+   "size": [
+    0.36,
+    0.36,
+    0.7
+   ],
+   "min": [
+    -0.18,
+    -0.18,
+    0.0
+   ],
+   "max": [
+    0.18,
+    0.18,
+    0.7
+   ],
+   "parts": [
+    {
+     "name": "cone",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 50,
+     "min": [
+      -0.18,
+      -0.18,
+      0.0
+     ],
+     "max": [
+      0.18,
+      0.18,
+      0.7
+     ]
+    }
+   ],
+   "anims": []
+  },
+  {
+   "name": "hover_car_red",
+   "title": "Hover Car, Red",
+   "group": "vehicles",
+   "place": "floor",
+   "note": "a red coupe on four lit thrusters; its gull-wing doors lift",
+   "tris": 1246,
+   "size": [
+    2.006,
+    4.46,
+    1.145
+   ],
+   "min": [
+    -1.003,
+    -2.2,
+    0.295
+   ],
+   "max": [
+    1.003,
+    2.26,
+    1.44
+   ],
+   "parts": [
+    {
+     "name": "hover_car_red_body",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tris": 1126,
+     "min": [
+      -0.962,
+      -2.2,
+      0.295
+     ],
+     "max": [
+      0.962,
+      2.2595,
+      1.44
+     ]
+    },
+    {
+     "name": "hover_car_red_door_left",
+     "parent": "hover_car_red_body",
+     "pivot": [
+      -0.77,
+      0.0,
+      1.42
+     ],
+     "tris": 60,
+     "min": [
+      -1.003,
+      -0.75,
+      0.7
+     ],
+     "max": [
+      -0.772,
+      1.0,
+      1.4
+     ]
+    },
+    {
+     "name": "hover_car_red_door_right",
+     "parent": "hover_car_red_body",
+     "pivot": [
+      0.77,
+      0.0,
+      1.42
+     ],
+     "tris": 60,
+     "min": [
+      0.772,
+      -0.75,
+      0.7
+     ],
+     "max": [
+      1.003,
+      1.0,
+      1.4
+     ]
+    }
+   ],
+   "anims": [
+    {
+     "name": "open",
+     "seconds": 1.6,
+     "loop": false
+    }
+   ],
+   "use": {
+    "kind": "switch",
+    "clip": "open"
+   }
+  }
+ ]
+}

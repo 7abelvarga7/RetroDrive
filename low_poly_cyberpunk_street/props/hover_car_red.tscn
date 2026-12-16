@@ -1,0 +1,36 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="PackedScene" path="res://addons/low_poly_cyberpunk_street/models/hover_car_red_model.glb" id="1"]
+[ext_resource type="Script" path="res://addons/low_poly_cyberpunk_street/machine.gd" id="2"]
+
+[sub_resource type="BoxShape3D" id="box0"]
+size = Vector3(1.9240, 1.1450, 4.4595)
+
+[sub_resource type="BoxShape3D" id="box1"]
+size = Vector3(0.2310, 0.7000, 1.7500)
+
+[sub_resource type="BoxShape3D" id="box2"]
+size = Vector3(0.2310, 0.7000, 1.7500)
+
+[node name="hover_car_red" instance=ExtResource("1")]
+script = ExtResource("2")
+kind = "switch"
+clip = "open"
+
+[node name="Collision" type="StaticBody3D" parent="hover_car_red_body"]
+
+[node name="Box" type="CollisionShape3D" parent="hover_car_red_body/Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, 0.8675, -0.0297)
+shape = SubResource("box0")
+
+[node name="Collision" type="StaticBody3D" parent="hover_car_red_body/hover_car_red_door_left"]
+
+[node name="Box" type="CollisionShape3D" parent="hover_car_red_body/hover_car_red_door_left/Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1175, -0.3700, -0.1250)
+shape = SubResource("box1")
+
+[node name="Collision" type="StaticBody3D" parent="hover_car_red_body/hover_car_red_door_right"]
+
+[node name="Box" type="CollisionShape3D" parent="hover_car_red_body/hover_car_red_door_right/Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1175, -0.3700, -0.1250)
+shape = SubResource("box2")
