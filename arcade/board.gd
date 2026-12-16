@@ -50,6 +50,37 @@ func label(h: Control,x: float,y: float,s: String,c := PAPER,k := 1,center := fa
 func stamp(ms: int) -> String:
 	return "%d:%02d.%02d"%[ms/60000,ms/1000%60,ms/10%100]
 
+# Pixel bands, a striped setting sun and two layers of the Leonida skyline.
+# Leave the left of the banner dark for both languages and the longest title.
+func _horizon(h: Control,id: int,accent: Color) -> void:
+	var field := Color(Venue.FIELD[id])
+	var sky := Color(Venue.SKY[id])
+	var dusk := field.lerp(INK,0.58)
+	var glow := field.lerp(sky,0.52)
+	for i in 9:
+		var y := 62+i*6
+		var shade := dusk.lerp(glow,i/8.0)
+		rect(h,247,y,363,5 if i==8 else 6,shade)
+		rect(h,247,y,203,5 if i==8 else 6,shade.lerp(INK,0.62))
+		for j in 4:
+			rect(h,450+j*6,y,6,5 if i==8 else 6,shade.lerp(INK,0.50-j*0.13))
+	var x := 554+(id*7)%13
+	var sun := Vector2(x,89)
+	h.draw_circle(sun,22,accent.lerp(sky,0.42))
+	h.draw_circle(sun,19,accent.lerp(PAPER,0.33))
+	for i in 4:
+		rect(h,x-22,89+i*5,44,i*0.6+1,glow.lerp(field,0.23))
+	for i in 14:
+		var height := 5+(i*11+id*3)%17
+		var left := 470+i*10
+		rect(h,left,115-height,10,height,field.lerp(INK,0.32))
+		if i%4==0: rect(h,left+4,109-height,1,6,SOFT)
+	for i in 23:
+		var height := 3+(i*7+id*5)%13
+		var left := 462+6*i
+		rect(h,left,115-height,5,height,INK)
+		if height>8: rect(h,left+1,117-height,2,2,accent)
+
 func _hub(h: Control,a: RefCounted,pad: bool) -> void:
 	var id: int = a.choice
 	var accent := Color(Venue.PAINT[id])
@@ -70,13 +101,7 @@ func _hub(h: Control,a: RefCounted,pad: bool) -> void:
 		if i in [1,4,5]: h.font.text(h,Vector2(195,y+8),"VS",color)
 		if id==i: h.font.text(h,Vector2(218,y+8),">",INK)
 	rect(h,247,62,363,248,PANEL)
-	rect(h,247,62,363,53,Color(Venue.FIELD[id]))
-	var sun := Vector2(557,88)
-	h.draw_circle(sun,21,accent)
-	for i in 4:
-		rect(h,535,89+i*5,44,i*0.6+1,Color(Venue.FIELD[id]))
-	for i in 23:
-		rect(h,462+6*i,112-(i*7%13),5,3+i*7%13,INK)
+	_horizon(h,id,accent)
 	label(h,263,73,Match.TITLES[id],PAPER,2)
 	var group := t("FREE PLAY","SZABAD JÁTÉK") if id==0 else (t("RIVAL","RIVÁLIS") if id in [1,4] else t("CHALLENGE","KIHÍVÁS"))
 	if Match.TIMES[id]>0: group += "  /  %d S"%Match.TIMES[id]
