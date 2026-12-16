@@ -4,11 +4,25 @@ A single-player driving sandbox with five original districts and ten new regions
 
 Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --headless --path . --editor --import` once before `godot --path .` from the project root. The Windows export is a standalone x64 executable with the game data embedded. The Compatibility renderer keeps the overhead view and HUD on a 640 × 360 grid. First-person and chase views render at 1280 × 720, or 1920 × 1080 on full HD screens, with multisampling and softer distant outlines. The game starts fullscreen. F11 toggles windowed mode even in menus. The picture fills the available area with nearest-neighbor scaling, including exact 3× scaling at 1920 × 1080. Other aspect ratios stretch to fit.
 
-In cars, use the left stick for steering and RT / LT for acceleration and brake or reverse. If a controller lacks analog triggers, pushing the left stick up or down also drives. RB offers digital acceleration.
+In cars, use the left stick for steering and RT / LT for acceleration and brake or reverse. If a controller lacks analog triggers, pushing the left stick up or down also drives. RB offers digital acceleration. Ease the throttle to reduce acceleration. Hold the opposite trigger to brake to a stop and continue in reverse. Both chase cameras ease back at speed and follow some of the slip angle in a drift. Manual look takes priority.
+
+Set a waypoint on the map for upcoming turns, distance to the junction, arrival and wrong-way guidance. The highlighted route advances along your road and recalculates after a diversion. Boats and aircraft use direct distances.
 
 ## Afterburn
 
 Open **F10**, choose **Afterburn** from Pause, or press **Start then View** on a controller. Use up/down to browse events, left/right for difficulty or the practice ball, and Q/E or LB/RB to pick a chassis. Press Enter or A to launch. Esc or Start pauses. From pause, use R or X to restart, Backspace or B to return to the event list. Leave the list with Esc or B to return to the city or the pause menu you came from.
+
+Press **F9** or click the **left stick** in the event list for **Driving School**. Use up/down for a drill and left/right for a car. Enter or A starts the countdown. Backspace or View instantly retries during a drill. Esc or B from the school list returns to the previous event.
+
+| Drill | What counts |
+| --- | --- |
+| Power Shot | Put the whole ball across the far goal line. |
+| Meet the Lob | Touch the ball at least two metres up before the first bounce. |
+| Last Defender | Turn the incoming shot back towards midfield. |
+| Wall Run | Pass through the ring while driving on the wall. |
+| Drift Gates | Cross four gates in sequence with at least 0.15 seconds of powersliding while steering. |
+
+The school saves separate medals and times for each chassis. Slalom gates also show your split against the previous best. Training tapes stay in The Hangar.
 
 Press **F3 or X** on the event list to open Pit Setup. Adjust steering, air control, stick and dodge thresholds, inversion, camera, vibration and Manta paint. Q/E or LB/RB jumps between settings and bindings. Select an action and press Enter or A, then press a key or button. A conflicting binding swaps places. Esc or B saves changes. F2 or Y opens pad calibration.
 
@@ -67,6 +81,10 @@ In Grand Prix setup press **F8 / X**. In the main world take a car or truck and 
 ## Grand Prix
 
 Press **F6** or choose **Grand Prix** from Pause. On a controller press **Start**, then **X**. Use the arrows, D-pad or left stick to select a row and change its value. Choose **Start race** with **Enter** or **A**. Pick one of eight cars, one to five laps and up to five opponents. Choose zero for a time trial. Select **Difficulty** with left/right, the D-pad or the mouse. The 25 levels run from 1 (Very Slow Rookie) through 13 (Club) and 19 (Pro) to 25 (Impossible). Each step changes straight-line pace, acceleration, grip, corner entry, braking and steering response. Starting a race remembers the selection.
+
+In a time trial, complete a clean run to save a translucent, collision-free ghost. The next run on the same route, lap count, car and tuning shows your time difference. A negative split means you are ahead. Toggle playback with **G / RB** in setup with zero opponents. Each lap has three timed sectors. The results show your final lap against the previous ghost. Using recovery or exceeding the 30-minute recording limit leaves your saved ghost untouched. These local recordings live in separate `user://gp-*.dat` files. Older best times remain in the leaderboard.
+
+The speed display includes gear and revs. Corner chevrons indicate direction and severity. A pink braking cue estimates when to slow down from your current speed and tuning. A controller disconnect or loss of window focus pauses an active race.
 
 The finish camera follows your car in slow motion. Press **Enter / A** to skip to the live standings. Rivals still on the road keep racing. Each finish is timed within the simulation step. Press **Enter / A** on the results screen to retry or **Esc / B** to return to setup.
 

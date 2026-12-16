@@ -19,6 +19,8 @@ const LINES := [
 const CITIES := ["KEY LENTO","PORT LEONIDA","GLADES"]
 const CENTERS := [Vector2.ZERO,Vector2(50,-512),Vector2(-576,0)]
 var points := PackedVector2Array()
+# Distance to apex, signed bend angle and peak curvature.
+var corners := PackedVector3Array()
 var total := 0.0
 var step := 1.0
 var bounds := Rect2()
@@ -90,6 +92,35 @@ func _bake(plan: PackedVector2Array,radius: float) -> void:
 	for i in points.size():
 		points[i] = path.sample_baked(i*step)
 		bounds = bounds.expand(points[i])
+	_read_bends()
+
+func _read_bends() -> void:
+	corners.clear()
+	var total_angle := 0.0
+	var peak := 0.0
+	var apex := 0.0
+	for i in points.size()+1:
+		var s := i*step
+		var change := dir(s-step*0.5).angle_to(dir(s+step*0.5)) if i<points.size() else 0.0
+		if absf(change)<0.004 or change*total_angle<0:
+			if absf(total_angle)>0.34:
+				corners.append(Vector3(apex,total_angle,peak))
+			total_angle = 0
+			peak = 0
+		if absf(change)<0.004: continue
+		total_angle += change
+		var curvature := absf(dir(s-4).angle_to(dir(s+4)))/8.0
+		if curvature>peak:
+			apex = s
+			peak = curvature
+
+func next_bend(s: float) -> Vector3:
+	if corners.is_empty(): return Vector3(INF,0,0)
+	var pos := fposmod(s-2,total)
+	var index := corners.bsearch(Vector3(pos,-INF,-INF))
+	var bend := corners[index%corners.size()]
+	bend.x = fposmod(bend.x-pos,total)-2
+	return bend
 
 func at(s: float) -> Vector2:
 	var t := fposmod(s,total)/step

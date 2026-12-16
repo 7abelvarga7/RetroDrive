@@ -41,6 +41,10 @@ func _chart(h: Control,r: RefCounted,rect: Rect2,large: bool) -> void:
 		var p := line[0]+d*11
 		h.draw_colored_polygon(PackedVector2Array([p+d*6,p+n*4,p-n*4]),WHITE)
 	else:
+		if r.amount==0 and r.ghost.visible:
+			var shade: Vector2 = origin+r.ghost.pin*scale
+			h.draw_circle(shade,4.0,DARK)
+			h.draw_circle(shade,2.7,WHITE)
 		for i in range(r.racers.size()-1,-1,-1):
 			var row: Dictionary = r.racers[i]
 			if row.finish>0: continue
@@ -158,8 +162,41 @@ func _hub(h: Control,r: RefCounted,pad: bool) -> void:
 	else:
 		_text(h,480,254,"%d M   X %d    /    %.2f KM"%[r.route.total,r.laps,r.laps*r.route.total/1000],MINT,1,true)
 		_text(h,480,275,words("BEST  ","REKORD  ")+(clock(r.record) if r.record>0 else "--:--.--"),GOLD,1,true)
-	_text(h,480,294,"X   /   TUNING" if pad else "F8   /   TUNING",PINK,1,true)
+	var footer := "X   /   TUNING" if pad else "F8   /   TUNING"
+	if r.amount==0:
+		footer += ("     RB  " if pad else "     G  ")+words("GHOST ","SZELLEM ")+(words("ON","BE") if r.ghost.enabled else words("OFF","KI"))
+	_text(h,480,291,footer,PINK,1,true)
 	_text(h,320,323,("DPAD  /  A  /  B    " if pad else words("ARROWS","NYILAK")+"  /  ENTER  /  ESC    ")+words("SETUP  /  SELECT  /  LEAVE","BEÁLLÍTÁS  /  KIVÁLASZTÁS  /  KILÉPÉS"),WHITE,1,true)
+
+func _engine(h: Control) -> void:
+	var road: Node = h.game.audio.road
+	var car: Node = h.game.riding
+	var reverse: bool = car.velocity.dot(car.forward())< -0.5
+	var gear := "R" if reverse else (str(road.gear) if road.cylinders else "D")
+	h.draw_rect(Rect2(525,39,105,14),DARK)
+	_text(h,531,41,gear,GOLD)
+	var fill := clampi(roundi((road.RPM-780)/460),0,12)
+	for i in 12:
+		var color := MINT if i<8 else (GOLD if i<10 else PINK)
+		h.draw_rect(Rect2(544+i*6.6,42,5,5),color if i<fill else Color("423f56"))
+
+func _corner(h: Control,r: RefCounted,s: float) -> void:
+	var car: Node = h.game.riding
+	var speed: float = car.velocity.length()
+	var bend: Vector3 = r.route.next_bend(s)
+	if bend.x>clampf(speed*2.15,31,135) or bend.x>r.route.total*r.laps-s: return
+	var target := sqrt(23.0*float(car.tune.get("grip",1.0))/maxf(bend.z,0.001))
+	var stop := maxf(0,speed*speed-target*target)/(38.0*float(car.tune.get("brakes",1.0)))
+	var warning := speed>target+2 and bend.x<stop+speed*0.42
+	var tint := PINK if warning else (GOLD if absf(bend.y)>1.24 else MINT)
+	h.draw_rect(Rect2(263,48,114,27),DARK)
+	var count := clampi(ceili(absf(bend.y)*1.48),1,3)
+	var side := signf(bend.y)
+	for i in count:
+		var p := Vector2(286+side*(i-(count-1)*0.5)*9,61)
+		h.draw_line(p+Vector2(-3*side,-6),p+Vector2(3*side,0),tint,3)
+		h.draw_line(p+Vector2(3*side,0),p+Vector2(-3*side,6),tint,3)
+	_text(h,340,58,words("BRAKE","FÉKEZZ") if warning else "%d M"%maxi(0,roundi(bend.x)),tint,1,true)
 
 func draw(h: Control,r: RefCounted) -> void:
 	var pad: bool = h.game.pad.active
@@ -208,14 +245,23 @@ func draw(h: Control,r: RefCounted) -> void:
 	h.draw_rect(Rect2(10,254,123,96),Color("19152ce9"))
 	_chart(h,r,Rect2(21,264,101,76),false)
 	var s: float = r.racers[0].s
-	var turn: float = r.route.dir(s).angle_to(r.route.dir(s+30))
+	_engine(h)
 	var tip := words("WRONG WAY","ROSSZ IRÁNY") if h.game.riding.forward().dot(r.route.dir(s))<0 else ""
 	if r.state==r.GRID: tip = str(ceili(r.countdown))
 	elif r.timer<0.82: tip = words("GO!","RAJT!")
-	elif tip=="" and absf(turn)>0.34: tip = ">>>" if turn>0 else "<<<"
+	elif tip=="": _corner(h,r,s)
 	if r.last_lap>0 and r.timer-r.lap_start<3.2:
 		h.draw_rect(Rect2(10,40,141,20),DARK)
 		_text(h,18,47,words("LAP  ","KÖR  ")+clock(r.last_lap),GOLD)
+	if r.amount==0 and r.state==r.RUN:
+		var margin: float = r.ghost.delta
+		if is_finite(margin):
+			var accent := MINT if margin<=0 else PINK
+			h.draw_rect(Rect2(10,65,123,20),DARK)
+			_text(h,18,71,words("GHOST  ","SZELLEM  ")+"%+.2f S"%margin,accent)
+		if r.timer-r.ghost.split_at<3.0:
+			h.draw_rect(Rect2(10,87,123,20),DARK)
+			_text(h,18,93,"S%d    "%(1+(r.ghost.sector-1)%3)+clock(r.ghost.split),WHITE)
 	if tip:
 		h.draw_rect(Rect2(244,49,152,33),DARK)
 		_text(h,320,59,tip,GOLD,2,true)

@@ -162,7 +162,15 @@ func _marker(r: Match,i: int) -> MeshInstance3D:
 			if r.mode!=Match.LAB:
 				var previous := r.start if i==0 else r.gate(i-1)
 				x = (pos-previous).cross(Vector3.UP).normalized()
-			if r.mode==Match.SPRINT:
+			if r.school and r.school.id==Match.School.WALL: x = Vector3.BACK
+			if r.school and r.school.id==Match.School.SLALOM:
+				for side in [-1,1]:
+					geo.box(Vector3(side*4,0,0),Vector3(0.33,5,0.33),tint)
+					for j in 3:
+						geo.box(Vector3(side*4,-1.7+j,0),Vector3(0.38,0.35,0.38),Kit.ICE)
+				geo.box(Vector3(0,2.5,0),Vector3(8.3,0.3,0.3),tint)
+				geo.box(Vector3(0,-2.445,0),Vector3(8,0.04,0.24),Kit.lit(Kit.GOLD))
+			elif r.mode==Match.SPRINT:
 				for s in [-1,1]:
 					geo.beam(x*6.7*s-Vector3.UP*4.4,x*6.7*s+Vector3.UP*4.4,0.32,tint)
 				geo.beam(-x*6.7+Vector3.UP*4.4,x*6.7+Vector3.UP*4.4,0.49,tint)
@@ -237,7 +245,7 @@ func update_scene(dt: float,lock: bool,look: Vector2,celebrate: float) -> void:
 		spots[i].scale = Vector3.ONE*b.radius
 		spots[i].rotation.y = scene_time
 	prediction.hide()
-	if r.ball() and r.mode in [Match.LAB,Match.SAVE,Match.DUNK,Match.DUEL]:
+	if r.ball() and r.ball().live and r.mode in [Match.LAB,Match.SAVE,Match.DUNK,Match.DUEL]:
 		var orb := r.ball()
 		var height := orb.p.y-orb.radius
 		var gravity: float = Orb.GRAVITY[orb.kind]
@@ -264,9 +272,9 @@ func update_scene(dt: float,lock: bool,look: Vector2,celebrate: float) -> void:
 	target.visible = racing or r.mode==Match.SAVE
 	target.position = point
 	target.scale = Vector3.ONE*(6.09 if racing else 2.45)
-	tag.visible = r.mode!=Match.LAB
+	tag.visible = r.mode!=Match.LAB or (r.school and not r.ball().live and not r.finished)
 	tag.position = point+Vector3.UP*((7.25 if racing else 4.65)+0.43*sin(scene_time*4))
-	var goal := orbs[r.selected].position if r.ball() else r.target()
+	var goal := orbs[r.selected].position if r.ball() and r.ball().live else r.target()
 	rig.update(cam,r.player,poses[0],goal,lock,look,dt,snap,celebrate)
 	snap = false
 	target.rotation = Vector3(cam.rotation.x,cam.rotation.y,scene_time)

@@ -9,6 +9,18 @@ var locked := 0.0
 var reversing := 0.0
 var stall := 0.0
 var attack := false
+var forecast := Orb.new(Orb.PULSE,Vector3.ZERO)
+
+# Predict a rebound with the same spin, drag, corner and goal geometry as the
+# match. The cheap decision clock caps this at ~23 predictions per second.
+func intercept(b: Orb,horizon: float,width: float,depth: float) -> Vector3:
+	forecast.reset(b.p,b.v)
+	forecast.spin = b.spin
+	forecast.goals = b.goals
+	forecast.goal_size = b.goal_size
+	var steps := clampi(ceili(horizon*30),1,36)
+	for i in steps: forecast.step(horizon/steps,width,depth,31)
+	return forecast.p
 
 func drive(c: Car,dt: float) -> void:
 	var direction := aim-c.p
@@ -44,7 +56,10 @@ func duel(c: Car,b: Orb,dt: float,t: float,width: float,depth: float) -> void:
 	if decision<=0:
 		decision = lerpf(0.41,0.043,skill)
 		var time := clampf(dist/(22+12*skill),0.03,1.16)
-		var predicted := b.p + b.v*time*(0.2+0.69*skill)
+		var horizon := time*(0.2+0.69*skill)
+		var predicted := b.p+b.v*horizon
+		if skill>=0.5 and (absf(predicted.x)>width-6 or absf(predicted.z)>depth-6 or b.p.y>3 or b.v.y>4):
+			predicted = intercept(b,horizon,width,depth)
 		predicted.x = clampf(predicted.x,-width+4,width-4)
 		predicted.z = clampf(predicted.z,-depth+2,depth-2)
 		var line := Vector3(0,0,depth)-predicted
@@ -94,6 +109,17 @@ func duel(c: Car,b: Orb,dt: float,t: float,width: float,depth: float) -> void:
 			pace = minf(pace,control+b.v.length()*0.43)
 	drive(c,dt)
 	var lined_up := c.face().dot(c.p.direction_to(b.p))>0.74
+	# Meet an incoming lob before it crosses the goal line. Test relative
+	# motion so the keeper holds its jump if the ball passes to one side.
+	if skill>0.55 and c.grounded and b.v.z< -4 and c.p.z< -depth*0.42 and locked<=0 and b.p.y>2.7:
+		var relative := (b.v-c.v).slide(Vector3.UP)
+		var eta := -(b.p-c.p).dot(relative)/maxf(0.01,relative.length_squared())
+		if eta>0.1 and eta<0.24+0.26*skill:
+			var meet := b.p+relative*eta-c.p
+			var height: float = b.p.y+b.v.y*eta-0.5*Orb.GRAVITY[b.kind]*eta*eta
+			if meet.slide(Vector3.UP).length()<2.65 and height>2.7 and height<7.6:
+				c.jump_tap()
+				locked = 0.94
 	if attack and c.face().z>0.15 and c.grounded and lined_up and skill>0.46 and dist<3.0+c.v.length()*(0.175+0.026*skill) and locked<=0 and b.p.y<6:
 		c.jump_tap()
 		locked = 1.3

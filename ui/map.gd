@@ -14,7 +14,8 @@ var pan := Vector2.ZERO
 var route_start := Vector2.INF
 var route_end := Vector2.INF
 var directions := PackedVector2Array()
-var route_length := 0.0
+var guidance := preload("res://world/guidance.gd").new()
+var searches := 0
 var direct := false
 var stops := {}
 const WORLD_CENTER := Vector2(276,153)
@@ -224,26 +225,30 @@ func gps_distance() -> float:
 	var here: Vector2 = game.pos
 	var dest: Vector2 = game.life.gps
 	var free: bool = game.riding!=null and (game.riding.flying or game.riding.category=="boat")
-	if route_end!=dest or here.distance_to(route_start)>9 or free!=direct:
+	if not dest.is_finite(): return 0
+	var changed := route_end!=dest or free!=direct
+	if free and not changed and route_start==here: return here.distance_to(dest)
+	if not changed and directions.size()>=2: guidance.locate(here)
+	var moved := here.distance_to(route_start)
+	var off_route := (guidance.gap>11 and moved>9) if directions.size()>=2 else moved>18
+	if changed or off_route or free:
 		route_end = dest
 		route_start = here
 		direct = free
-		directions.clear()
+		directions = PackedVector2Array()
 		if free or (here.distance_to(dest)<25 and _land_link(here,dest)):
 			directions.append(here)
 			directions.append(dest)
 		else:
+			searches += 1
 			directions = game.stream.regions.navigator.route(here,dest)
 			if not directions.is_empty():
-				if _land_link(here,directions[0]): directions.insert(0,here)
-				if _land_link(directions[-1],dest): directions.append(dest)
-		route_length = 0
-		for i in range(1,directions.size()):
-			route_length += directions[i].distance_to(directions[i-1])
+				if here.distance_squared_to(directions[0])>0.01 and _land_link(here,directions[0]): directions.insert(0,here)
+				if directions[-1].distance_squared_to(dest)>0.01 and _land_link(directions[-1],dest): directions.append(dest)
+		guidance.reset(directions)
+		guidance.locate(here)
 	if directions.size()<2: return here.distance_to(dest)
-	if directions[0]==route_start:
-		return route_length-directions[0].distance_to(directions[1])+here.distance_to(directions[1])
-	return route_length
+	return guidance.remaining+directions[-1].distance_to(dest)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("307c89"))
@@ -299,9 +304,11 @@ func _draw() -> void:
 		var here := local(game.pos)
 		gps_distance()
 		var line := PackedVector2Array()
-		for i in directions.size():
+		if directions.size()>=2:
+			if directions[0]==route_start or guidance.cursor>0 or guidance.gap<2.0: line.append(here)
+			if guidance.gap>1.5: line.append(local(guidance.closest))
+		for i in range(guidance.cursor+1,directions.size()):
 			var point := directions[i]
-			if i==0 and point==route_start: point = game.pos
 			var screen := local(point)
 			if line.is_empty() or line[-1]!=screen: line.append(screen)
 			if not large and point.distance_to(game.pos)>100: break

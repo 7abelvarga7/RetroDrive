@@ -1,4 +1,6 @@
 extends RefCounted
+const School := preload("res://arcade/school.gd")
+var school: School
 const Car := preload("res://arcade/chassis.gd")
 const Orb := preload("res://arcade/orb.gd")
 const Rival := preload("res://arcade/rival.gd")
@@ -226,6 +228,7 @@ func recover() -> void:
 	recovery = 0.35
 
 func target() -> Vector3:
+	if school and not ball().live: return gate(mini(score,marks.size()-1))
 	match mode:
 		SPRINT,FLIGHT,RELAY: return gate(score)
 		DUEL: return Vector3(0,4,-depth)
@@ -399,7 +402,7 @@ func _orb(b: Orb) -> void:
 		touches += 1
 		chain += 1
 		best_chain = maxi(chain,best_chain)
-		if mode==LAB: score = best_chain
+		if mode==LAB and not school: score = best_chain
 		if mode==LAB and chain>1: notify("CHAIN",b.p)
 		elif player.kick>0: notify("FLIP",b.p,Color("ffcf59"),"impact")
 		elif player.air>0.29: notify("AIR",b.p,Color("59ffe1"),"ring")
@@ -463,7 +466,7 @@ func step() -> void:
 		_bump()
 		bot.v = bot.v.limit_length(Car.MAX_SPEED)
 	player.v = player.v.limit_length(Car.MAX_SPEED)
-	if mode==LAB:
+	if mode==LAB and not school:
 		ring_lock = maxf(0,ring_lock-STEP)
 		for p in marks:
 			if ring_lock<=0 and p.distance_to(player.p)<5.4 and absf(p.z-player.p.z)<0.42:
@@ -483,6 +486,9 @@ func step() -> void:
 		for j in i:
 			if balls[j].live: balls[i].bump(balls[j])
 	for b in balls: b.v = b.v.limit_length(Car.Profile.MAX_BALL)
+	if school:
+		school.tick(self)
+		return
 	if mode==LAB and (_goal(ball(),1) or _goal(ball(),-1)):
 		notify("GOAL",ball().p)
 		ball().reset(Vector3.ZERO)

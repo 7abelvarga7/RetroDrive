@@ -27,6 +27,8 @@ var save_error := false
 var route := Route.new()
 var record := 0.0
 var personal_best := false
+const Tread := preload("res://art/tread.gd")
+var tracks: Tread
 var site: Festival
 var saved := {}
 var hidden: Array[Node3D] = []
@@ -40,6 +42,7 @@ var paused_at := GRID
 var invalid := false
 var atelier: RefCounted
 var pilot := Pilot.new()
+var ghost := preload("res://racing/ghost.gd").new()
 var ceremony := preload("res://racing/finish.gd").new()
 
 func menu() -> bool:
@@ -53,6 +56,7 @@ func open(g: Node) -> void:
 	g.audio.motor(false,0)
 	if not g.testing and FileAccess.file_exists(FILE): config.load(FILE)
 	var previous: Variant = config.get_value("grid","skill",level+1)
+	ghost.enabled = config.get_value("grid","ghost",true)!=false
 	if previous is int: level = clampi(previous-1,0,Pilot.LEVELS-1)
 	dragging_skill = false
 	state = HUB
@@ -136,6 +140,13 @@ func input(g: Node,event: InputEvent) -> void:
 	elif state==HUB:
 		if key in [KEY_ESCAPE,KEY_F6]:
 			state = OFF
+			g.pad.quarantine()
+			g.guard_street_input()
+			g.view.sync_mouse(g)
+		elif key==KEY_G and amount==0:
+			ghost.enabled = not ghost.enabled
+			config.set_value("grid","ghost",ghost.enabled)
+			_persist(g)
 		elif key in [KEY_UP,KEY_W,KEY_DOWN,KEY_S]:
 			selection = posmod(selection+(-1 if key in [KEY_UP,KEY_W] else 1),7)
 		elif key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D,KEY_ENTER]:
@@ -157,10 +168,7 @@ func input(g: Node,event: InputEvent) -> void:
 				cursor = nodes[-1] if nodes.size() else 0
 			elif key==KEY_ENTER and selection==6: start(g)
 	elif state in [GRID,RUN]:
-		if key==KEY_ESCAPE:
-			paused_at = state
-			state = PAUSE
-			g.audio.motor(false,0)
+		if key==KEY_ESCAPE: pause(g)
 		if key in [KEY_R,KEY_Y] and state==RUN: recover()
 	elif state==PAUSE and key in [KEY_ESCAPE,KEY_ENTER]: state = paused_at
 	elif (state==PAUSE and key in [KEY_X,KEY_BACKSPACE]) or (state==FINISH and key==KEY_ESCAPE):
@@ -168,6 +176,13 @@ func input(g: Node,event: InputEvent) -> void:
 	elif state==FINISH and key==KEY_ENTER and ceremony.elapsed<ceremony.DURATION:
 		ceremony.elapsed = ceremony.DURATION
 	elif key in [KEY_R,KEY_Y] or (state==FINISH and key==KEY_ENTER): _grid(g)
+
+func pause(g: Node) -> void:
+	if state not in [RUN,GRID]: return
+	paused_at = state
+	state = PAUSE
+	g.audio.motor(false,0)
+	g.view.release()
 
 func _lighting(g: Node,lights: Dictionary) -> void:
 	g.daylight.lamp_grid = lights
@@ -221,6 +236,8 @@ func start(g: Node) -> void:
 	site = Festival.new()
 	g.scene.add_child(site)
 	site.build(g,route)
+	tracks = Tread.new()
+	site.add_child(tracks)
 	var cars: Array[Car] = []
 	g.cars = cars
 	for i in amount+1:
@@ -232,11 +249,13 @@ func start(g: Node) -> void:
 			g.riding = car
 			g.atelier.equip(car)
 		racers.append({"car":car,"id":i})
+	ghost.prepare(self,g.testing)
 	_grid(g)
 	_lighting(g,site.lamps if route.city<0 else saved.lights)
 
 func _grid(g: Node) -> void:
 	ceremony.reset(g)
+	tracks.clear()
 	state = GRID
 	countdown = 3.0
 	timer = 0.0
@@ -257,9 +276,15 @@ func _grid(g: Node) -> void:
 		row.roll = 0.0
 		row.car.show()
 		row.car.velocity = Vector2.ZERO
+		row.car.lock_angle = 0
+		row.car.pitch = 0
+		row.car.tilt = 0
+		row.car.brakes = false
+		row.car.travel = 0
 		_pose(row)
 		if i: pilot.start(row)
 		row.car.sync()
+	ghost.reset(self)
 	g.pos = g.riding.pos
 	g.focus = g.riding.position
 	g.follow(0)
@@ -298,6 +323,9 @@ func leave(g: Node) -> void:
 	saved.clear()
 	for row in racers: _dispose(row.car)
 	racers.clear()
+	tracks = null
+	ghost.shadow = null
+	ghost.paint = null
 	_dispose(site)
 	site = null
 
@@ -317,6 +345,8 @@ func _pose(row: Dictionary) -> void:
 	row.car.velocity = f*row.speed
 
 func recover() -> void:
+	ghost.valid = false
+	tracks.vehicle = 0
 	var player := racers[0]
 	player.speed = 0
 	player.lane = 0
@@ -390,8 +420,10 @@ func tick(g: Node,dt: float) -> void:
 		timer += dt
 		var line := route.total*laps
 		var before: float = racers[0].s
+		var start_s := before
 		_drive(g,dt,motion)
 		ceremony.stamp(g,racers[0],before,line,timer,dt)
+		ghost.tick(self,before,dt)
 		for row in racers:
 			if not row.id: continue
 			if row.finish>0:
@@ -401,19 +433,25 @@ func tick(g: Node,dt: float) -> void:
 			_rival(row,dt)
 			ceremony.stamp(g,row,before,line,timer,dt)
 		if racers[0].s>=(laps_done+1)*route.total:
-			last_lap = timer-lap_start
-			lap_start = timer
+			var player: Dictionary = racers[0]
+			var finish_line := (laps_done+1)*route.total
+			var weight := clampf((finish_line-start_s)/maxf(0.0001,player.s-start_s),0,1)
+			var stamp := timer-dt*(1-weight)
+			last_lap = stamp-lap_start
+			lap_start = stamp
 			laps_done += 1
 			if not racers[0].finish: g.audio.play("ring",-16)
 		if racers[0].finish>0:
 			state = FINISH
 			ceremony.begin(g,self)
+			ghost.finish(self,g.testing)
 			personal_best = record==0 or timer<record
 			if personal_best:
 				record = timer
 				config.set_value("records",_record_key(),timer)
 				_persist(g)
 	for row in racers: row.car.sync()
+	tracks.track(g.riding,dt,g.braking())
 	g.pos = g.riding.pos
 	g.daylight.update(g,dt)
 	g.weather.lamps(g,g.clock)

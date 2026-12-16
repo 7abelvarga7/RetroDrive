@@ -1,5 +1,6 @@
 extends RefCounted
 const Match := preload("res://arcade/round.gd")
+const School := preload("res://arcade/school.gd")
 const Venue := preload("res://arcade/venue.gd")
 const Kit := Venue.Kit
 const Lang := preload("res://ui/language.gd")
@@ -89,9 +90,13 @@ func _hub(h: Control,a: RefCounted,pad: bool) -> void:
 	rect(h,19,18,602,3,accent)
 	label(h,32,31,"AFTERBURN",PAPER,3)
 	label(h,211,39,t("LEONIDA  /  AIR SPORTS","LEONIDA  /  LÉGI SPORT"),accent)
+	label(h,408,39,("L3" if pad else "F9")+("   "+t("EVENTS","ESEMÉNYEK") if a.lesson else "   "+t("SCHOOL","ISKOLA")),GOLD)
 	for i in 12:
 		for j in 3:
 			if (i+j)%2==0: rect(h,522+i*7,30+j*7,7,7,accent)
+	if a.lesson:
+		_school(h,a,pad)
+		return
 	for i in 10:
 		var y := 62+i*25
 		rect(h,29,y,208,23,accent if id==i else PANEL)
@@ -162,7 +167,7 @@ func _radar(h: Control,r: Match) -> void:
 		var col := SOFT
 		if r.mode==Match.POOL: col = Match.Orb.TINT[r.balls[i].kind]
 		h.draw_circle(center+Vector2(m.x,m.z)*scale,1.8,col)
-	if r.mode!=Match.LAB:
+	if r.mode!=Match.LAB or (r.school and not r.ball().live):
 		var p := r.target()
 		h.draw_circle(center+Vector2(p.x,p.z)*scale,4.0,GOLD,false,1.2)
 	for b in r.balls:
@@ -190,7 +195,7 @@ func _pointer(h: Control,a: RefCounted,point: Vector3,tint: Color,title: String)
 
 func draw(h: Control,a: RefCounted) -> void:
 	hu = int(Lang.selected==1)
-	var pad: bool = h.game.pad.active
+	var pad: bool = a.pad_hints and h.game.pad.active
 	if h.game.pad.layout.configuring():
 		h.game.pad.layout.draw(h)
 		return
@@ -205,8 +210,12 @@ func draw(h: Control,a: RefCounted) -> void:
 	var id := r.mode
 	var title: String = Match.TITLES[id]
 	var str_score := "%02d / %02d"%[r.score,Match.GOALS[id]]
-	if id==Match.LAB: title += "   "+t("RINGS ","GYŰRŰ ")+str(r.rings)
-	if id==Match.DUEL: str_score = "%d - %d"%[r.score,r.against]
+	if r.school: title = School.TITLE[a.lesson][hu]
+	elif id==Match.LAB: title += "   "+t("RINGS ","GYŰRŰ ")+str(r.rings)
+	if r.school:
+		str_score = "%d / %d"%[r.score,r.school.count]
+		if a.lesson==School.SLALOM and r.school.drift>=0.15: str_score += "  +"
+	elif id==Match.DUEL: str_score = "%d - %d"%[r.score,r.against]
 	elif id==Match.LAB: str_score = "%d  /  %d"%[r.chain,maxi(a.best,r.best_chain)]
 	elif id==Match.SAVE: title += "   %02d/10"%mini(10,r.attempt+1)
 	elif id==Match.SPRINT: title = ("1ST" if r.score>=r.against else "2ND")+"   "+t("LAP","KÖR")+" %d/2"%mini(2,1+r.score/10)
@@ -217,11 +226,12 @@ func draw(h: Control,a: RefCounted) -> void:
 	rect(h,12,12,3,43,MINT)
 	label(h,24,20,title,MINT)
 	label(h,24,34,str_score,PAPER,2)
-	var elapsed := maxf(0,Match.TIMES[id]-r.time) if Match.TIMES[id]>0 else r.time
+	var limit: int = School.LIMIT[a.lesson] if r.school else Match.TIMES[id]
+	var elapsed := maxf(0,limit-r.time) if limit>0 else r.time
 	rect(h,254,12,132,28,Color("14142be8"))
-	label(h,320,19,t("OVERTIME","RÁADÁS") if r.sudden else stamp(roundi(elapsed*1000)),ROSE if elapsed<10 and Match.TIMES[id] else GOLD,2,true)
+	label(h,320,19,t("OVERTIME","RÁADÁS") if r.sudden else stamp(roundi(elapsed*1000)),ROSE if elapsed<(1 if r.school else 10) and limit else GOLD,2,true)
 	rect(h,485,12,143,28,Color("14142be8"))
-	var tracking := t("BALL CAM","LABDAKAMERA") if r.ball() else t("GATE CAM","KAPUKAMERA")
+	var tracking := t("BALL CAM","LABDAKAMERA") if r.ball() and r.ball().live else t("GATE CAM","KAPUKAMERA")
 	label(h,556,22,tools.shortcut(a.controls,a.controls.CAM,pad)+"  "+(tracking if a.lock else t("CAR CAM","AUTÓKAMERA")),PAPER,1,true)
 	_radar(h,r)
 	var center := Vector2(576,295)
@@ -236,10 +246,15 @@ func draw(h: Control,a: RefCounted) -> void:
 	if not c.grounded:
 		label(h,576,237,t("DODGE","SZALTÓ") if c.dodge>0 else t("IN AIR","REPÜLÉS"),MINT,1,true)
 		rect(h,544,247,64*c.dodge/1.65,3,MINT)
-	if r.ball(): _pointer(h,a,r.ball().p,Kit.ICE,t("BALL","LABDA"))
-	if id!=Match.LAB: _pointer(h,a,r.target(),GOLD,t("TARGET","CÉL"))
+	if r.ball() and r.ball().live: _pointer(h,a,r.ball().p,Kit.ICE,t("BALL","LABDA"))
+	if id!=Match.LAB or (r.school and not r.ball().live): _pointer(h,a,r.target(),GOLD,t("TARGET","CÉL"))
 	var prompt: String = GOALS[id][hu]
-	if id==Match.LAB:
+	if r.school:
+		prompt = School.AIM[a.lesson][hu]+"    "+("VIEW" if pad else "BACKSPACE")+t("  RETRY","  ÚJRA")
+		if a.lesson==School.SLALOM:
+			rect(h,24,49,126,2,SOFT)
+			rect(h,24,49,126*minf(1,r.school.drift/0.15),2,GOLD)
+	elif id==Match.LAB:
 		prompt = Match.Orb.NAMES[r.ball().kind]+"   "+tools.shortcut(a.controls,a.controls.LOB,pad)+" / "+tools.shortcut(a.controls,a.controls.CYCLE,pad)+t("   LOB / BALL","   EMELÉS / LABDA")
 	elif id==Match.POOL:
 		prompt = Match.Orb.NAMES[r.ball().kind]+"    "+tools.shortcut(a.controls,a.controls.CYCLE,pad)+t("   SWITCH BALL","   LABDAVÁLTÁS")
@@ -249,7 +264,7 @@ func draw(h: Control,a: RefCounted) -> void:
 	label(h,320,334,prompt,PAPER,1,true)
 	if r.countdown>0:
 		label(h,320,106,str(ceili(r.countdown)),GOLD,5,true)
-		label(h,320,153,TIPS[id][hu],PAPER,1,true)
+		label(h,320,153,School.TIP[a.lesson][hu] if r.school else TIPS[id][hu],PAPER,1,true)
 	elif r.notice_time>0 and ALERT.has(r.notice):
 		var msg: String = ALERT[r.notice][hu]
 		if r.notice=="CHAIN": msg += "  X%d"%r.chain
@@ -266,13 +281,13 @@ func draw(h: Control,a: RefCounted) -> void:
 		rect(h,0,0,640,360,Color("121128bc"))
 		rect(h,132,79,376,207,INK)
 		rect(h,132,79,376,3,MINT)
-		label(h,320,97,Match.TITLES[id],MINT,2,true)
-		label(h,320,123,GOALS[id][hu],PAPER,1,true)
-		label(h,320,139,TIPS[id][hu],SOFT,1,true)
+		label(h,320,97,School.TITLE[a.lesson][hu] if r.school else Match.TITLES[id],MINT,2,true)
+		label(h,320,123,School.AIM[a.lesson][hu] if r.school else GOALS[id][hu],PAPER,1,true)
+		label(h,320,139,School.TIP[a.lesson][hu] if r.school else TIPS[id][hu],SOFT,1,true)
 		_controls(h,pad,164,320)
 		label(h,320,199,t("JUMP AGAIN WITH A DIRECTION TO FLIP. NEUTRAL TO DOUBLE.","UGORJ MÉG EGYSZER IRÁNNYAL A SZALTÓHOZ. ÜRESEN DUPLA."),GOLD,1,true)
 		var hint := "F5  "+t("TELEMETRY","TELEMETRIA")
-		if id==0: hint += "    "+tools.shortcut(a.controls,a.controls.CAR_RESET,pad)+" / "+tools.shortcut(a.controls,a.controls.BALL_RESET,pad)+t("  CAR / BALL RESET","  AUTÓ / LABDA VISSZA")
+		if id==0 and not r.school: hint += "    "+tools.shortcut(a.controls,a.controls.CAR_RESET,pad)+" / "+tools.shortcut(a.controls,a.controls.BALL_RESET,pad)+t("  CAR / BALL RESET","  AUTÓ / LABDA VISSZA")
 		label(h,320,216,hint,SOFT,1,true)
 		label(h,320,250,t("A  RESUME   X  RETRY   B  EVENT LIST","A  TOVÁBB   X  ÚJRA   B  ESEMÉNYEK") if pad else t("ENTER  RESUME   R  RETRY   BACKSPACE  EVENT LIST","ENTER  TOVÁBB   R  ÚJRA   BACKSPACE  ESEMÉNYEK"),PAPER,1,true)
 
@@ -286,22 +301,58 @@ func _results(h: Control,a: RefCounted,r: Match,pad: bool) -> void:
 	var y := 55-64*pow(1-u,3)
 	rect(h,141,y,358,111,Color("17162bf1"))
 	rect(h,141,y,358,3,color)
-	label(h,320,y+13,Match.TITLES[r.mode],SOFT,1,true)
+	label(h,320,y+13,School.TITLE[a.lesson][hu] if r.school else Match.TITLES[r.mode],SOFT,1,true)
 	var msg := t("WINNER","GYŐZTES") if r.won else t("TRY AGAIN","PRÓBÁLD ÚJRA")
 	if r.won and r.mode not in [1,4]: msg = t("CLEARED","TELJESÍTVE")
 	if r.mode==4 and not r.won: msg = "2ND" if hu==0 else "2. HELY"
 	label(h,320,y+31,msg,color,3,true)
 	var stats := stamp(roundi(r.time*1000))
-	if r.mode==1: stats += "    %d - %d"%[r.score,r.against]
+	if r.school: stats += "    %d / %d"%[r.score,r.school.count]
+	elif r.mode==1: stats += "    %d - %d"%[r.score,r.against]
 	else: stats += "    %d / %d"%[r.score,10 if r.mode==5 else Match.GOALS[r.mode]]
 	label(h,320,y+65,stats,PAPER,2,true)
 	if age>0.63:
 		var medal: String = ["",t("BRONZE","BRONZ"),t("SILVER","EZÜST"),t("GOLD","ARANY")][r.medal]
 		if r.fresh: medal += "   "+t("NEW BEST","ÚJ REKORD")
-		label(h,320,y+92,medal if r.won else TIPS[r.mode][hu],color,1,true)
+		label(h,320,y+92,medal if r.won else (School.TIP[a.lesson][hu] if r.school else TIPS[r.mode][hu]),color,1,true)
 	if r.won:
 		for i in 44:
 			var p := Vector2(18+(i*87)%603+sin(i+age*3)*11,fmod(age*(45+i%14*4)+13*i,355))
 			if p.y<35 or p.y>322 or (p.x>130 and p.x<510 and p.y<175): continue
 			rect(h,p.x,p.y,2+i%4,3,[MINT,GOLD,ROSE,PAPER][i%4])
 	label(h,320,338,t("A  RETRY     B  EVENT LIST","A  ÚJRA     B  ESEMÉNYEK") if pad else t("ENTER  RETRY     ESC  EVENT LIST","ENTER  ÚJRA     ESC  ESEMÉNYEK"),PAPER,1,true)
+
+func _school(h: Control,a: RefCounted,pad: bool) -> void:
+	var id: int = a.lesson
+	var accent := Color(Venue.PAINT[id])
+	var medals := [PANEL,Color("d59065"),Color("c2d2ec"),GOLD]
+	for i in range(1,School.TITLE.size()):
+		var y := 62+(i-1)*50
+		var medal := clampi(int(a.config.get_value("medal","school-%d-%d"%[i,a.body],0)),0,3)
+		rect(h,29,y,208,47,accent if id==i else PANEL)
+		var ink := INK if i==id else PAPER
+		label(h,40,y+11,"%02d   "%i+School.TITLE[i][hu],ink)
+		label(h,40,y+29,"%02d S"%School.LIMIT[i],ink if i==id else SOFT)
+		for j in 3:
+			rect(h,163+j*19,y+26,15,9,INK)
+			if j<medal: rect(h,165+j*19,y+28,11,5,medals[medal])
+	rect(h,247,62,363,248,PANEL)
+	_horizon(h,id,accent)
+	label(h,263,73,School.TITLE[id][hu],PAPER,2)
+	label(h,263,97,t("DRIVING SCHOOL","VEZETÉSI ISKOLA")+"  /  %02d S"%School.LIMIT[id],accent)
+	label(h,263,130,School.AIM[id][hu])
+	label(h,263,148,School.TIP[id][hu],SOFT)
+	rect(h,261,165,334,1,Color("444362"))
+	label(h,263,177,t("GOLD  /  SILVER","ARANY  /  EZÜST"),SOFT)
+	label(h,455,177,"%.2f S  /  %.2f S"%[School.GOLD[id],School.SILVER[id]],GOLD)
+	label(h,263,202,"LB / RB" if pad else "Q / E",SOFT)
+	label(h,390,202,"< "+Match.Car.NAMES[a.body]+" >",MINT)
+	label(h,263,227,t("BEST","REKORD"),SOFT)
+	label(h,390,227,stamp(a.best) if a.best else "-",medals[a.badge] if a.badge else SOFT)
+	rect(h,261,245,334,1,Color("444362"))
+	_controls(h,pad,259)
+	rect(h,261,291,334,17,accent)
+	h.font.text(h,Vector2(428,296),("A" if pad else "ENTER")+"    "+t("PLAY","INDÍTÁS"),INK,1,true)
+	var hint := ("X" if pad else "F3")+t("   SETUP     ","   BEÁLLÍTÁSOK     ")+("DPAD" if pad else t("ARROWS","NYILAK"))
+	hint += t("   DRILL / CAR     ","   GYAKORLAT / AUTÓ     ")+("B" if pad else "ESC")+t("   EVENTS","   ESEMÉNYEK")
+	label(h,320,323,hint if not a.save_error else t("COULD NOT SAVE RECORD","SIKERTELEN MENTÉS"),PAPER,1,true)

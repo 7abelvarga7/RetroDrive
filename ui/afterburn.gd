@@ -76,7 +76,7 @@ func inspect(h: Control,b: RefCounted,a: RefCounted) -> void:
 	if not cam.is_position_behind(c.p): h.draw_circle(cam.unproject_position(c.p)/h.game.view.factor,2,b.GOLD)
 	_line(h,cam,c.p,c.p+c.v*0.25,b.GOLD)
 	var ball = a.run.ball()
-	if ball:
+	if ball and ball.live:
 		var last: Vector3 = ball.p
 		for i in range(1,31):
 			var t := i*0.04

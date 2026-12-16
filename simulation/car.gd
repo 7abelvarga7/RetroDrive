@@ -137,13 +137,15 @@ func setup(bank: Fleet, model: String, at: Vector2, angle: float, paint: int) ->
 func forward() -> Vector2:
 	return Vector2(sin(heading),cos(heading))
 
-func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0, boost := false) -> void:
+func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0, boost := false, bonus := 0.0) -> void:
 	if wreck or fuse >= 0:
 		return
 	skid_sound = maxf(0,skid_sound-dt)
 	var nose := forward()
 	var speed := nose.dot(velocity)
 	var plane := flying
+	var road_input := pilot=="player" and not plane and category!="boat"
+	if not road_input: pedal *= 1.0+bonus
 	var heavy := laden>1.25 or kind in ["tow","garbage","swat","ambulance"]
 	brakes = drift or (speed*pedal< -0.3)
 	var grip := 2.15/slip_factor if drift else (3.5 if plane else 13.5)
@@ -158,7 +160,8 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0, boos
 	var gearing := float(tune.get("gears",1.0))*(1.46 if circuit else 1.0)
 	turn *= clampf(absf(speed)/4.0,0,1) * (1.0-0.28*absf(speed)/(speed_limit*gearing))
 	lock_angle = lerpf(lock_angle,steer*0.46,1.0-exp(-15*dt))
-	heading -= steer*turn*signf(speed)*dt
+	var rack := lock_angle/0.46 if road_input and not circuit else steer
+	heading -= rack*turn*signf(speed)*dt
 	var accel := 17.0 if speed*pedal < 0 else 9.8
 	if speed*pedal >= 0:
 		accel *= 0.84 if heavy else (1.48 if kind == "supercar" else 1.19)
@@ -181,9 +184,20 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0, boos
 		limit *= 0.45
 		heading += dt*speed*0.08
 		grip = 1.1
-	var sideways := velocity - nose*speed
+	# Keep longitudinal slope forces out of the lateral slip component.
+	var sideways := velocity - nose*previous_speed
 	if drift:
 		speed = move_toward(speed,0,dt*10)
+	elif pedal!=0 and road_input:
+		# Triggers meter torque. Feathering the gas at road speed must
+		# never brake the car down to a fraction of its top speed.
+		var cap := limit*(1.0+bonus)*(0.4 if pedal<0 else 1.0)
+		var rate := accel*minf(1,absf(pedal))
+		if speed*pedal<0:
+			speed = move_toward(speed,0,rate*dt)
+		else:
+			if absf(speed)>cap: rate = 3.0
+			speed = move_toward(speed,signf(pedal)*cap,rate*dt)
 	elif pedal != 0:
 		speed = move_toward(speed,limit*pedal*(0.4 if pedal < 0 else 1.0),accel*dt)
 	else:

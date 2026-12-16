@@ -8,6 +8,7 @@ const FAR := 128.0
 var active := false
 var mode := 0
 var boom := 0.0
+var chase_speed := 0.0
 var filtered_y := INF
 var factor := 1.0
 var requested := false
@@ -152,6 +153,7 @@ func _mount(g: Node) -> void:
 	if id!=mounted:
 		boom = 0
 		filtered_y = INF
+		chase_speed = 0
 		_restore()
 		mounted = id
 		look_rate = Vector2.ZERO
@@ -271,6 +273,17 @@ func _chase(g: Node,dt: float) -> void:
 		target = vehicle.position+Vector3.UP*(1.15+distance*0.23)
 		desired = distance+(8.4 if wide else 4.75)
 		var heading := vehicle.rotation.y+PI+relative_yaw
+		if g.riding and not g.stream.aboard and not g.riding.flying:
+			var velocity: Vector2 = g.riding.velocity
+			var speed: float = velocity.dot(g.riding.forward())
+			var weight := 1.0 if boom==0 or dt==0 else 1.0-exp(-dt*3.8)
+			chase_speed = lerpf(chase_speed,smoothstep(7,42,speed),weight)
+			desired += chase_speed*(1.35 if wide else 0.86)
+			target.y += chase_speed*0.32
+			# Keep the road ahead in view during a slide. Manual look wins.
+			if speed>5 and look_delay<=0:
+				var slip := wrapf(atan2(velocity.x,velocity.y)-vehicle.rotation.y,-PI,PI)
+				heading += clampf(slip,-0.65,0.65)*smoothstep(5,16,speed)*0.43
 		yaw = lerp_angle(yaw,heading,1.0 if boom==0 or dt==0 else 1.0-exp(-dt*(18.0 if look_delay>0 else 9.5)))
 	var tilt := clampf(pitch- (0.23 if wide else 0.145),-1.08,0.24)
 	var back := Basis.from_euler(Vector3(tilt,yaw,0)).z

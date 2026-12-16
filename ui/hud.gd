@@ -148,11 +148,50 @@ func panel(rect: Rect2,color: Color) -> void:
 	draw_rect(rect.grow(2),INK)
 	draw_rect(rect,color)
 
+func _navigator() -> void:
+	var total := map.gps_distance()
+	var nav := map.guidance
+	var hu := Language.selected==1
+	var wrong := game.riding!=null and not map.direct and nav.wrong_way(game.riding.velocity)
+	var aim := 0.0
+	var caption := "GPS"
+	var tint := Color("7bfbe1")
+	var distance := total
+	if total<8:
+		caption = "CÉL" if hu else "ARRIVED"
+	elif wrong:
+		caption = "FORDULJ MEG" if hu else "TURN BACK"
+		aim = PI
+		tint = GOLD
+	elif not map.direct and nav.next>=0:
+		aim = nav.turn
+		distance = nav.metres
+		caption = ("JOBBRA" if hu else "RIGHT") if aim>0 else ("BALRA" if hu else "LEFT")
+		if absf(aim)>2.35: caption = "HAJTŰ" if hu else "HAIRPIN"
+		if distance<25: tint = GOLD
+	elif map.directions.size()<2: caption = "ÚTVONAL NINCS" if hu else "NO ROAD ROUTE"
+	else: caption = "CÉL" if hu else "DESTINATION"
+	panel(Rect2(11,216,127,30),Color("19182dee"))
+	draw_rect(Rect2(11,216,3,30),tint)
+	var center := Vector2(32,231)
+	if total<8: draw_circle(center,7,tint,false,3)
+	else:
+		var head := Vector2.UP.rotated(aim)
+		var start := center+Vector2.DOWN*(3 if head.y<0.5 else -5)
+		var end := start+head*9
+		draw_line(start+Vector2.DOWN*7,start,tint,3)
+		draw_line(start,end,tint,3)
+		draw_colored_polygon(PackedVector2Array([end+head*5,end+head.orthogonal()*5-head*2,end-head.orthogonal()*5-head*2]),tint)
+	font.text(self,Vector2(50,221),caption,tint)
+	font.text(self,Vector2(50,234),nav.distance(distance),CREAM)
+	if not map.direct and nav.next>=0 and not wrong and total>8:
+		font.text(self,Vector2(104,336),"GPS  "+nav.distance(total),Color("7bfbe1"),1,false,true)
+
 func status() -> void:
 	if game.stream.town_name!="":
 		font.text(self,Vector2(12,254),game.stream.town_name,GOLD,1,false,true)
 	if game.life.gps.is_finite():
-		font.text(self,Vector2(104,336),"GPS  %d M"%roundi(map.gps_distance()),Color("7bfbe1"),1,false,true)
+		_navigator()
 	var title := Language.get_text(game.objective())
 	panel(Rect2(10,10,title.length()*6+14,19),INK)
 	font.text(self,Vector2(17,16),title,CREAM)

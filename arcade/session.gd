@@ -1,4 +1,7 @@
 extends RefCounted
+const School := preload("res://arcade/school.gd")
+var lesson := 0
+var pad_hints := false
 const Match := preload("res://arcade/round.gd")
 const Stadium := preload("res://arcade/stadium.gd")
 const Board := preload("res://arcade/board.gd")
@@ -52,6 +55,8 @@ func _mouse(capture: bool) -> void:
 
 func open(g: Node) -> void:
 	if active: return
+	lesson = 0
+	pad_hints = g.pad.active
 	was_paused = g.settings.active
 	was_map = g.hud.map.large
 	g.settings.active = false
@@ -72,6 +77,7 @@ func open(g: Node) -> void:
 	preview()
 
 func _key() -> String:
+	if lesson: return "school-%d-%d"%[lesson,body]
 	return "%d-%d-%d"%[choice,body,level if choice in [Match.DUEL,Match.SPRINT,Match.SAVE] else 0]
 
 func preview() -> void:
@@ -84,7 +90,7 @@ func _save(g: Node) -> void:
 	if not g.testing: save_error = config.save(FILE)!=OK
 
 func _record(g: Node,value: int,medal: int) -> void:
-	if training.playing or value==0 or (best>0 and (value<=best if choice in [Match.LAB,Match.SAVE] else value>=best)): return
+	if training.playing or value==0 or (best>0 and (value<=best if not lesson and choice in [Match.LAB,Match.SAVE] else value>=best)): return
 	run.fresh = true
 	best = value
 	badge = medal
@@ -103,7 +109,8 @@ func _feedback(sound: String,volume: float,pitch: float,at: Vector3,tint: Color)
 
 func start(g: Node) -> void:
 	if choice not in range(10) or body not in range(3) or kind not in range(5): return
-	var next := Match.new(choice,level,body,kind)
+	var next := Match.new(Match.LAB if lesson else choice,level,body,0 if lesson else kind)
+	if lesson: next.school = School.new(lesson,next)
 	if not next.player.p.is_finite() or (next.bot and not next.bot.p.is_finite()): return
 	for b in next.balls:
 		if not b.p.is_finite(): return
@@ -132,6 +139,7 @@ func start(g: Node) -> void:
 	accumulator = 0
 	result_time = 0
 	lock = choice in [Match.LAB,Match.DUEL,Match.SAVE,Match.DUNK,Match.BANK,Match.SMASH,Match.POOL]
+	if lesson: lock = run.ball().live
 	state = PLAY
 	_mouse(not g.testing)
 	boost_on = false
@@ -149,7 +157,7 @@ func close_round(g: Node) -> void:
 	if not arena: return
 	_mouse(false)
 	if training.recording: training.save(g.testing)
-	if run.mode==Match.LAB: _record(g,run.best_chain,0)
+	if run.mode==Match.LAB and not run.school: _record(g,run.best_chain,0)
 	training.playing = false
 	controls.clear(g.pad.axes)
 	g.hud.reparent(g.pixels,false)
@@ -191,6 +199,7 @@ func pause_game() -> void:
 
 
 func button(g: Node,id: int,down := true) -> void:
+	if down: pad_hints = true
 	if controls.waiting:
 		if down and id==JOY_BUTTON_START: controls.waiting = false
 		elif down: controls.bind(controls.row-Controls.PREFS.size(),id,true)
@@ -206,6 +215,7 @@ func button(g: Node,id: int,down := true) -> void:
 		match id:
 			JOY_BUTTON_A: key(g,KEY_ENTER)
 			JOY_BUTTON_B,JOY_BUTTON_START: key(g,KEY_ESCAPE)
+			JOY_BUTTON_LEFT_STICK: key(g,KEY_F9)
 			JOY_BUTTON_X: key(g,KEY_F3)
 			JOY_BUTTON_Y: key(g,KEY_F2)
 			JOY_BUTTON_LEFT_SHOULDER: key(g,KEY_Q)
@@ -236,7 +246,11 @@ func input(g: Node,event: InputEvent) -> void:
 			if event.button_index==MOUSE_BUTTON_WHEEL_UP: key(g,KEY_UP)
 			if event.button_index==MOUSE_BUTTON_WHEEL_DOWN: key(g,KEY_DOWN)
 			if event.button_index==MOUSE_BUTTON_LEFT:
-				if p.x<252 and p.y>=62 and p.y<312:
+				if p.y<60 and p.x>=368: key(g,KEY_F9)
+				elif lesson and p.x<252 and p.y>=62 and p.y<312:
+					lesson = 1+int((p.y-62)/50)
+					preview()
+				elif p.x<252 and p.y>=62 and p.y<312:
 					choice = int((p.y-62)/25)
 					preview()
 				elif p.y>=315: key(g,KEY_F3)
@@ -275,19 +289,15 @@ func key(g: Node,k: Key) -> void:
 	match state:
 		SETUP: _settings(g,k)
 		HUB:
-			match k:
-				KEY_ESCAPE,KEY_BACKSPACE,KEY_F10: leave(g); return
-				KEY_F3: state = SETUP; return
-				KEY_F2: g.pad.layout.start(); return
-				KEY_ENTER,KEY_KP_ENTER: start(g); return
-				KEY_UP,KEY_W: choice = posmod(choice-1,10)
-				KEY_DOWN,KEY_S: choice = (choice+1)%10
-				KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D:
-					var direction := -1 if k in [KEY_LEFT,KEY_A] else 1
-					if choice==Match.LAB: kind = posmod(kind+direction,5)
-					elif choice in [Match.DUEL,Match.SPRINT,Match.SAVE]: level = clampi(level+direction,1,25)
-				KEY_Q: body = posmod(body-1,3)
-				KEY_E: body = (body+1)%3
+			if k==KEY_F9 or (lesson and k in [KEY_ESCAPE,KEY_BACKSPACE]):
+				lesson = 0 if lesson else 1
+			elif lesson and k in [KEY_UP,KEY_W,KEY_DOWN,KEY_S]:
+				lesson = 1+posmod(lesson-1+(-1 if k in [KEY_UP,KEY_W] else 1),School.TITLE.size()-1)
+			elif lesson and k in [KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D]:
+				body = posmod(body+(-1 if k in [KEY_LEFT,KEY_A] else 1),3)
+			else:
+				_hub_key(g,k)
+			if state!=HUB: return
 			preview()
 			audio.play("ui",-21)
 		PLAY:
@@ -295,16 +305,16 @@ func key(g: Node,k: Key) -> void:
 				KEY_ESCAPE,KEY_P: pause_game()
 				KEY_F5: debug = not debug
 				KEY_BACKSPACE:
-					if choice==Match.LAB: start(g)
+					if lesson or choice==Match.LAB: start(g)
 				KEY_F6:
-					if choice!=Match.LAB: return
+					if lesson or choice!=Match.LAB: return
 					if training.recording: training.save(g.testing)
 					else:
 						start(g)
 						training.begin(run,controls.options)
 					debug = true
 				KEY_F7:
-					if choice!=Match.LAB or training.recording: return
+					if lesson or choice!=Match.LAB or training.recording: return
 					debug = true
 					if not training.load_tape(g.testing): return
 					body = training.header.body
@@ -342,12 +352,12 @@ func _step(g: Node) -> void:
 	if action & (1<<Controls.CAM): lock = not lock
 	arena.rig.rear = bool(data.held & (1<<Controls.REAR))
 	look = data.look
-	if action & (1<<Controls.CYCLE):
+	if not lesson and action & (1<<Controls.CYCLE):
 		run.switch_ball()
 		if choice==Match.LAB:
 			kind = run.ball().kind
 			arena.snap = true
-	if choice==Match.LAB:
+	if not lesson and choice==Match.LAB:
 		if action & (1<<Controls.LOB):
 			run.serve_lab()
 			arena.snap = true
@@ -423,3 +433,18 @@ func tick(g: Node,dt: float) -> void:
 	if c.sliding and skid<=0:
 		audio.play("skid",-19,1.13)
 		skid = 0.27
+
+func _hub_key(g: Node,k: Key) -> void:
+	match k:
+		KEY_ESCAPE,KEY_BACKSPACE,KEY_F10: leave(g); return
+		KEY_F3: state = SETUP; return
+		KEY_F2: g.pad.layout.start(); return
+		KEY_ENTER,KEY_KP_ENTER: start(g); return
+		KEY_UP,KEY_W: choice = posmod(choice-1,10)
+		KEY_DOWN,KEY_S: choice = (choice+1)%10
+		KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D:
+			var direction := -1 if k in [KEY_LEFT,KEY_A] else 1
+			if choice==Match.LAB: kind = posmod(kind+direction,5)
+			elif choice in [Match.DUEL,Match.SPRINT,Match.SAVE]: level = clampi(level+direction,1,25)
+		KEY_Q: body = posmod(body-1,3)
+		KEY_E: body = (body+1)%3

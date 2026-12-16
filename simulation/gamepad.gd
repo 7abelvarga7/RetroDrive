@@ -126,6 +126,7 @@ func handle(g: Node,event: InputEvent) -> void:
 		return
 	if motion:
 		layout.motion(id,value,axes)
+		if g.arcade.active and absf(value)>0.26: g.arcade.pad_hints = true
 		if g.arcade.state==g.arcade.PLAY and not g.arcade.training.playing:
 			g.arcade.controls.motion(g.arcade.tick_index,id,value)
 		if returning:
@@ -179,6 +180,7 @@ func handle(g: Node,event: InputEvent) -> void:
 		elif id==JOY_BUTTON_X: _send(g,KEY_X)
 		elif id==JOY_BUTTON_Y: _send(g,KEY_Y)
 		elif id==JOY_BUTTON_LEFT_STICK: _send(g,KEY_F4)
+		elif id==JOY_BUTTON_RIGHT_SHOULDER and g.race.state==g.race.HUB: _send(g,KEY_G)
 		return
 	if g.combat.wheel:
 		if id==JOY_BUTTON_RIGHT_SHOULDER: _send(g,KEY_Q)

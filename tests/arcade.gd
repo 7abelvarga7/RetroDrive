@@ -417,6 +417,7 @@ func verify() -> void:
 		key(KEY_ESCAPE)
 	key(KEY_ESCAPE)
 	check(not a.active and g.view.mode==2 and g.scene.visible and g.camera.current and g.pos==old,"return to chase")
+	await preload("res://tests/apex.gd").new().verify(self,g)
 	check(font.overflow.is_empty(),"HUD overflow "+str(font.overflow).left(300))
 	# Closing the window during a run must also dispose the separate venue.
 	a.open(g)

@@ -109,6 +109,28 @@ func grand_prix_views() -> void:
 	await capture(g,"chase_far")
 	g.view.toggle(g)
 	r.leave(g)
+	r.amount = 0
+	r.start(g)
+	r.state = r.RUN
+	var row: Dictionary = r.racers[0]
+	row.s += 6.6
+	r._pose(row)
+	r.ghost._sample(1,row.s,row.car)
+	r.ghost.reference = r.ghost.attempt
+	r.ghost._index()
+	r._grid(g)
+	r.state = r.RUN
+	r.timer = 0.90
+	row.speed = 18
+	for j in range(7):
+		row.s = -10.6+1.1*j
+		r._pose(row)
+		r.tracks.track(row.car,0.055,true)
+	row.car.sync()
+	r.ghost.tick(r,-4,0.016)
+	await capture(g,"race_ghost")
+	r.leave(g)
+	r.amount = 5
 	r.choice = 10
 	r._preview()
 	r.state = r.EDIT
@@ -138,6 +160,12 @@ func grand_prix_views() -> void:
 		g.arcade.tick(g,1.0/60)
 		await capture(g,"afterburn_%d"%index)
 		g.arcade.close_round(g)
+	g.arcade.key(g,KEY_F9)
+	await capture(g,"school")
+	g.arcade.lesson = 5
+	g.arcade.start(g)
+	g.arcade.tick(g,1.0/60)
+	await capture(g,"drift_gates")
 	g.arcade.leave(g)
 	g.free()
 

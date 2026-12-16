@@ -358,6 +358,7 @@ func objective() -> String:
 func _connection_changed(id: int,connected: bool) -> void:
 	if not connected and pad.device==id:
 		arcade.pause_game()
+		race.pause(self)
 		pad.layout.cancel()
 		pad.reset(self)
 
@@ -378,8 +379,9 @@ func _input(event: InputEvent) -> void:
 		if not settings.active and not (life.phone or campaign.planning or sandbox.menu or motor_pool.shop or outcome!=""): settings.handle(self,KEY_ESCAPE)
 		if settings.active and settings.report.is_empty(): pad.layout.start()
 		return
-	if not arcade.active and pad.active and (event is InputEventKey or event is InputEventMouseButton) and event.pressed and not (event is InputEventKey and event.echo):
-		pad.reset(self)
+	if (event is InputEventKey or event is InputEventMouseButton) and event.pressed and not (event is InputEventKey and event.echo):
+		if arcade.active: arcade.pad_hints = false
+		elif pad.active: pad.reset(self)
 	route_input(event)
 
 func route_input(event: InputEvent) -> void:
@@ -820,7 +822,7 @@ func _physics_process(dt: float) -> void:
 		var bonus := float(life.heroes[life.current].skills[skill])*0.001
 		if skill==0 and life.current==0: bonus += 0.05
 		var lift := -pad.stick(true).y if pad.active else axis(KEY_SHIFT,KEY_CTRL)
-		riding.drive(dt,-input.y*(1+bonus),input.x,not riding.flying and braking(),lift,running())
+		riding.drive(dt,-input.y,input.x,not riding.flying and braking(),lift,running(),bonus)
 	elif not stream.aboard:
 		var walk := view.walk(input)
 		var speed := 6.6 if running() else 3.6
@@ -904,6 +906,7 @@ func _physics_process(dt: float) -> void:
 	people.drivers(self)
 	daylight.update(self,dt)
 	weather.lamps(self,clock)
+	weather.tracks.track(riding,dt,braking(),weather.rain)
 	audio.update_vehicle(self,dt,-input.y)
 	effects.update(dt)
 	follow(dt)
@@ -1026,6 +1029,7 @@ func _notification(what: int) -> void:
 		pad.layout.cancel()
 		pad.reset(self)
 		if arcade: arcade.pause_game()
+		if race: race.pause(self)
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and not arcade.active and not race.site and progress.enabled and outcome.is_empty():
 		story.save()
 

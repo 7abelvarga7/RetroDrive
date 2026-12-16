@@ -201,6 +201,23 @@ func draw(h: Control,r: RefCounted,order: Array,pad: bool) -> void:
 		if i and row.finish:
 			h.font.text(h,Vector2(start+213,y+9),"+%.2f"%(row.finish-order[0].finish),ink)
 		elif row.finish: _checks(h,Vector2(start+240,y+5),5,5,ink)
+	if r.amount==0:
+		var msg := Board.words("GHOST SAVED","SZELLEM MENTVE") if r.ghost.fresh else Board.words("BEST GHOST","LEGJOBB SZELLEM")
+		if r.ghost.fault: msg = Board.words("SAVE FAILED","SIKERTELEN MENTÉS")
+		elif not r.ghost.valid: msg = Board.words("RESET / NO GHOST","ÚJRA / NINCS SZELLEM")
+		elif r.ghost.best>0: msg += "   "+Board.clock(r.ghost.best)
+		h.font.text(h,Vector2(x+149,139),msg,Board.MINT,1,true)
+		h.font.text(h,Vector2(x+149,162),Board.words("LAST LAP   ","UTOLSÓ KÖR   ")+Board.clock(r.last_lap),Board.WHITE,1,true)
+		var n: int = r.ghost.sectors.size()
+		for j in mini(3,n):
+			var i := n-mini(n,3)+j
+			var y := 189+23*j
+			var gap: float = r.ghost.comparison[i]
+			h.draw_rect(Rect2(x+31,y-5,236,17),Board.PANEL)
+			h.font.text(h,Vector2(x+42,y),"S%d"%(1+i%3),Board.GOLD)
+			h.font.text(h,Vector2(x+87,y),Board.clock(r.ghost.sectors[i]),Board.WHITE)
+			if is_finite(gap):
+				h.font.text(h,Vector2(x+187,y),"%+.2f S"%gap,Board.PINK if gap>0 else Board.MINT)
 	if r.personal_best: h.font.text(h,Vector2(x+149,282),Board.words("PERSONAL BEST","ÚJ REKORD"),Board.PINK,1,true)
 	_feed(h,r,order)
 	h.font.text(h,Vector2(320,338),("A" if pad else "ENTER")+Board.words("  RETRY     ","  ÚJRA     ")+("B" if pad else "ESC")+Board.words("  SETUP","  MENÜ"),Board.WHITE,1,true)
