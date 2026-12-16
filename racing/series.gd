@@ -15,7 +15,9 @@ var selection := 0
 var choice := 0
 var model := 0
 var amount := 3
-var level := 1
+const Pilot := preload("res://racing/pilot.gd")
+var level := Pilot.DEFAULT
+var dragging_skill := false
 var laps := 2
 var town := 0
 var cursor := 0
@@ -36,6 +38,9 @@ var lap_start := 0.0
 var laps_done := 0
 var paused_at := GRID
 var invalid := false
+var atelier: RefCounted
+var pilot := Pilot.new()
+var ceremony := preload("res://racing/finish.gd").new()
 
 func menu() -> bool:
 	return state in [HUB,EDIT,PAUSE,FINISH]
@@ -47,12 +52,16 @@ func open(g: Node) -> void:
 	g._cancel_entry()
 	g.audio.motor(false,0)
 	if not g.testing and FileAccess.file_exists(FILE): config.load(FILE)
+	var previous: Variant = config.get_value("grid","skill",level+1)
+	if previous is int: level = clampi(previous-1,0,Pilot.LEVELS-1)
+	dragging_skill = false
 	state = HUB
+	if g.stream.venue_id>=0: choice = g.stream.venue_id
 	_preview()
 
 func _record_key() -> String:
 	var key := str(choice) if choice<10 else str(choice)+"-"+str(hash(nodes))
-	return "%s-%d-%d"%[key,model,laps]
+	return "gp2-%s-%d-%d-%s"%[key,model,laps,atelier.tag(GARAGE[model]) if atelier else "0"]
 
 func _preview() -> void:
 	invalid = false
@@ -97,19 +106,30 @@ func _edit(g: Node,key: int) -> void:
 			else: invalid = true
 
 func input(g: Node,event: InputEvent) -> void:
+	if state==HUB and (event is InputEventMouseButton or event is InputEventMouseMotion):
+		var pointer: Vector2 = g.pixels.get_mouse_position()/g.view.factor
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+			dragging_skill = event.pressed and Board.SKILL_RECT.has_point(pointer)
+		if dragging_skill:
+			if event is InputEventMouseMotion and (event.button_mask&MOUSE_BUTTON_MASK_LEFT)==0:
+				dragging_skill = false
+				return
+			selection = 3
+			level = Board.skill_at(pointer.x)
+		return
 	if state==EDIT and event is InputEventMouseButton and event.pressed:
 		if event.button_index==MOUSE_BUTTON_RIGHT:
 			_edit(g,KEY_BACKSPACE)
 		elif event.button_index==MOUSE_BUTTON_LEFT:
 			for i in Route.cols(town)*3:
-				if board.location(town,i).distance_to(g.pixels.get_mouse_position())<21:
+				if board.location(town,i).distance_to(g.pixels.get_mouse_position()/g.view.factor)<21:
 					cursor = i
 					_edit(g,KEY_ENTER)
 					break
 	if not event is InputEventKey or not event.pressed or event.echo: return
 	var key: int = event.keycode
 	if key==KEY_F4 and state in [GRID,RUN]:
-		g.view.toggle(g)
+		g.view.cycle(g)
 		return
 	if state==EDIT:
 		_edit(g,key)
@@ -124,7 +144,9 @@ func input(g: Node,event: InputEvent) -> void:
 				0: choice = posmod(choice+by,13)
 				1: model = posmod(model+by,GARAGE.size())
 				2: amount = posmod(amount+by,6)
-				3: level = posmod(level+by,3)
+				3:
+					level = clampi(level+by,0,Pilot.LEVELS-1)
+					return
 				4: laps = 1+posmod(laps+by-1,5)
 				5:
 					if key!=KEY_ENTER: town = posmod(town+by,3)
@@ -143,6 +165,8 @@ func input(g: Node,event: InputEvent) -> void:
 	elif state==PAUSE and key in [KEY_ESCAPE,KEY_ENTER]: state = paused_at
 	elif (state==PAUSE and key in [KEY_X,KEY_BACKSPACE]) or (state==FINISH and key==KEY_ESCAPE):
 		leave(g)
+	elif state==FINISH and key==KEY_ENTER and ceremony.elapsed<ceremony.DURATION:
+		ceremony.elapsed = ceremony.DURATION
 	elif key in [KEY_R,KEY_Y] or (state==FINISH and key==KEY_ENTER): _grid(g)
 
 func _lighting(g: Node,lights: Dictionary) -> void:
@@ -167,6 +191,9 @@ func _lighting(g: Node,lights: Dictionary) -> void:
 
 func start(g: Node) -> void:
 	if route.total<=0 or site: return
+	if config.get_value("grid","skill",0)!=level+1:
+		config.set_value("grid","skill",level+1)
+		_persist(g)
 	saved = {"pos":g.pos,"riding":g.riding,"cars":g.cars,"aboard":g.stream.aboard,"focus":g.focus,
 		"zoom":g.layers.zoom,"tall":g.layers.tall,"roof":g.layers.roof,"clock":g.clock,
 		"hour":g.daylight.seconds,"rate":g.daylight.rate,"lights":g.daylight.lamp_grid,
@@ -201,12 +228,15 @@ func start(g: Node) -> void:
 		car.circuit = true
 		car.protected_ride = true
 		car.pilot = "traffic" if i else "player"
-		if not i: g.riding = car
+		if not i:
+			g.riding = car
+			g.atelier.equip(car)
 		racers.append({"car":car,"id":i})
 	_grid(g)
 	_lighting(g,site.lamps if route.city<0 else saved.lights)
 
 func _grid(g: Node) -> void:
+	ceremony.reset(g)
 	state = GRID
 	countdown = 3.0
 	timer = 0.0
@@ -214,14 +244,21 @@ func _grid(g: Node) -> void:
 	lap_start = 0.0
 	laps_done = 0
 	personal_best = false
+	pilot.plan(route,level)
 	for row in racers:
 		var i: int = row.id
-		row.s = -4.0-6.3*(i/2)
-		row.lane = (1.0 if i%2 else -1.0)*(1.43 if route.city>=0 else 2.2)
+		# Back of the grid: no AI file can be trapped behind a delayed launch.
+		var slot := i-1 if i else racers.size()-1
+		row.s = -4.0-7.2*(slot/2)
+		row.lane = (1.0 if slot%2 else -1.0)*(1.43 if route.city>=0 else 2.2)
 		row.speed = 0.0
 		row.finish = 0.0
+		row.age = 0.0
+		row.roll = 0.0
+		row.car.show()
 		row.car.velocity = Vector2.ZERO
 		_pose(row)
+		if i: pilot.start(row)
 		row.car.sync()
 	g.pos = g.riding.pos
 	g.focus = g.riding.position
@@ -231,6 +268,7 @@ func _grid(g: Node) -> void:
 
 func leave(g: Node) -> void:
 	if not site: return
+	ceremony.reset(g)
 	g.audio.motor(false,0)
 	state = HUB
 	for n in hidden:
@@ -291,33 +329,8 @@ func gap(a: float,b: float) -> float:
 	return wrapf(a-b,-route.total/2,route.total/2)
 
 func _rival(row: Dictionary,dt: float) -> void:
-	var s: float = row.s
-	var corner := route.dir(s+4).angle_to(route.dir(s+15))
-	var limit: float = float([17,24,32][level])*(1.015-row.id*0.022)
-	var turn_limit := float([9,13,17][level])*(0.68 if route.city>=0 else 1.0)
-	var goal := clampf(corner*2.7,-1,1)*(route.width-1.6)
-	var speed := limit
-	for look in [2,12,24,36]:
-		var bend := absf(route.dir(s+look-5).angle_to(route.dir(s+look+6)))
-		if bend>0.13: speed = minf(speed,sqrt(turn_limit*turn_limit+look*21))
-	var lane: float = row.lane
-	var next: float = s+row.speed*dt
-	for other in racers:
-		if other.id==row.id or other.finish>0: continue
-		var ahead := gap(other.s,s)
-		if absf(ahead)>16: continue
-		var dx: float = other.lane-lane
-		var steer := -1.0 if dx>0 or (dx==0 and row.id<other.id) else 1.0
-		if absf(ahead)<6 and absf(dx)<2.65: goal = other.lane+steer*2.7
-		elif ahead>0 and absf(dx)<2.3:
-			goal = other.lane+(-signf(other.lane) if absf(other.lane)>0.1 else steer)*2.8
-			if ahead<10: speed = minf(speed,other.speed+maxf(0,ahead-5))
-		if ahead>=0 and absf(dx)<2.18: next = minf(next,maxf(s,s+ahead-5.0))
-	row.lane = move_toward(lane,clampf(goal,1.3-route.width,route.width-1.3),dt*4.2)
-	row.speed = move_toward(row.speed,speed,dt*(14 if speed<row.speed else 6.1+level*2.6))
-	row.car.brakes = speed<row.speed
-	row.s = next
-	_pose(row)
+	var count := maxi(1,ceili(dt*20.0))
+	for i in count: pilot.step(row,racers,dt/count)
 
 func _drive(g: Node,dt: float,pad: Vector2) -> void:
 	var player := racers[0]
@@ -325,6 +338,7 @@ func _drive(g: Node,dt: float,pad: Vector2) -> void:
 	car.drive(dt,-pad.y,pad.x,g.braking())
 	car.tick(dt)
 	var s := route.project(car.pos,player.s)
+	var projected := s
 	var side := route.side(s)
 	var lateral := side.dot(car.pos-route.at(s))
 	var edge := route.width-1.1-absf(side.dot(car.forward()))*car.half_axis
@@ -350,7 +364,7 @@ func _drive(g: Node,dt: float,pad: Vector2) -> void:
 	player.lane = lane
 	player.s = s
 	player.speed = car.velocity.length()
-	car.pos = route.at(s)+route.side(s)*lane
+	car.pos += side*(lane-lateral)+route.at(s)-route.at(projected)
 
 func standings() -> Array[Dictionary]:
 	var order := racers.duplicate()
@@ -360,6 +374,9 @@ func standings() -> Array[Dictionary]:
 	return order
 
 func tick(g: Node,dt: float) -> void:
+	if state==FINISH:
+		ceremony.tick(g,self,dt)
+		return
 	if menu(): return
 	g.clock += dt
 	if g.view.active and g.view.focused: g.view.look(g,dt)
@@ -371,21 +388,26 @@ func tick(g: Node,dt: float) -> void:
 		if countdown<=0: state = RUN
 	else:
 		timer += dt
+		var line := route.total*laps
+		var before: float = racers[0].s
 		_drive(g,dt,motion)
+		ceremony.stamp(g,racers[0],before,line,timer,dt)
 		for row in racers:
-			if row.finish>0: continue
-			if row.id: _rival(row,dt)
-			if row.s>=route.total*laps:
-				row.finish = timer
-				if row.id: row.car.hide()
+			if not row.id: continue
+			if row.finish>0:
+				ceremony.coast(self,row,dt,dt)
+				continue
+			before = row.s
+			_rival(row,dt)
+			ceremony.stamp(g,row,before,line,timer,dt)
 		if racers[0].s>=(laps_done+1)*route.total:
 			last_lap = timer-lap_start
 			lap_start = timer
 			laps_done += 1
-			g.audio.play("ring",-16)
+			if not racers[0].finish: g.audio.play("ring",-16)
 		if racers[0].finish>0:
 			state = FINISH
-			g.audio.motor(false,0)
+			ceremony.begin(g,self)
 			personal_best = record==0 or timer<record
 			if personal_best:
 				record = timer
@@ -395,5 +417,5 @@ func tick(g: Node,dt: float) -> void:
 	g.pos = g.riding.pos
 	g.daylight.update(g,dt)
 	g.weather.lamps(g,g.clock)
-	g.follow(dt)
+	if state!=FINISH: g.follow(dt)
 	if state!=FINISH: g.audio.update_vehicle(g,dt,-motion.y)

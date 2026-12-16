@@ -36,6 +36,7 @@ var lamps: Array[Vector3] = []
 var vegetation := Trees.new()
 var rng := RandomNumberGenerator.new()
 var water := MeshInstance3D.new()
+var motorpark: Node3D
 
 func batch(x: float,z: float) -> Geometry:
 	var id := Vector2i(floori(x/36),floori(z/36))
@@ -119,7 +120,7 @@ func resolve(p: Vector2, radius: float, previous: Vector2) -> Vector2:
 	return vegetation.resolve(result,radius,previous)
 
 func resolve_walls(p: Vector2,radius: float,previous: Vector2) -> Vector2:
-	if not land(p):
+	if not land(p) or (motorpark and motorpark.blocks(p,radius)):
 		return previous
 	var key := Vector2i((p/16).floor())
 	if cells.has(key):

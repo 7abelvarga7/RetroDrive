@@ -1,18 +1,73 @@
 # LEONIDA · The Weight of No Chains
 
-A single-player isometric sandbox with five connected districts. Run the Windows x64 executable directly. For Hungarian, open **Esc → Language → Magyar** using the arrow keys. **The Weight of No Chains** begins at the trailer park. Jason has $500, a yellow pickup and a meeting at Low Tide. Press **E** to get in. Use **M**, then **Space** for the local map to find Low Tide, approach the gold marker on the highway side of the bar and press **E** from the driver's seat to talk to Brian.
+A single-player driving sandbox with five original districts and ten new regions around them. Run the Windows x64 executable directly. For Hungarian, open **Esc → Language → Magyar** using the arrow keys. **The Weight of No Chains** begins at the trailer park. Jason has $500, a yellow pickup and a meeting at Low Tide. Press **E** to get in. Use **M**, then **Space** for the local map to find Low Tide, approach the gold marker on the highway side of the bar and press **E** from the driver's seat to talk to Brian.
 
-Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --headless --path . --editor --import` once before `godot --path .` from the project root. The Windows export is a standalone x64 executable with the game data embedded. The Compatibility renderer draws a 640 × 360 scene and HUD. The game starts fullscreen. F11 toggles windowed mode even in menus. The picture fills the available area with nearest-neighbor scaling, including exact 3× scaling at 1920 × 1080. Other aspect ratios stretch to fit.
+Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --headless --path . --editor --import` once before `godot --path .` from the project root. The Windows export is a standalone x64 executable with the game data embedded. The Compatibility renderer keeps the overhead view and HUD on a 640 × 360 grid. First-person and chase views render at 1280 × 720, or 1920 × 1080 on full HD screens, with multisampling and softer distant outlines. The game starts fullscreen. F11 toggles windowed mode even in menus. The picture fills the available area with nearest-neighbor scaling, including exact 3× scaling at 1920 × 1080. Other aspect ratios stretch to fit.
 
 In cars, use the left stick for steering and RT / LT for acceleration and brake or reverse. If a controller lacks analog triggers, pushing the left stick up or down also drives. RB offers digital acceleration.
 
+## Afterburn
+
+Open **F10**, choose **Afterburn** from Pause, or press **Start then View** on a controller. Use up/down to browse events, left/right for difficulty or the practice ball, and Q/E or LB/RB to pick a chassis. Press Enter or A to launch. Esc or Start pauses. From pause, use R or X to restart, Backspace or B to return to the event list. Leave the list with Esc or B to resume the city.
+
+Start with the **Manta**. It has a short wheelbase, a wide contact patch and exposed wheels. Try the Talon for reach and straight-line speed, or the pickup for stronger hits. The arena uses its own 120 Hz movement simulation. City handling, garage purchases and Grand Prix tuning are independent.
+
+| Action | Controller | Keyboard or mouse |
+| --- | --- | --- |
+| Accelerate / brake and reverse | RT / LT | W / S |
+| Steer or yaw | Left stick horizontal | A / D |
+| Pitch nose up / down in flight | Pull back / push forward | S / W |
+| Jump, hold for height | A | Right click or J |
+| Boost | B | Left click or K |
+| Powerslide or free air roll | X and steer | Shift and steer |
+| Roll left / right | LB / RB | Q / E |
+| Switch between follow and ball or gate camera | Y | Space or C |
+| Look around | Right stick | Arrow keys |
+| Recover when available | View | R |
+| Hangar lob / change ball | D-pad up / left | F / Tab |
+| Select next live ball in Prism Pool | D-pad left | Tab |
+
+For a double jump, press jump again with the stick centred. Hold a direction on the second tap to dodge. Counter-pitch during a flip to cut its rotation short. Try dodging just before touchdown to carry speed along the floor. Jump from a curved wall, roll over and catch an airborne ball squarely on all four wheels to earn another dodge. Gold pads restore boost and blue pads launch you. A dashed circle marks the ball's shadow. Four short white ticks estimate its landing before a rebound.
+
+| Event | Objective |
+| --- | --- |
+| The Hangar | Practise wall launches and air gates with unlimited fuel. Keep a five-ball selection on hand and beat your longest uninterrupted juggle. |
+| Tideline Duel | Score in the pink goal against a rival. First to three or lead at 150 seconds. A tie goes to sudden death. |
+| Mango Relay | Take the heavy Core through six zones in order. |
+| Pinball Pier | Bank the Comet off spring bumpers and break six targets on two levels. |
+| Sunset Circuit | Beat the rival through 20 gates, including two raised crossings each lap. |
+| Last Light | Defend the mint goal against ten serves. Save seven to pass. |
+| Glassworks | Knock out all 18 crystals with the Core before time expires. |
+| Moonshot | Land three shots through the raised hoop from above. Try rolling the ball over a blue launcher. |
+| Prism Pool | Sink three balls in matching magnetic pockets, avoiding the bumpers. |
+| Cloud Run | Fly through 12 elevated rings with unlimited boost. |
+
+Duel, Circuit and Last Light use 25 levels. Timed solo events have fixed medal targets. Recovery costs two seconds outside The Hangar and is disabled in Duel and Last Light. Personal bests and race splits stay in `user://afterburn.cfg` by event, car and applicable level. Run `godot --headless --path . -s tests/arcade.gd` to test the mode.
+
+## Highlands and the ten motor parks
+
+The world spans **25.6 × 19.712 km**, about **505 km² including water**. Four highway connections lead out from the original islands. The coast, estuaries and lagoons share one shoreline field between the map and terrain. Zoom in to see individual roofs and drives. The outer loop and inland passes add 180 km of roads, four mountain tunnels and over 5,000 homes and workshops. Try the west canyon road, the northern switchbacks through Cedar Summit or the drive from Mango Estate to Laguna Palms.
+
+Open **M / View** and select a pink chequered pin for road directions. When free to travel on foot, press **F / D-pad up** to ride the bus there. Find a car at the paddock, enter through the gap to the right of the timing gantry and drive a practice lap. **F6 / Start then X** selects the local venue. Timed events reserve a copy of the circuit so traffic and missions can resume where you left them.
+
+## Tuning
+
+In Grand Prix setup press **F8 / X**. In the main world take a car or truck and press **F8** or **Pause then LB**. Use arrows, left stick or D-pad to select and adjust. **Enter / A** saves the build, **R / X** resets the draft and **Esc / B** cancels. Profiles in `user://workshop.cfg` are shared by model across race and free drive. They leave inventory and garage purchases intact.
+
+- Increase power for acceleration and top speed. Taller gearing adds straight-line speed at the expense of acceleration. The speed estimates exclude optional purchased parts and nitro.
+- Adjust brakes, tyre grip, steering response and suspension. Try less grip for drifting.
+- Preview body colour, wheels, aero kit, wing and accent. Wheel finishes are available on the sculpted models with separate rims.
+- Circuit speed limits are 46% higher and acceleration and braking are 30% stronger before tuning. Opponents share the vehicle physics, plan corner speeds and braking distances, and commit to passing lanes. Start at the rear of the pack or choose a solo run.
+
 ## Grand Prix
 
-Press **F6** or choose **Grand Prix** from Pause. On a controller press **Start**, then **X**. Use the arrows, D-pad or left stick to select a row and change its value. Choose **Start race** with **Enter** or **A**. Pick one of eight cars, one to five laps and up to five opponents. Choose zero for a time trial. Rookie, Club and Pro change acceleration, speed and cornering.
+Press **F6** or choose **Grand Prix** from Pause. On a controller press **Start**, then **X**. Use the arrows, D-pad or left stick to select a row and change its value. Choose **Start race** with **Enter** or **A**. Pick one of eight cars, one to five laps and up to five opponents. Choose zero for a time trial. Select **Difficulty** with left/right, the D-pad or the mouse. The 25 levels run from 1 (Very Slow Rookie) through 13 (Club) and 19 (Pro) to 25 (Impossible). Each step changes straight-line pace, acceleration, grip, corner entry, braking and steering response. Starting a race remembers the selection.
 
-The ten standalone maps cover 13.74 km in total. Coral Promenade and Aero Club favor top speed. Mango Estate, Palazzo Vecchio and Port Meridian reward early braking. Try the linked turns at Red Mesa, Pine Ridge, Carnival Bay and Laguna Palms before tackling Solar Valley, the longest lap.
+The finish camera follows your car in slow motion. Press **Enter / A** to skip to the live standings. Rivals still on the road keep racing. Each finish is timed within the simulation step. Press **Enter / A** on the results screen to retry or **Esc / B** to return to setup.
 
-**Route editor** opens the selected district. Choose Key Lento, Port Leonida or Glades with left and right. Visit at least four neighboring intersections and return to the first pin. The gold dashed line marks a valid closing link. A district keeps your last saved loop. Editing a route leaves the previous version intact until you save. Records are separate for each layout, vehicle and lap count in user://grandprix.cfg.
+The ten circuits cover 13.74 km in total. Coral Promenade and Aero Club favor top speed. Mango Estate, Palazzo Vecchio and Port Meridian reward early braking. Try the linked turns at Red Mesa, Pine Ridge, Carnival Bay and Laguna Palms before tackling Solar Valley, the longest lap.
+
+**Route editor** opens the selected district. Choose Key Lento, Port Leonida or Glades with left and right. Visit at least four neighboring intersections and return to the first pin. The gold dashed line marks a valid closing link. A district keeps your last saved loop. Editing a route leaves the previous version intact until you save. Records are separate for each layout, vehicle, mechanical setup and lap count in user://grandprix.cfg.
 
 | Action | Keyboard or mouse | Controller |
 | --- | --- | --- |
@@ -28,9 +83,9 @@ The ten standalone maps cover 13.74 km in total. Coral Promenade and Aero Club f
 
 A race suspends the world, mission clock and traffic. Returning restores your vehicle and mission. The position display counts completed laps and distance along the course. Follow the chevrons, especially at street junctions.
 
-## Family Drive
+## Mode 2
 
-Choose **Pause → Family Drive** (**Családi mód**) and confirm with **Enter** or **A**. This reloads the scene. The setting persists in user://play.cfg. Story progress stays separate. Family Drive starts beside a parked rally car and keeps exploration, the map, first person and Grand Prix available. Use parked vehicles. The mode omits crime missions, combat, wanted levels, pedestrian knockdowns and damage. Toggle it off to resume the story from its save. It is a gameplay setting, with no parental lock.
+Choose **Pause → Mode 2** and confirm with **Enter** or **A**. This reloads the scene. The setting persists in user://play.cfg. Story progress stays separate. Mode 2 starts beside a parked rally car and keeps exploration, the map, first person and Grand Prix available. Use parked vehicles or take the wheel of a stopped civilian car. The mode omits crime missions, combat, wanted levels, pedestrian knockdowns and damage. Toggle it off to resume the story from its save. It is a gameplay setting, with no parental lock.
 
 ## Controls
 
@@ -47,7 +102,7 @@ Choose **Pause → Family Drive** (**Családi mód**) and confirm with **Enter**
 | Tab | Tap to switch between Jason and Mari. Hold for the wheel, use Q to change pages and point before releasing. Keys 1–9 select page one directly. |
 | P | Open the phone. Up/down selects an app, left/right changes the option and Enter confirms. |
 | I / T | Browse gear with the arrows, Enter to use. In a vehicle, T moves a stack between your inventory and trunk. |
-| F4 | Switch between the isometric camera and first person. Look with the mouse. Use Esc for the pause menu and mouse cursor. |
+| F4 | Cycle overhead, first person, close chase and wide chase. Look with the mouse. Use Esc for the pause menu and mouse cursor. |
 | C / H | Toggle crouch / enter a nearby property on foot. Boarding, switching heroes and reloading reset crouch. Inside, walk to the counter and use F, V for a register raid where available, or E to exit. |
 | F / G | On foot, F boards a nearby vehicle directly, even at an objective. While driving, F uses the vehicle utility. G opens the mod shop with a vehicle at Mari’s Auto or Metro Customs. |
 | F5 / F9 | Save / reload the latest profile. |
@@ -60,15 +115,17 @@ Choose **Pause → Family Drive** (**Családi mód**) and confirm with **Enter**
 
 ## Controller
 
+If a controller reports the wrong buttons or axes, press **F2** or **Pause → RB** to learn its layout. Start with both sticks centred and the triggers released. Follow the prompts on that controller, releasing each input before the next one. Press A to return. The layout is saved by device name and GUID in `user://controller.cfg`. F3 inside setup restores the default layout.
+
 Press a button or move a stick to switch to controller prompts. The layout uses Xbox button names. Keyboard and mouse remain available.
 
 | Input | Action |
 | --- | --- |
 | Left stick · RT · LT | Walk or steer, accelerate, brake or reverse |
 | A · B | Run on foot. In vehicles use A for the handbrake or a supply drop, B for installed nitro |
-| Y · X | Interact, board or leave a vehicle · board directly on foot, use the vehicle utility while driving or transfer items in the inventory |
-| Left stick click (L3) | Toggle first person on foot, in vehicles and on the train. Left stick movement and steering stay available. |
-| RB · right stick | Toggle crouch on foot, accelerate in a car · look around in first person or aim in isometric view. Aircraft retain vertical lift control. |
+| Y · X | Board or leave a vehicle, otherwise interact · board directly on foot, use a vehicle utility or transfer inventory. When a car overlaps an objective, D-pad left interacts. |
+| Left stick click (L3) | Cycle overhead, first person, close chase and wide chase on foot, in vehicles and on the train. Left stick movement and steering stay available. |
+| RB · right stick | Toggle crouch on foot, accelerate in a car · look around in first person and chase views, pan in overhead driving or aim on foot. Aircraft retain vertical lift control. |
 | LB · RB | Tap LB to switch character or hold it and aim the right stick to select on the wheel. RB changes page |
 | D-pad ↑ ↓ ← → | Phone, inventory, enter property or use register, customs or bail |
 | Menu · View | Pause or open map |
@@ -77,7 +134,7 @@ Press a button or move a stick to switch to controller prompts. The layout uses 
 
 ## Island roads and water routes
 
-Press **M** to see the entire island chain. A cyan line follows the road network to your pin, with direct guidance for sea and air travel. A claimed parking spot stays empty for at least three minutes of simulation time. It can refill only after you are more than 135 m away. The world grid covers 8.192 × 6.144 km including open sea. The new coastal routes alone measure about 43 km along their centerlines. The highlands, tidal flats and offshore keys stream in 128 m cells.
+Press **M** to see the entire island chain. A cyan line follows the road network to your pin, with direct guidance for sea and air travel. A claimed parking spot stays empty for at least three minutes of simulation time. It can refill only after you are more than 135 m away. The original 8.192 × 6.144 km island chart sits in the middle of the larger map. Its coastal routes measure about 43 km along their centerlines. The highlands, tidal flats and offshore keys stream in 128 m cells.
 
 - **Go straight to a new town** on foot before meeting Brian or while free roaming. Open **P → GPS**, cycle with the left and right arrows, pick **Sunset Key** or **Skyline**, press **Enter**, then **F** on the atlas. The bus sets you down by the covered parking spaces. Select the Key Lento pin to return to the trailers. Active jobs, pursuits and later Act 1 checkpoints disable the bus.
 - **Drive the coast** east through Bayside Vice to Coral Point. Follow the southern exit from the city toward Sunset Key for a chain of sea crossings. Head past Pinecrest Ridge to take the forest road to Skyline. Slow down on the steeper tracks or bring an off-roader.
@@ -168,8 +225,12 @@ Regional walkers follow pavement circuits checked against the road network, wall
 
 The road surface queries in `world/terrain.gd` interpolate the same deck triangles used for the mesh. Bayside's upper road is selected at the ramps and stored separately from steering direction. The regression tests in `tests/streetlife.gd` run as part of the headless suite.
 
-The orthographic camera snaps its right and up coordinates to the active pixel grid, with 15 pixels per metre on foot and speed-dependent zoom while driving. The outline pass works at native resolution with four adjacent depth samples and a depth-derived normal change. Materials use three lighting bands. Fixed camera-facing foliage is batched by species and block, with cutout shadows. Static architecture uses chunked meshes with vertex colors. Cars share cached meshes by model, paint and missing panels. Sleeping cars skip integration, and a sweep along the highway limits collision pairs. Street lighting uses seven pooled lights, an emergency beacon and six headlight beams. Signal lenses and vehicle lights use instanced meshes.
+The orthographic camera snaps its right and up coordinates to the active pixel grid, with 15 pixels per metre on foot and a steady 10 pixels per metre while driving with speed-dependent look-ahead. The outline pass works at native resolution with four adjacent depth samples and a depth-derived normal change. Materials use three lighting bands. Fixed camera-facing foliage is batched by species and block, with cutout shadows. Static architecture uses chunked meshes with vertex colors. Cars share cached meshes by model, paint and missing panels. Sleeping cars skip integration, and a sweep along the highway limits collision pairs. Street lighting uses seven pooled lights, an emergency beacon and six headlight beams. Signal lenses and vehicle lights use instanced meshes.
 
 Run `godot --headless --path . -s tests/atlas.gd` to redraw the travel chart in `.godot/islands/LEONIDA-Atlas.png` from the game data.
 
 The mission script and color palettes are JSON. GDScript generates the original geometry, sprite sheets, portraits, lettering and synthesized sound. The asset catalog and engine audio bank extend these systems.
+
+### Highlands road and opponent survey
+
+Run `godot --headless --path . -s tests/highlands.gd` for the longer check. It loads the ten motor parks, samples the roads, checks pit access and times five AI cars at 60 Hz across 25 difficulties and thirteen routes (1,625 finishes). The player stays on the grid to test overtaking a stopped car.

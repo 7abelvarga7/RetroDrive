@@ -89,12 +89,24 @@ func grand_prix_views() -> void:
 	var r := g.race
 	r.open(g)
 	await capture(g,"grand_prix")
+	g.atelier.open(g)
+	g.atelier.draft = PackedInt32Array([3,5,4,0,2,2,8,3,2,1,6])
+	g.atelier._refresh(g)
+	await capture(g,"race_tuning")
+	var cancel := InputEventKey.new()
+	cancel.keycode = KEY_ESCAPE
+	cancel.pressed = true
+	g.route_input(cancel)
 	r.amount = 5
 	r.start(g)
 	r.tick(g,0.1)
 	await capture(g,"race_grid")
 	g.view.toggle(g)
 	await capture(g,"race_cockpit")
+	g.view.cycle(g)
+	await capture(g,"chase_close")
+	g.view.cycle(g)
+	await capture(g,"chase_far")
 	g.view.toggle(g)
 	r.leave(g)
 	r.choice = 10
@@ -106,6 +118,27 @@ func grand_prix_views() -> void:
 	r.start(g)
 	await capture(g,"race_street")
 	r.leave(g)
+	g.pos = Game.Terrain.Heartland.HUB[5]
+	g.stream.focus(g.pos,true)
+	g.stream.update(g,0.0)
+	g.focus = g.ground(g.pos)
+	await capture(g,"mountain_paddock")
+	g.pos = Game.Terrain.Heartland.TUNNELS[2]
+	g.facing = Vector2.RIGHT
+	g.People.pose(g.player,g.pos,g.facing,0,0)
+	g.view.toggle(g)
+	await capture(g,"pass_tunnel")
+	g.arcade.open(g)
+	await capture(g,"afterburn_menu")
+	for index in [0,4,7]:
+		g.arcade.choice = index
+		g.arcade.start(g)
+		g.arcade.run.countdown = 0
+		g.arcade.run.player.v = Vector3.FORWARD*12
+		g.arcade.tick(g,1.0/60)
+		await capture(g,"afterburn_%d"%index)
+		g.arcade.close_round(g)
+	g.arcade.leave(g)
 	g.free()
 
 func first_person_views() -> void:
@@ -146,7 +179,7 @@ func first_person_views() -> void:
 	g.free()
 
 func capture(game: Game,view: String) -> void:
-	if not game.race.site: game.stream.focus(game.pos,true,2 if game.layers.tall else 1)
+	if not game.arcade.active and not game.race.site: game.stream.focus(game.pos,true,2 if game.layers.tall else 1)
 	game.daylight.update(game,0.45)
 	game.focus = game.riding.position if game.race.site else game.ground(game.pos)
 	if game.layers.roof.is_finite(): game.focus.y = game.regions.TERRACE
@@ -156,9 +189,10 @@ func capture(game: Game,view: String) -> void:
 	for i in 5:
 		await RenderingServer.frame_post_draw
 	var img := game.pixels.get_texture().get_image()
-	if img == null or img.get_size() != Vector2i(640,360):
+	if img == null or img.get_size() != game.pixels.size:
 		failed = true
 		return
+	if game.view.active: img.resize(640,360,Image.INTERPOLATE_BILINEAR)
 	var colors := {}
 	for x in range(80,560,4):
 		for y in range(60,310,4):

@@ -25,6 +25,16 @@ func setup(parent: Node) -> void:
 	map.setup(parent)
 
 func _draw() -> void:
+	if game.arcade.active:
+		map.visible = false
+		self_modulate.a = 1.0
+		game.arcade.board.draw(self,game.arcade)
+		return
+	if game.atelier.active:
+		map.visible = false
+		self_modulate.a = 1.0
+		game.atelier.draw(self)
+		return
 	if game.race.active:
 		map.visible = false
 		self_modulate.a = 1.0
@@ -63,17 +73,30 @@ func _draw() -> void:
 	if map.large and map.visible:
 		draw_rect(Rect2(0,0,640,360),Color(0.05,0.035,0.13,0.7))
 		font.text(self,Vector2(320,10),"LS  CURSOR   RS  PAN   LB/RB  ZOOM   A  GPS   X  CLEAR   Y  MAP   DOWN  FILTER   B  CLOSE" if game.pad.active else "SPACE  KEY LENTO   WHEEL  ZOOM   ARROWS  PAN   CLICK  GPS   V  FILTER   M  CLOSE",GOLD,1,true)
-		font.text(self,Vector2(320,342),game.objective(),CREAM,1,true)
+		if not game.family:
+			font.text(self,Vector2(320,342),game.objective(),CREAM,1,true)
 		return
+	var outer := preload("res://world/heartland.gd")
+	if outer.outside(game.pos) and game.life.inside=="" and game.outcome=="":
+		var park: int = game.stream.venue_id
+		var region: String = outer.DISTRICTS[outer.zone(game.pos)]
+		if park>=0:
+			region = game.race.Route.NAMES[park]+"  /  "+("START + X" if game.pad.active else "F6")+"  GRAND PRIX"
+		panel(Rect2(10,246,region.length()*6+12,14),INK)
+		font.text(self,Vector2(16,251),region,GOLD if park<0 else Color("72ebd1"))
 	if game.family:
-		panel(Rect2(10,9,119,23),INK)
-		font.text(self,Vector2(70,17),"FAMILY DRIVE",GOLD,1,true)
-		var tip := "Y  ENTER     START + X  GRAND PRIX" if game.pad.active else "E  ENTER     F6  GRAND PRIX"
+		var tip := "WALK TO A STOPPED CAR"
+		var car: Car = null if game.riding else game.nearest()
+		if car:
+			tip = ("Y   " if game.pad.active else "E   ")+(Language.get_text("ENTER %s")%Language.get_text(car.kind)).to_upper()
+		if not game.riding:
+			tip = Language.get_text(tip)+("    START + X  GRAND PRIX" if game.pad.active else "    F6  GRAND PRIX")
 		if game.riding:
 			tip = "Y  EXIT    RT/LT  DRIVE    A  BRAKE" if game.pad.active else "E  EXIT    W/S  DRIVE    SPACE  BRAKE"
 			panel(Rect2(496,9,134,28),INK)
 			font.text(self,Vector2(564,16),"%d KM/H"%roundi(game.riding.velocity.length()*3.6),CREAM,2,true)
-		panel(Rect2(183,328,274,24),INK)
+		var w := maxi(274,tip.length()*6+14)
+		panel(Rect2(320-w*0.5,328,w,24),INK)
 		font.text(self,Vector2(320,336),tip,CREAM,1,true)
 		return
 	if game.outcome != "":
@@ -208,7 +231,7 @@ func screen_point(at: Vector3) -> Vector2:
 		if relative.z>=-camera.near:
 			var side := Vector2(relative.x,maxf(relative.z,0.1))
 			return Vector2(320,180)+side.normalized()*640
-	return camera.unproject_position(at)
+	return camera.unproject_position(at)/game.view.factor
 
 func guide() -> void:
 	var goal: Vector2 = game.goal()
@@ -294,7 +317,10 @@ func guide() -> void:
 	prompt = pad_prompt(Language.get_text(prompt))
 	if shared:
 		var direct := Language.get_text("F   ENTER %s") % Language.get_text(nearby.kind).to_upper()
-		prompt += "    "+pad_prompt(direct)
+		if game.pad.active:
+			if prompt.begins_with("Y ") or prompt.begins_with("Y:"): prompt = "LEFT"+prompt.substr(1)
+			prompt += "    Y"+pad_prompt(direct).substr(1)
+		else: prompt += "    "+direct
 	if prompt != "":
 		panel(Rect2(313-prompt.length()*3,327,prompt.length()*6+14,19),INK)
 		font.text(self,Vector2(320,333),prompt,CREAM,1,true)

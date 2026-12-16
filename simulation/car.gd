@@ -26,6 +26,18 @@ var fuse := -1.0
 var wreck := false
 var altitude := 0.0
 var circuit := false
+# Multipliers are independent of the existing save-game parts inventory.
+var tune := {}
+var trim: MeshInstance3D
+var finish := -1
+
+var wheel_paint: ShaderMaterial
+var travel := 0.0
+var lock_angle := 0.0
+var last_heading := 0.0
+
+func finish_id() -> int:
+	return tint if finish<0 else finish
 var protected_ride := false
 var speed_limit: float
 var radius: float
@@ -60,6 +72,18 @@ func setup(bank: Fleet, model: String, at: Vector2, angle: float, paint: int) ->
 	if driver:
 		driver.free()
 		driver = null
+	tune.clear()
+	circuit = false
+	finish = -1
+	if trim:
+		trim.free()
+		trim = null
+	if wheel_paint:
+		set_surface_override_material(0,null)
+		wheel_paint = null
+	travel = 0
+	lock_angle = 0
+	last_heading = angle
 	fleet = bank
 	kind = model
 	category = Fleet.registry[kind].type
@@ -125,10 +149,15 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0, boos
 	var grip := 2.15/slip_factor if drift else (3.5 if plane else 13.5)
 	if mods.has("DRIFT TIRES"): grip *= 0.72
 	if category=="boat": grip = 3.6
+	if circuit: grip *= 1.28
+	grip *= float(tune.get("grip",1.0))
 	var previous_speed := speed
 	var turn := (1.23 if plane else 2.32) * (1.35 if drift else 1.0)
 	turn *= float(Fleet.registry[kind].steer)
-	turn *= clampf(absf(speed)/4.0,0,1) * (1.0-0.28*absf(speed)/speed_limit)
+	turn *= float(tune.get("steer",1.0))
+	var gearing := float(tune.get("gears",1.0))*(1.46 if circuit else 1.0)
+	turn *= clampf(absf(speed)/4.0,0,1) * (1.0-0.28*absf(speed)/(speed_limit*gearing))
+	lock_angle = lerpf(lock_angle,steer*0.46,1.0-exp(-15*dt))
 	heading -= steer*turn*signf(speed)*dt
 	var accel := 17.0 if speed*pedal < 0 else 9.8
 	if speed*pedal >= 0:
@@ -136,10 +165,13 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0, boos
 	accel *= float(Fleet.registry[kind].accel)
 	if mods.has("TURBO"): accel *= 1.45
 	var limit := speed_limit*(1.25 if mods.has("ENGINE") else 1.0)
+	if circuit: accel *= 1.30
+	accel *= float(tune.get("brakes",1.0)) if brakes else float(tune.get("engine",1.0))
+	limit *= gearing
 	if mods.has("NITRO") and boost:
 		limit *= 1.5
 		accel *= 2.3
-	if not circuit and not plane and category!="boat" and Terrain.height(pos)>0.1:
+	if not circuit and not plane and category!="boat" and Terrain.height(pos)>0.1 and Terrain.road_distance(pos)>7.1 and Terrain.Heartland.venue(pos)<0:
 		var slope := clampf((Terrain.height(pos+nose)-Terrain.height(pos-nose))*0.5,-1,1)
 		var traction := 0.9 if kind in ["offroad","dirtbike","atv","monster","buggy"] else 0.67
 		speed -= slope*dt*7.8
@@ -157,7 +189,7 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0, boos
 	else:
 		speed = move_toward(speed,0,dt*3.0)
 	velocity = (nose*speed + sideways).lerp(forward()*speed,1-exp(-grip*dt))
-	tilt = lerpf(tilt,steer*turn*(0.095 if plane else 0.055),1-exp(-dt*9))
+	tilt = lerpf(tilt,steer*turn*float(tune.get("roll",1.0))*(0.095 if plane else 0.055),1-exp(-dt*9))
 	pitch = lerpf(pitch,clampf((previous_speed-speed)*0.25,-0.055,0.073),1-exp(-dt*7))
 	if plane:
 		var goal := altitude + lift*9*dt if speed > 7 or category=="heli" else 0.0
@@ -189,7 +221,7 @@ func damage(amount: float) -> void:
 		while lost < 4 and health <= 80-lost*20:
 			fragment.emit(self,lost)
 			lost += 1
-			mesh = fleet.model(kind,tint,lost)
+			mesh = fleet.model(kind,finish_id(),lost)
 	if health <= 0 and fuse < 0:
 		fuse = 2.0
 
@@ -212,7 +244,7 @@ func tick(dt: float) -> void:
 			slide = 0.13
 			puff.emit(position+transform.basis.x*radius,Fleet.GOLD,0.26)
 	pos += velocity*dt
-	bounce -= (spring*90+bounce*9)*dt/laden
+	bounce -= (spring*90+bounce*9*float(tune.get("damper",1.0)))*dt/laden
 	spring += bounce*dt
 	if health <= 48:
 		exhaust -= dt
@@ -238,7 +270,25 @@ func _surface(at: Vector2) -> float:
 	if upper_deck: return Terrain.flyover(Vector2(576,at.y))+0.08
 	return Terrain.floor_level(at,true)
 
+func _wheels() -> void:
+	if not mesh or not mesh.has_meta("axles") or wreck: return
+	var step := pos-Vector2(position.x,position.z)
+	var distance := step.dot(forward())
+	if absf(distance)<3.0: travel += distance
+	if not circuit and pilot!="player" and absf(distance)>0.001:
+		var curve := angle_difference(last_heading,heading)/distance
+		lock_angle = lerpf(lock_angle,clampf(-curve*(radius+half_axis)*1.21,-0.48,0.48),0.28)
+	last_heading = heading
+	if not wheel_paint:
+		if absf(travel)<0.001 and absf(lock_angle)<0.001: return
+		wheel_paint = mesh.surface_get_material(0).duplicate()
+		wheel_paint.set_shader_parameter("rolling",true)
+		set_surface_override_material(0,wheel_paint)
+	wheel_paint.set_shader_parameter("travel_steer",Vector2(travel,lock_angle))
+	wheel_paint.set_shader_parameter("night",fleet.material.get_shader_parameter("night"))
+
 func sync() -> void:
+	_wheels()
 	if circuit:
 		upper_deck = false
 		position = Vector3(pos.x,0.095+spring,pos.y)

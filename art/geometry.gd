@@ -58,6 +58,15 @@ func beam(a: Vector3, b: Vector3, width: float, paint: Color) -> void:
 	var x := axis.cross(other).normalized()
 	box((a+b)*0.5, Vector3(width,width,a.distance_to(b)),paint,Basis(x,axis.cross(x),axis))
 
+var wheels: Array[Vector4] = []
+var spans: Array[Vector2i] = []
+
+# Mark complete vertex ranges while a mesh is being assembled. The body
+# and animated axles still share their original draw call.
+func wheel(start: int,p: Vector3,r: float) -> void:
+	wheels.append(Vector4(p.x,p.y,p.z,r))
+	spans.append(Vector2i(start,points.size()))
+
 func build(mat: Material) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	if points.is_empty():
@@ -68,6 +77,19 @@ func build(mat: Material) -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
+	if not wheels.is_empty():
+		var uv := PackedVector2Array()
+		var uv2 := PackedVector2Array()
+		uv.resize(points.size())
+		uv2.resize(points.size())
+		for j in wheels.size():
+			var w := wheels[j]
+			for i in range(spans[j].x,spans[j].y):
+				uv[i] = Vector2(w.x,w.y)
+				uv2[i] = Vector2(w.z,w.w)
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2
+		mesh.set_meta("axles",true)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	mesh.surface_set_material(0,mat)
 	return mesh

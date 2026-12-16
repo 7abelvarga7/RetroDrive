@@ -1,0 +1,175 @@
+extends RefCounted
+# Per-distance braking curves, shared by the entrants for a given skill.
+const Route := preload("res://racing/courses.gd")
+const Car := preload("res://simulation/car.gd")
+var pace := PackedFloat32Array()
+var apex := PackedFloat32Array()
+var route: Route
+const LEVELS := 25
+const DEFAULT := 12
+var level := DEFAULT
+var lane_rate := 0.0
+var wheel_rate := 0.0
+var build := {}
+
+# Interpolate physical targets through levels 1, 7, 13, 19 and 25.
+# No teleporting, position bonuses or dependence on the player's speed.
+func _curve(rookie: float,novice: float,club: float,pro: float,elite: float) -> float:
+	var values := [rookie,novice,club,pro,elite]
+	var i := mini(level/6,3)
+	return lerpf(values[i],values[i+1],(level-i*6)/6.0)
+
+func plan(layout: Route,skill: int) -> void:
+	route = layout
+	level = clampi(skill,0,LEVELS-1)
+	var count := layout.points.size()
+	pace.resize(count)
+	apex.resize(count)
+	var park := layout.city<0
+	var span := 5.2 if park else 3.3
+	var lateral := _curve(4.0,13.2,23.5,32.5,51.0)
+	var top := _curve(10.0,27,43,61,83) if park else _curve(8.5,21,33,40,58)
+	var brake := _curve(4.7,10.1,14,17,24)
+	var turn_rate := _curve(0.84,1.28,1.54,1.72,1.96) if park else _curve(0.66,1.05,1.27,1.43,1.73)
+	lane_rate = _curve(2.55,3.55,4.6,5.2,6.6)
+	wheel_rate = _curve(2.5,3.8,4.95,6.1,7.8)
+	build = {"engine":_curve(0.32,0.68,0.94,1.29,2.1),"grip":_curve(0.79,0.94,1.08,1.26,1.74),
+		"brakes":_curve(0.68,0.91,1.04,1.26,1.77),"gears":_curve(0.82,1,1.08,1.28,1.64)}
+	for i in count:
+		var s := layout.step*i
+		var curve := layout.dir(s-span).angle_to(layout.dir(s+span))/(2*span)
+		var k := maxf(absf(curve),0.001)
+		# Respect both tyre load and steering lock on narrow street circuits.
+		pace[i] = minf(top,minf(sqrt(lateral/k),turn_rate/k))
+		apex[i] = clampf(curve*24,-1,1)*minf(layout.width*0.26,1.8)
+	for i in range(count*2-1,-1,-1):
+		var next := pace[(i+1)%count]
+		var j := i%count
+		pace[j] = minf(pace[j],sqrt(next*next+2*brake*layout.step))
+
+func start(row: Dictionary) -> void:
+	row.wheel = 0.0
+	row.target = row.lane
+	row.wait = 0.0
+	row.pass_lane = 0.0
+	row.stall = 0.0
+	row.reverse = 0.0
+	row.car.show()
+	row.car.tune = build.duplicate()
+
+func step(row: Dictionary,field: Array[Dictionary],dt: float) -> void:
+	var car: Car = row.car
+	var s: float = row.s
+	var speed: float = row.speed
+	var lane: float = row.lane
+	var look := clampf(4.0+speed*0.31,4,19) if route.city<0 else clampf(2.6+speed*0.23,3.8,10)
+	var goal_index := posmod(roundi((s+look)/route.step),pace.size())
+	var limit := pace[posmod(roundi((s+speed*0.085)/route.step),pace.size())]
+	var target: float = limit*(1.015-0.017*row.id)
+	var line: float = apex[goal_index]+(row.id-3)*0.16
+	var margin := route.width-1.42
+	var room := 0.0
+	var obstacle := INF
+	var left := -margin
+	var right := margin
+	# Low-powered rookies have room for just one passing lane beside a stopped
+	# vehicle. Merge before reaching its bumper, including on the last lap.
+	var pinch := false
+	var passing := 0.0
+	if route.city>=0 and build.engine<0.92 and field[0].finish<=0 and field[0].speed<0.75:
+		var ahead := wrapf(field[0].s-s,-route.total/2,route.total/2)
+		if ahead>=-6 and ahead<54:
+			pinch = true
+			passing = -1.72 if field[0].lane>=0 else 1.72
+	row.wait = maxf(row.wait-dt,0)
+	# Commit to a side during a pass. Reserve lateral clearance alongside,
+	# and lift off behind slower traffic until a passing gap opens up.
+	for other in field:
+		if other.id==row.id or other.finish>0: continue
+		var ds := wrapf(other.s-s,-route.total/2,route.total/2)
+		if ds< -7 or ds>48: continue
+		# A stationary backmarker needs a wider berth well before the braking point.
+		# Hold the chosen line even after the lateral gap opens.
+		if other.speed<0.5 and speed>3 and -4<ds and ds<48 and row.wait<=1.14 and row.reverse<=0:
+			row.pass_lane = clampf(other.lane+3.45*(-1.0 if other.lane>0 else 1.0),-margin,margin)
+			row.wait = 1.05
+		if ds>28: continue
+		if pinch and other.id>0 and (ds>0 or (ds==0 and other.id<row.id)) and ds<12.5:
+			target = minf(target,maxf(0.0,other.speed+(ds-7.5)*1.3))
+		var dx: float = other.lane-lane
+		var sign_x := signf(dx) if absf(dx)>0.05 else (1.0 if other.id>row.id else -1.0)
+		if absf(ds)<6.7 and absf(dx)>1.25:
+			if sign_x>0: right = minf(right,other.lane-2.62)
+			else: left = maxf(left,other.lane+2.62)
+		if ds<=0 or absf(dx)>2.57: continue
+		if absf(dx)<2.13: obstacle = minf(ds,obstacle)
+		var closing := maxf(0,speed-other.speed)
+		if ds>12+closing*0.67: continue
+		if row.wait<=0:
+			var dest := -1.0 if other.lane>0 else 1.0
+			if absf(dx)>0.75 and absf(other.lane-sign_x*3.1)<=margin: dest = -sign_x
+			row.pass_lane = clampf(other.lane+dest*3.12,-margin,margin)
+			row.wait = 1.14
+		if absf(dx)<2.13: room = maxf(room,5.25+closing*0.41-ds)
+		if ds<7.7+closing*0.44 and absf(dx)<2.13:
+			target = minf(target,maxf(0,other.speed+(ds-5.8)*1.8))
+	if row.wait>0: line = row.pass_lane
+	if pinch: line = passing
+	if left<=right: line = clampf(line,left,right)
+	else: line = lane
+	row.target = move_toward(row.target,line,dt*lane_rate)
+	var aim: Vector2 = route.at(s+look)+route.side(s+look)*row.target
+	var angle := car.forward().angle_to(car.pos.direction_to(aim))
+	# Pursuit curvature = 2 sin(error) / lookahead, in radians per metre.
+	var rack: float = 2.32*float(car.Fleet.registry[car.kind].steer)*(1.0-0.28*speed/(car.speed_limit*1.46*car.tune.gears))
+	var steer := clampf(2.0*sin(angle)*maxf(speed,7.5)/(look*rack)+angle*0.31,-1,1)
+	if absf(angle)>1.35: steer = signf(angle)
+	row.wheel = move_toward(row.wheel,steer,dt*wheel_rate)
+	if absf(angle)>0.75: target = minf(target,11.0)
+	var pedal := 1.0 if speed<target else (0.0 if speed<target+1.1 else -1.0)
+	if room>0.0 and speed>3.0: pedal = -1
+	if speed<0.7 and target<0.7: pedal = 0
+	# A stationary driver can block an entire file on the launch grid.
+	# Back away for turning space, then take the unoccupied side at low speed.
+	if row.stall>1.3 and row.reverse<=0:
+		row.reverse = (1.06+maxf(0,0.70-build.engine)) if obstacle<9 else 0.0
+		row.stall = 0.0
+		row.pass_lane = margin*(-signf(lane) if absf(lane)>0.1 else 1.0)
+		row.wait = 3.14
+	if row.reverse>0:
+		row.reverse = maxf(row.reverse-dt,0)
+		row.wheel = clampf(-angle*0.52,-0.36,0.36)
+		pedal = -1.0 if speed<4.2 else 0.0
+	elif row.wait>1.15 and speed<6: pedal = 1.0
+	car.drive(dt,pedal,row.wheel,false)
+	car.tick(dt)
+	var progress := route.project(car.pos,s)
+	var projected := progress
+	var normal := route.side(progress)
+	var lateral := normal.dot(car.pos-route.at(progress))
+	var bound := route.width-1.05-absf(normal.dot(car.forward()))*car.half_axis
+	var next := clampf(lateral,-bound,bound)
+	if absf(lateral)>bound and lateral*normal.dot(car.velocity)>0:
+		car.velocity = car.velocity.slide(normal)*0.97
+	# Resolve body contacts without advancing through another car.
+	for other in field:
+		if row.id==other.id or other.finish>0: continue
+		var ds := wrapf(other.s-progress,-route.total/2,route.total/2)
+		if absf(ds)>=4.85: continue
+		var dx: float = next-other.lane
+		if absf(dx)>=2.12: continue
+		var edge: float = other.lane+signf(dx)*2.12
+		if absf(dx)>1.08 and absf(edge)<=bound:
+			next = edge
+			if normal.dot(car.velocity)*dx<0: car.velocity = car.velocity.slide(normal)
+		elif ds>=0:
+			progress -= 4.85-ds
+			car.velocity = car.velocity.limit_length(other.speed)
+		else: progress += 4.85+ds
+	# Apply only the actual contact correction. Reconstructing the pose on
+	# a smoothed normal every tick can freeze a car at a sharp polyline joint.
+	car.pos += normal*(next-lateral)+route.at(progress)-route.at(projected)
+	row.lane = next
+	row.s = progress
+	row.speed = car.velocity.length()
+	row.stall = row.stall+dt if progress-s<0.2*dt and row.reverse<=0 else 0.0

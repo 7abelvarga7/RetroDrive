@@ -47,9 +47,10 @@ class Batch:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var uv := PackedVector2Array()
+	var axles := PackedVector2Array()
 	var indices := PackedInt32Array()
 
-	func add(a: Array,xf: Transform3D,color: Color) -> void:
+	func add(a: Array,xf: Transform3D,color: Color,hub := Vector4.ZERO) -> void:
 		var offset := vertices.size()
 		var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var normal_basis := xf.basis.inverse().transposed()
@@ -63,6 +64,11 @@ class Batch:
 			colors.append(tint)
 			if a[Mesh.ARRAY_TEX_UV]!=null: uv.append(a[Mesh.ARRAY_TEX_UV][i])
 			else: uv.append(Vector2.ZERO)
+		if hub.w>0:
+			axles.resize(vertices.size())
+			for i in range(offset,vertices.size()):
+				uv[i] = Vector2(hub.x,hub.y)
+				axles[i] = Vector2(hub.z,hub.w)
 		var start := indices.size()
 		if a[Mesh.ARRAY_INDEX]==null:
 			for i in verts.size(): indices.append(offset+i)
@@ -81,6 +87,10 @@ class Batch:
 		a[Mesh.ARRAY_NORMAL] = normals
 		a[Mesh.ARRAY_COLOR] = colors
 		a[Mesh.ARRAY_TEX_UV] = uv
+		if not axles.is_empty():
+			axles.resize(vertices.size())
+			a[Mesh.ARRAY_TEX_UV2] = axles
+			mesh.set_meta("axles",true)
 		a[Mesh.ARRAY_INDEX] = indices
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 		mesh.surface_set_material(mesh.get_surface_count()-1,mat)
@@ -126,11 +136,33 @@ func _read(id: String) -> Array:
 	if "/vehicles/" in spec[0]: surfaces[id] = parts
 	return parts
 
+# Collect in normalized car space so the hub, tyre and cap of each
+# untextured donor rotate around the same point, including tandem axles.
+func _hubs(parts: Array) -> Dictionary:
+	var bounds := {}
+	for part: Array in parts:
+		var name: String = part[3].get_slice("/",0)
+		if not name.begins_with("wheel_"): continue
+		var key := name.get_slice("_",1)
+		var xf: Transform3D = part[0]
+		var verts: PackedVector3Array = xf*part[1][Mesh.ARRAY_VERTEX]
+		var box: AABB = bounds.get(key,AABB(verts[0],Vector3.ZERO))
+		for p in verts: box = box.expand(p)
+		bounds[key] = box
+	var hubs := {}
+	for key: String in bounds:
+		var box: AABB = bounds[key]
+		var p := box.get_center()
+		hubs[key] = Vector4(-p.x,p.y,-p.z,box.size.y*0.5)
+	return hubs
+
 func model(id: String,paint := Color.WHITE,lost := 0,single := -1,trim := "") -> ArrayMesh:
 	var car := paint!=Color.WHITE
 	if not car and models.has(id): return models[id]
 	var batches := {}
-	for part: Array in _read(id):
+	var parts := _read(id)
+	var hubs := _hubs(parts) if car else {}
+	for part: Array in parts:
 		var xf: Transform3D = part[0]
 		var mat: BaseMaterial3D = part[2]
 		var label: String = part[3]
@@ -163,7 +195,10 @@ func model(id: String,paint := Color.WHITE,lost := 0,single := -1,trim := "") ->
 			color.a = 0.35
 		elif texture: color *= Color("f7f4f2")
 		if not batches.has(texture): batches[texture] = Batch.new()
-		batches[texture].add(part[1],xf,color)
+		var hub := Vector4.ZERO
+		if car and not texture and label.begins_with("wheel_"):
+			hub = hubs.get(label.get_slice("/",0).get_slice("_",1),Vector4.ZERO)
+		batches[texture].add(part[1],xf,color,hub)
 	if single<0 and trim in ["surf","sunliner","rio","pearl"]:
 		var detail := preload("res://art/geometry.gd").new()
 		var aqua := Color("2fc5ba")

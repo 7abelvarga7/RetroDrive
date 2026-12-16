@@ -16,6 +16,7 @@ var wanted := Wanted.new()
 var hud := Hud.new()
 var testing := false
 var family := false
+var arcade := preload("res://arcade/session.gd").new()
 var race := preload("res://racing/series.gd").new()
 const PLAY_OPTIONS := "user://play.cfg"
 var settings := preload("res://ui/pause.gd").new()
@@ -35,6 +36,7 @@ const STEP := 1.0/15.0
 @onready var pixels: SubViewport = $Pixels
 var scene := Node3D.new()
 var camera := Camera3D.new()
+var atelier := preload("res://simulation/atelier.gd").new()
 var view := preload("res://world/perspective.gd").new()
 var sun := DirectionalLight3D.new()
 var ink := ShaderMaterial.new()
@@ -102,10 +104,13 @@ func _ready() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	pixels.own_world_3d = true
+	pixels.msaa_3d = Viewport.MSAA_4X
 	pixels.add_child(scene)
 	scene.add_child(effects)
 	add_child(audio)
 	_setup_camera()
+	atelier.setup(self)
+	race.atelier = atelier
 	view.setup(self)
 	people.catalog = fleet.catalog
 	_build()
@@ -151,6 +156,7 @@ func _setup_camera() -> void:
 	camera.rotation = Vector3(deg_to_rad(PITCH),PI/4,0)
 	scene.add_child(camera)
 	camera.current = true
+	camera.set_cull_mask_value(18,false)
 	sun.rotation_degrees = Vector3(-49,-9,0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -320,6 +326,9 @@ func follow(dt: float) -> void:
 		if riding.circuit: target.y = riding.position.y
 		elif riding.upper_deck: target.y = Terrain.flyover(pos)
 		target += Vector3(riding.velocity.x,0,riding.velocity.y)*0.32+Vector3.UP*riding.altitude*0.54
+		if not riding.flying:
+			var pan := pad.stick(true)
+			target += (camera.basis.x*pan.x-camera.basis.y*pan.y)*(70.0/layers.zoom)
 	focus = focus.lerp(target,1-exp(-dt*8))
 	var basis := camera.transform.basis
 	var local_focus := basis.inverse()*focus
@@ -337,7 +346,7 @@ func goal() -> Vector2:
 	return missions.waypoint()
 
 func objective() -> String:
-	if family: return "FAMILY DRIVE"
+	if family: return "MODE 2"
 	if sandbox.prison: return "WEST EXIT" if sandbox.release else "YARD PANEL"
 	if life.inside!="": return life.inside
 	if campaign.active or campaign.side>=0: return campaign.title()
@@ -345,7 +354,9 @@ func objective() -> String:
 	return missions.objective()
 
 func _connection_changed(id: int,connected: bool) -> void:
-	if not connected and pad.device==id: pad.reset(self)
+	if not connected and pad.device==id:
+		pad.layout.cancel()
+		pad.reset(self)
 
 func _input(event: InputEvent) -> void:
 	if settings.running: return
@@ -354,6 +365,15 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and view.free_look(self):
 		if view.captured: view.motion += event.screen_relative
+		return
+	if pad.layout.configuring():
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode in [KEY_ESCAPE,KEY_F2]: pad.layout.cancel()
+			elif event.keycode==KEY_F3: pad.layout.restore_default()
+		return
+	if event is InputEventKey and event.keycode==KEY_F2 and event.pressed and not event.echo and not race.active and not atelier.active and not arcade.active:
+		if not settings.active and not (life.phone or campaign.planning or sandbox.menu or motor_pool.shop or outcome!=""): settings.handle(self,KEY_ESCAPE)
+		if settings.active and settings.report.is_empty(): pad.layout.start()
 		return
 	if pad.active and (event is InputEventKey or event is InputEventMouseButton) and event.pressed and not (event is InputEventKey and event.echo):
 		pad.reset(self)
@@ -368,6 +388,17 @@ func route_input(event: InputEvent) -> void:
 			else:
 				window.mode = Window.MODE_FULLSCREEN
 		return
+	if arcade.active:
+		arcade.input(self,event)
+		hud.queue_redraw()
+		return
+	if atelier.active:
+		atelier.input(self,event)
+		hud.queue_redraw()
+		return
+	if event is InputEventKey and event.keycode==KEY_F8 and event.pressed and not event.echo:
+		atelier.open(self)
+		return
 	if race.active:
 		race.input(self,event)
 		hud.queue_redraw()
@@ -376,7 +407,7 @@ func route_input(event: InputEvent) -> void:
 		hud.map.scroll_map(event.relative)
 		return
 	if hud.map.large and not settings.active and event is InputEventMouseButton and event.pressed:
-		hud.map.navigate(pixels.get_mouse_position()-hud.map.clip.position,event.button_index)
+		hud.map.navigate(pixels.get_mouse_position()/view.factor-hud.map.clip.position,event.button_index)
 		return
 	if event is InputEventKey and not event.echo:
 		if outcome != "":
@@ -395,6 +426,9 @@ func route_input(event: InputEvent) -> void:
 			return
 		if motor_pool.shop:
 			if event.pressed: motor_pool.shop_key(self,event.keycode)
+			return
+		if event.keycode==KEY_F10 and event.pressed and settings.report.is_empty():
+			arcade.open(self)
 			return
 		if event.keycode==KEY_F6 and event.pressed:
 			race.open(self)
@@ -426,7 +460,7 @@ func route_input(event: InputEvent) -> void:
 				hud.map.atlas = not hud.map.atlas
 			return
 		if event.keycode==KEY_F4 and event.pressed and not combat.wheel:
-			view.toggle(self)
+			view.cycle(self)
 			return
 		if family:
 			if not event.pressed: return
@@ -510,7 +544,8 @@ func nearest(extra := 0.0) -> Car:
 		var delta := car.pos-pos
 		var reach := maxf(5.15,car.half_axis+maxf(3.85,car.radius+ENTRY_REACH))+extra
 		if delta.length_squared()>reach*reach: continue
-		if family and not car.pilot.is_empty(): continue
+		if family and not car.pilot.is_empty():
+			if car.pilot not in ["traffic","coast"] or car.velocity.length_squared()>1.0: continue
 		if car==sandbox.chopper or not car.visible or car.wreck or car.altitude>=0.5 or car.health<=0: continue
 		if car.upper_deck!=on_flyover and Terrain.flyover(car.pos)>1.4: continue
 		if story and not story.can_board(car): continue
@@ -583,7 +618,13 @@ func _board(car: Car) -> void:
 	sandbox.crouch = false
 	if pad.active and pad.trigger(true)>0: pad.block_rt = true
 	riding = car
-	if riding.pilot in ["traffic","coast","line","response"]: traffic.eject(self,riding)
+	if family:
+		# Stationary traffic can be driven in Mode 2 with no ejection or chase.
+		riding.bypass.clear()
+		riding.passing_id = 0
+		riding.dwell = 0.0
+		riding.door_open = false
+	elif riding.pilot in ["traffic","coast","line","response"]: traffic.eject(self,riding)
 	stream.claim(riding)
 	if not family:
 		sandbox.lose_id(self)
@@ -594,6 +635,7 @@ func _board(car: Car) -> void:
 	sandbox.unlocked = false
 	sandbox.swim = false
 	riding.pilot = "player"
+	atelier.equip(riding)
 	player.visible = false
 	pos = riding.pos
 	if riding.flying or riding.category=="boat": audio.play("ring",-15)
@@ -697,8 +739,15 @@ func running() -> bool:
 
 func _physics_process(dt: float) -> void:
 	if not settings.running: pad.tick(self,dt)
+	if arcade.active:
+		arcade.tick(self,dt)
+		hud.queue_redraw()
+		return
 	if view.requested or view.active: view.sync_mode(self)
 	hud.queue_redraw()
+	if atelier.active:
+		atelier.tick(dt)
+		return
 	if race.active:
 		race.tick(self,dt)
 		return
@@ -720,7 +769,7 @@ func _physics_process(dt: float) -> void:
 	if life.inside!="":
 		_cancel_entry()
 		var walk := view.walk(_motion(false))
-		if walk!=Vector2.ZERO and not view.active: facing = walk.normalized()
+		if walk!=Vector2.ZERO and (not view.active or view.mode>=2): facing = walk.normalized()
 		pos = life.ROOM+(pos-life.ROOM+walk*dt*4).clamp(Vector2(-8,-1.65),Vector2(8,6))
 		People.pose(player,pos,facing,walk.length()*4,clock)
 		follow(dt)
@@ -757,7 +806,7 @@ func _physics_process(dt: float) -> void:
 		var speed := 6.6 if running() else 3.6
 		if knocked_down > 0:
 			walk = Vector2.ZERO
-		if walk != Vector2.ZERO and not combat.aiming and not view.active:
+		if walk != Vector2.ZERO and not combat.aiming and (not view.active or view.mode>=2):
 			facing = walk.normalized()
 		speed *= 1+float(life.heroes[life.current].skills[2])*0.0015
 		if sandbox.crouch: speed *= 0.52
@@ -953,12 +1002,16 @@ func _collisions() -> void:
 
 
 func _notification(what: int) -> void:
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pad: pad.reset(self)
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pad:
+		pad.layout.cancel()
+		pad.reset(self)
+		if arcade: arcade.pause_game()
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and not race.site and progress.enabled and outcome.is_empty():
 		story.save()
 
 func _exit_tree() -> void:
 	view.release()
+	if arcade.arena: arcade.arena.dispose()
 	# Release instance references while the 4.3 dummy renderer still owns mesh storage.
 	if DisplayServer.get_name()=="headless":
 		for node: MeshInstance3D in scene.find_children("*","MeshInstance3D",true,false):

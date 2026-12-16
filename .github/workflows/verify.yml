@@ -27,7 +27,8 @@ jobs:
           godot --headless --path . --quit 2>&1 | tee .godot/start.log
           godot --headless --path . --check-only -s tests/display_benchmark.gd
           timeout 45 godot --headless --path . -s tests/run.gd 2>&1 | tee .godot/suite.log
-          if grep -E 'ERROR|WARNING' .godot/start.log .godot/suite.log; then exit 1; fi
+          timeout 45 godot --headless --path . -s tests/arcade.gd 2>&1 | tee .godot/afterburn.log
+          if grep -E 'ERROR|WARNING' .godot/start.log .godot/suite.log .godot/afterburn.log; then exit 1; fi
       - name: Render gameplay and story scenes in software OpenGL
         shell: bash
         env:

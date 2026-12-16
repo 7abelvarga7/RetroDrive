@@ -26,6 +26,10 @@ func _init() -> void:
 	for center: Vector2 in [Vector2(576,0),Vector2(-576,0),Vector2(50,-512),Vector2(50,-1100)]:
 		_grid(center,[-128,0,128],[-128,0,128])
 	_grid(Vector2.ZERO,[-150,-50,50,150],[-60,0,60])
+	for path: PackedVector2Array in Terrain.frontier.roads:
+		var previous := -1
+		for i in path.size():
+			if i%4==0 or path[i]==path[i].round() or i==path.size()-1: previous = _node(path[i],previous)
 	for p: Vector2 in Terrain.towns.values():
 		_grid(p,[-55,0,55],[-55,0,55])
 

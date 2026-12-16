@@ -199,6 +199,9 @@ class Job:
 func setup(game: Node) -> void:
 	surface = game.street_material
 	vegetation = game.island.vegetation
+	var outer := Regions.Terrain.frontier
+	outer.install_passes(game.island,surface,game.island)
+	game.island.lamps.append_array(outer.lights)
 	for r: Rect2 in regions.obstacles:
 		var c := r.get_center()
 		game.island.solid(c.x,c.y,r.size.x,r.size.y)
@@ -275,6 +278,7 @@ func focus(p: Vector2,sync := false,window := 1) -> void:
 		for key: Vector2i in active.keys():
 			if not wanted.has(key):
 				var old: Node3D = active[key]
+				_unload_plots(key)
 				vegetation.unregister(key)
 				old.hide()
 				var surface_node := old.get_child(0) as MeshInstance3D
@@ -305,7 +309,21 @@ func focus(p: Vector2,sync := false,window := 1) -> void:
 				_install(key,job.geometry,job.groups)
 				if not sync: break
 
+var installed_walls := {}
+func _unload_plots(key: Vector2i) -> void:
+	var island: Node = vegetation.grove.host
+	for rect: Rect2 in installed_walls.get(key,[]): island.remove_wall(rect)
+	installed_walls.erase(key)
+
 func _install(key: Vector2i,geometry: Geometry,groups: Dictionary) -> void:
+	for row: Array in Regions.Terrain.frontier.plots.get(key,[]):
+		var d: Vector2 = row[1]
+		var xf := Transform2D(d.angle(),row[0])
+		var box := Rect2(-7.1,-5.7,14.2,11.4)
+		var rect := xf*box
+		vegetation.grove.host.add_wall(rect,[xf.affine_inverse(),box])
+		if not installed_walls.has(key): installed_walls[key] = []
+		installed_walls[key].append(rect)
 	var node: Node3D
 	if pool.is_empty():
 		node = Node3D.new()
@@ -352,7 +370,57 @@ func transit(game: Node) -> bool:
 			return true
 	return false
 
+const Course := preload("res://racing/courses.gd")
+const Festival := preload("res://racing/festival.gd")
+const Outer := preload("res://world/heartland.gd")
+var venue_id := -1
+var loaners: Array[Node] = []
+var road_guests: Array[Dictionary] = []
+
+func _motorpark(g: Node) -> void:
+	var at := Outer.venue(g.pos,285)
+	if at==venue_id: return
+	if g.island.motorpark:
+		for car: Node in loaners:
+			if is_instance_valid(car) and not car.get_meta("claimed",false): _release(g,car)
+		loaners.clear()
+		for actor: Dictionary in road_guests:
+			g.traffic.walkers.erase(actor)
+			g.traffic.recycle(actor.sprite)
+		road_guests.clear()
+		g.race._dispose(g.island.motorpark)
+		g.island.motorpark = null
+	venue_id = at
+	if at<0: return
+	var course := Course.new()
+	course.venue(at)
+	var arena := Festival.new()
+	arena.permanent = true
+	var origin := Outer.gate(at)
+	arena.position = Vector3(origin.x,1.0,origin.y)
+	add_child(arena)
+	arena.build(g,course)
+	g.island.motorpark = arena
+	for i in 3:
+		var p := origin+Vector2(-3.3+i*3.4,-143)
+		var vacant := true
+		for other in g.cars:
+			if other.pos.distance_squared_to(p)<9: vacant = false
+		if not vacant: continue
+		var car := _vehicle(g,["rally","coupe","supercar"][i],p,PI,i+at)
+		car.set_meta("claimed",false)
+		loaners.append(car)
+	for i in 6:
+		var first := origin+Vector2(20.3+i%2*1.52,-138+i*4)
+		var end := first+Vector2(0,22+i*1.7)
+		var actor := g.traffic.acquire(g,at*6+i,"visitor") as Sprite3D
+		var npc := {"pos":first,"sprite":actor,"last":first,"next":end,"patrol":true,"fear":0.0,"down":0.0,"speed":1.17+i*0.1}
+		geometry_pose(g,npc)
+		g.traffic.walkers.append(npc)
+		road_guests.append(npc)
+
 func update(game: Node,dt: float) -> void:
+	_motorpark(game)
 	focus(game.pos,false,2 if game.layers.tall else 1)
 	var id := Regions.district(game.pos)
 	var market := Regions.Terrain.town(game.pos)
@@ -478,8 +546,12 @@ func _walk_clear(game: Node,a: Vector2,b: Vector2) -> bool:
 		if game.island.resolve(p,0.32,Vector2.INF)!=p: return false
 	return true
 
+func _bays(key: Vector2i) -> Array:
+	if Regions.Terrain.frontier.parking.has(key): return Regions.Terrain.frontier.parking[key]
+	return Regions.neighborhoods.parking.get(key,[])
+
 func _crosses_bay(key: Vector2i,a: Vector2,b: Vector2) -> bool:
-	for row: Array in Regions.neighborhoods.parking.get(key,[]):
+	for row: Array in _bays(key):
 		var bay: Vector2 = row[0]
 		if bay.distance_squared_to(a)>900: continue
 		var axle := Vector2(sin(row[1]),cos(row[1]))*1.64
@@ -551,12 +623,15 @@ func _coastal_traffic(game: Node) -> void:
 		elif actor.pos.distance_squared_to(p)>180*180 or actor.pos.distance_to(actor.path[-1])<1:
 			_release(game,actor)
 			highway.remove_at(i)
-	if not Regions.Terrain.sections.has(center) or highway.size()>=4: return
+	var remote := Regions.Terrain.frontier.road_cells.has(center)
+	if remote and Regions.Terrain.Heartland.venue(p,32)>=0: return
+	if not (remote or Regions.Terrain.sections.has(center)) or highway.size()>=4: return
 	var closest := 53.0*53.0
 	var index := 0
 	var road := PackedVector2Array()
-	for row: Array in Regions.Terrain.sections[center]:
-		var points: PackedVector2Array = Regions.Terrain.routes[row[0]]
+	var candidates: Array = Regions.Terrain.frontier.road_cells[center] if remote else Regions.Terrain.sections[center]
+	for row: Array in candidates:
+		var points: PackedVector2Array = Regions.Terrain.frontier.roads[row[0]] if remote else Regions.Terrain.routes[row[0]]
 		var d := p.distance_squared_to(points[row[1]])
 		if d<closest:
 			closest = d
@@ -564,7 +639,7 @@ func _coastal_traffic(game: Node) -> void:
 			road = points
 	if road.is_empty(): return
 	for side: int in [-1,1]:
-		var start := index-22*side
+		var start := index-(9 if remote else 22)*side
 		if start<0 or start>=road.size() or p.distance_to(road[start])<53 or game.layers.tall: continue
 		var clear := true
 		for car: Node in game.cars:
@@ -590,6 +665,7 @@ func _coastal_traffic(game: Node) -> void:
 
 # Parked stock belongs to the neighbourhood only until it is used.
 func claim(car: Node) -> void:
+	if car in loaners: car.set_meta("claimed",true)
 	var bay: Variant = parked.find_key(car)
 	if bay!=null:
 		parked.erase(bay)
@@ -625,7 +701,7 @@ func _frontages(game: Node) -> void:
 	if parked.size()>=12 and neighbours.size()>=8: return
 	var candidates: Array = []
 	for key: Vector2i in active:
-		for row: Array in Regions.neighborhoods.parking.get(key,[]):
+		for row: Array in _bays(key):
 			if focus.distance_squared_to(row[0])<80*80: candidates.append(row)
 	candidates.sort_custom(func(a: Array,b: Array) -> bool: return focus.distance_squared_to(a[0])<focus.distance_squared_to(b[0]))
 	for row: Array in candidates:

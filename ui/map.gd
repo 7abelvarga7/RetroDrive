@@ -18,19 +18,38 @@ var route_length := 0.0
 var direct := false
 var stops := {}
 const WORLD_CENTER := Vector2(276,153)
-const SCALE := 0.048
+const SCALE := 0.0147
+const Course := preload("res://racing/courses.gd")
+var exterior: ImageTexture
+var road_lines: Array[PackedVector2Array] = []
+var road_bounds: Array[Rect2] = []
+var road_overview: Array[PackedVector2Array] = []
+var town_roads := 0
+var racing_lines: Array[PackedVector2Array] = []
 const CENTER := Vector2(276,168)
 
 func setup(parent: Node) -> void:
 	game = parent
 	stops = Terrain.towns.duplicate()
 	stops.merge(game.traffic.Junctions.STOPS)
+	stops.merge(Terrain.frontier.stations)
+	exterior = _texture(Terrain.frontier.atlas.duplicate())
+	for path in Terrain.routes: _index_road(path,5)
+	town_roads = road_lines.size()
+	for path in Terrain.frontier.roads: _index_road(path,3)
+	for i in Course.NAMES.size():
+		var route := Course.new()
+		route.venue(i)
+		var line := PackedVector2Array()
+		for k in range(0,route.points.size(),3): line.append(Terrain.Heartland.gate(i)+route.points[k])
+		line.append(line[0])
+		racing_lines.append(line)
 	stops["KEY LENTO"] = Vector2(-103,74)
 	clip.clip_contents = true
 	clip.mouse_filter = MOUSE_FILTER_IGNORE
 	game.hud.add_child(clip)
 	clip.add_child(self)
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var img := Image.create(552,306,false,Image.FORMAT_RGBA8)
 	img.fill(Color.TRANSPARENT)
@@ -40,7 +59,7 @@ func setup(parent: Node) -> void:
 		var start := Vector2i(((rect.position+Terrain.HALF)/Terrain.STEP).round())
 		var span := Vector2i((rect.size/Terrain.STEP).round()).max(Vector2i.ONE)
 		region_chart.fill_rect(Rect2i(start,span),Color("be7862"))
-	chart = ImageTexture.create_from_image(region_chart)
+	chart = _texture(region_chart)
 	for x in range(-204,204):
 		var z := roundi(Island.coast(x))
 		var height := z+roundi(Island.south(x))
@@ -66,8 +85,68 @@ func setup(parent: Node) -> void:
 	for rect: Rect2 in game.island.solids:
 		if not Rect2(-272,-165,544,300).has_point(rect.get_center()): continue
 		img.fill_rect(Rect2i(Vector2i(rect.position+CENTER),Vector2i(rect.size)),Color("c37566"))
-	terrain = ImageTexture.create_from_image(img)
+	terrain = _texture(img)
 	resize_map(false)
+
+func _texture(image: Image) -> ImageTexture:
+	if image.get_format()==Image.FORMAT_RGBA8: image.fix_alpha_edges()
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+# The old chart stamped a square every four metres. Retain the survey points
+# at street scale and cache a lighter, continuous line for the regional view.
+func _index_road(path: PackedVector2Array,stride: int) -> void:
+	var overview := PackedVector2Array()
+	for i in range(0,path.size(),stride):
+		overview.append(path[i])
+	if overview[-1]!=path[-1]: overview.append(path[-1])
+	road_overview.append(overview)
+	var chunk := 48 if stride==5 else 24
+	for i in range(0,path.size()-1,chunk):
+		var line := path.slice(i,mini(path.size(),i+chunk+1))
+		var box := Rect2(line[0],Vector2.ZERO)
+		for p in line: box = box.expand(p)
+		road_lines.append(line)
+		road_bounds.append(box.grow(11.0))
+
+# Draw actual roof footprints on the local chart. Only visit the blocks
+# intersecting the current view, even on the 25 km regional map.
+func _frontages(area: Rect2) -> void:
+	var start := Vector2i((area.position/128).floor())
+	var end := Vector2i((area.end/128).floor())
+	for x in range(start.x,end.x+1):
+		for y in range(start.y,end.y+1):
+			for home: Array in Terrain.frontier.plots.get(Vector2i(x,y),[]):
+				var center: Vector2 = home[0]
+				if not area.has_point(center): continue
+				var axis: Vector2 = home[1]
+				var front := -axis.orthogonal()
+				var flank := axis*7
+				var wall := front*5.7
+				if home[4]!=0:
+					var access: Vector2 = center+axis*home[4]
+					draw_line(access,access+front*15,Color("d4c2a3"),3.7)
+				draw_colored_polygon(PackedVector2Array([center-flank-wall,center+flank-wall,center+flank+wall,center-flank+wall]),Color("b77766"))
+				draw_line(center-flank-wall,center+flank-wall,Color("905855"),1.2)
+
+func _highways(ratio: float) -> void:
+	if atlas and zoom<6:
+		for casing in [true,false]:
+			var tone := Color("514e63") if casing else Color("f5e1b4")
+			var width := (1.72 if casing else 0.79)/ratio
+			for road in road_overview: draw_polyline(road,tone,width)
+		return
+	var visible_area := Rect2(pan-size/(ratio*2),size/ratio) if atlas else Rect2(game.pos-Vector2(70,70),Vector2(140,140))
+	if ratio>=0.28: _frontages(visible_area.grow(14))
+	var nearby := PackedInt32Array()
+	for i in road_lines.size():
+		if road_bounds[i].intersects(visible_area): nearby.append(i)
+	for casing in [true,false]:
+		var color := Color("514c61") if casing else Color("fae3b2")
+		for i in nearby:
+			var width := 12.8 if i<town_roads else 14.42
+			if casing: width += 2.4
+			draw_polyline(road_lines[i],color,maxf(width,(2.3 if casing else 1.05)/ratio),true)
 
 func resize_map(big: bool) -> void:
 	large = big
@@ -84,7 +163,7 @@ func bearing() -> float:
 
 func local(p: Vector2) -> Vector2:
 	if large and atlas: return WORLD_CENTER+(p-pan)*SCALE*zoom
-	return CENTER+p if large else (size/2+(p-game.pos).rotated(bearing())*0.85).round()
+	return CENTER+p if large else size/2+(p-game.pos).rotated(bearing())*0.85
 
 func navigate(cursor: Vector2,button: int) -> void:
 	if not Rect2(Vector2.ZERO,size).has_point(cursor): return
@@ -102,7 +181,7 @@ func navigate(cursor: Vector2,button: int) -> void:
 				game.life.gps = stops[name]
 	elif button==MOUSE_BUTTON_RIGHT: game.life.gps = Vector2.INF
 	elif atlas and button in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-		zoom = clampf(zoom*(1.5 if button==MOUSE_BUTTON_WHEEL_UP else 1.0/1.5),1,32)
+		zoom = clampf(zoom*(1.5 if button==MOUSE_BUTTON_WHEEL_UP else 1.0/1.5),1,96)
 		pan = p-(cursor-WORLD_CENTER)/(SCALE*zoom) if zoom>1 else Vector2.ZERO
 	queue_redraw()
 
@@ -116,7 +195,9 @@ func ride_bus() -> void:
 	if name==null or (not atlas and not game.traffic.Junctions.STOPS.has(name)): return
 	if not can_travel(): return
 	var p: Vector2 = stops[name]
-	if name!="KEY LENTO" and not game.traffic.Junctions.STOPS.has(name):
+	if Terrain.frontier.stations.has(name):
+		p += Vector2(-3.3,14.4)
+	elif name!="KEY LENTO" and not game.traffic.Junctions.STOPS.has(name):
 		p = game.stream.regions.villages.bays[name][0]+Vector2(0,3)
 	game.pos = p
 	game.life.gps = Vector2.INF
@@ -166,12 +247,17 @@ func gps_distance() -> float:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("307c89"))
-	if not large:
-		draw_set_transform(size/2,bearing(),Vector2.ONE*0.85)
 	if not large or atlas:
 		if atlas: draw_set_transform(WORLD_CENTER-pan*SCALE*zoom,0,Vector2.ONE*SCALE*zoom)
 		else: draw_set_transform(size/2-game.pos.rotated(bearing())*0.85,bearing(),Vector2.ONE*0.85)
+		draw_texture_rect(exterior,Rect2(-Terrain.Heartland.HALF,Terrain.Heartland.HALF*2),false)
 		draw_texture_rect(chart,Rect2(-Terrain.HALF-Vector2(2,2),Terrain.HALF*2),false)
+		var ratio := SCALE*zoom if atlas else 0.85
+		_highways(ratio)
+		for i in racing_lines.size():
+			if atlas or game.stream.venue_id==i:
+				draw_polyline(racing_lines[i],Color("474363"),maxf(15,1.12/ratio))
+				draw_polyline(racing_lines[i],Color("ff7095"),maxf(3.2,0.53/ratio))
 		for road: Rect2 in game.regions.streets.roads:
 			if atlas or road.grow(74).has_point(game.pos): draw_rect(road,Color("5b5266"))
 		for bridge: Rect2 in game.regions.BRIDGES: draw_rect(bridge,Color("696275"))
@@ -221,8 +307,8 @@ func _draw() -> void:
 			if not large and point.distance_to(game.pos)>100: break
 		if not large: dest = here+(dest-here).limit_length(34)
 		if line.size()>=2:
-			draw_polyline(line,INK,4)
-			draw_polyline(line,Color("7bfbe1"),2)
+			draw_polyline(line,INK,4,true)
+			draw_polyline(line,Color("7bfbe1"),2,true)
 		draw_circle(dest,4,Color("7bfbe1"))
 	var goal: Vector2 = game.goal()
 	if goal.is_finite():
@@ -242,7 +328,16 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),INK,false,4)
 	draw_rect(Rect2(Vector2.ONE*2,size-Vector2.ONE*4),Color("ffecc5"),false,2)
 	if large and atlas:
-		var labels: Array[Rect2] = []
+		var labels: Array[Rect2] = [Rect2(player-Vector2(7,7),Vector2(14,14)),Rect2(5,280,54,23)]
+		if stops.find_key(game.life.gps)!=null: labels.append(Rect2(110,280,338,20))
+		for hub: Vector2 in Terrain.Heartland.HUB:
+			labels.append(Rect2(local(hub)-Vector2(5,5),Vector2(11,11)))
+		for i in Course.NAMES.size():
+			var pin := local(Terrain.Heartland.HUB[i])
+			if not Rect2(Vector2.ZERO,size).has_point(pin): continue
+			draw_rect(Rect2(pin-Vector2(4,4),Vector2(9,9)),INK)
+			for offset in [Vector2(-3,-3),Vector2(0,0)]: draw_rect(Rect2(pin+offset,Vector2(3,3)),Color("ff8ea6"))
+			_label(Course.NAMES[i],pin-Vector2(0,13),Color("ffb9c9"),labels)
 		for row: Dictionary in game.regions.districts:
 			var offset: Vector2 = [Vector2(0,10),Vector2(35,-14),Vector2(-32,-14),Vector2(-10,-14),Vector2(0,-14)][game.regions.districts.find(row)] if zoom<3 else Vector2(0,-14)
 			_label(row.name,local(row.center)+offset,Color.WHITE,labels)
@@ -252,7 +347,7 @@ func _draw() -> void:
 			if not Rect2(Vector2.ZERO,size).has_point(point): continue
 			draw_circle(point,2,INK)
 			draw_circle(point,1,GOLD)
-			if game.life.filter!=2: _label(name,point-Vector2(0,11),Color("ffe7b8"),labels)
+			if game.life.filter!=2 and zoom>2: _label(name,point-Vector2(0,11),Color("ffe7b8"),labels)
 		var meters := 1000 if zoom<2 else (500 if zoom<5 else (100 if zoom<14 else 50))
 		var bar := Vector2(meters*SCALE*zoom,0)
 		draw_line(Vector2(10,296),Vector2(10,296)+bar,Color.WHITE,2)
@@ -274,7 +369,7 @@ func _draw() -> void:
 
 func _label(text: String,at: Vector2,tint: Color,labels: Array[Rect2]) -> void:
 	var width := text.length()*6+6
-	for offset in [0,15,-14,28,-28]:
+	for offset in [0,16,-14,28,-28,40,-40]:
 		var pos := at+Vector2(0,offset)
 		var rect := Rect2(pos-Vector2(width*0.5,1),Vector2(width,12))
 		if not Rect2(Vector2(3,3),size-Vector2(6,6)).encloses(rect): continue
@@ -285,6 +380,7 @@ func _label(text: String,at: Vector2,tint: Color,labels: Array[Rect2]) -> void:
 				break
 		if not clear: continue
 		labels.append(rect)
+		draw_rect(Rect2(rect.position.round()-Vector2(0,1),rect.size),Color("201c369c"))
 		game.hud.font.text(self,pos.round(),text,tint,1,true,true)
 		return
 

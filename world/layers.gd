@@ -91,9 +91,9 @@ func update(g: Node,dt: float) -> void:
 	var flying: bool = g.riding!=null and g.riding.flying and g.riding.altitude>9
 	var was_tall := tall
 	tall = flying or roof.is_finite()
-	var speed: float = g.riding.velocity.length() if g.riding and not g.riding.flying else 0.0
-	var desired := 10.0-0.95*smoothstep(10,32,speed)
-	zoom = 2.0 if tall else (lerpf(clampf(zoom,9.05,10.0),desired,1-exp(-dt*3.5)) if g.riding else 15.0)
+	# A varying orthographic scale resamples every texel on the screen
+	# every time the accelerator changes. Use velocity look-ahead instead.
+	zoom = 2.0 if tall else (10.0 if g.riding else 15.0)
 	project(g)
 	if tall or was_tall:
 		for key: Vector2i in proxies:

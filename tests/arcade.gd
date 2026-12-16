@@ -1,0 +1,317 @@
+extends SceneTree
+# Standalone because the original 45-second story suite has a tight CI budget.
+const Game := preload("res://main.gd")
+const Match := preload("res://arcade/round.gd")
+const Car := Match.Car
+const Orb := Match.Orb
+var checks := 0
+var failed := 0
+var g: Game
+
+class Probe:
+	extends "res://ui/type.gd"
+	var messages: Array[String] = []
+	var overflow: Array[String] = []
+	func text(n: CanvasItem,p: Vector2,msg: String,c := CREAM,k := 1,center := false,shadow := false) -> void:
+		messages.append(msg)
+		var x := p.x-(3*k*msg.length() if center else 0)
+		if x<0 or x+msg.length()*6*k>642 or p.y<-2 or p.y+7*k>362: overflow.append(msg)
+		super.text(n,p,msg,c,k,center,shadow)
+
+var font := Probe.new()
+
+func check(ok: bool,reason: String) -> void:
+	checks += 1
+	if not ok:
+		failed += 1
+		push_error(reason)
+
+func _initialize() -> void:
+	verify.call_deferred()
+
+func key(k: Key) -> void:
+	var e := InputEventKey.new()
+	e.keycode = k
+	e.pressed = true
+	g._input(e)
+
+func button(id: JoyButton,down := true) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = 6
+	e.button_index = id
+	e.pressed = down
+	g._input(e)
+
+func tap(id: JoyButton) -> void:
+	button(id)
+	button(id,false)
+
+func axis(id: JoyAxis,value: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = 6
+	e.axis = id
+	e.axis_value = value
+	g._input(e)
+
+func render(title: String) -> void:
+	font.messages.clear()
+	g.hud.queue_redraw()
+	await process_frame
+	await process_frame
+	check(font.messages.has(title),"missing HUD text "+title+" in "+str(font.messages).left(160))
+
+func chassis() -> void:
+	var c := Car.new()
+	c.spawn(Vector3.ZERO)
+	c.gas = 1
+	for i in 240: c.step(Match.STEP,50,100,35)
+	check(c.v.z<-25 and c.grounded and c.travel>30,"traction and wheel travel")
+	c.boost = true
+	for i in 120: c.step(Match.STEP,50,120,35)
+	check(c.v.z<-42 and c.fuel<70,"boost speed and drain")
+	c.spawn(Vector3.ZERO)
+	c.boost = false
+	c.gas = 0
+	c.jump = true
+	c.jump_tap()
+	for i in 25: c.step(Match.STEP,50,100,35)
+	check(c.p.y>2 and c.v.y>8 and c.dodge>0,"variable jump")
+	c.jump_tap()
+	c.step(Match.STEP,50,100,35)
+	check(c.v.y>14 and c.dodge==0,"neutral double jump")
+	c.jump_tap()
+	c.step(Match.STEP,50,100,35)
+	check(not c.pressed,"triple jump blocked")
+	c.spawn(Vector3.ZERO)
+	c.jump_tap()
+	c.stick = Vector2.ZERO
+	for i in 17: c.step(Match.STEP,40,55,31)
+	c.stick = Vector2(1,-1).normalized()
+	c.jump_tap()
+	c.step(Match.STEP,40,55,31)
+	check(c.flip>0 and c.v.z<-6 and c.v.x>6,"diagonal flip")
+	c.stick = Vector2.ZERO
+	for i in 200: c.step(Match.STEP,40,55,31)
+	check(c.grounded and c.frame.y.y>0.95 and c.flip<=0,"clean landing")
+	c.spawn(Vector3(29,0,0),-PI/2)
+	c.v = Vector3.RIGHT*27
+	c.gas = 1
+	for i in 76: c.step(Match.STEP,40,55,31)
+	check(c.grounded and c.p.y>6 and c.frame.y.x < -0.99,"continuous wall ride")
+	c.jump_tap()
+	c.step(Match.STEP,40,55,31)
+	check(not c.grounded and c.v.x< -6,"wall launch")
+	c.spawn(Vector3.ZERO)
+	c.jump_tap()
+	c.stick = Vector2.DOWN
+	c.roll = 1
+	for i in 20: c.step(Match.STEP,40,55,31)
+	check(c.frame.x.y< -0.25 and c.face().y>0.35,"air roll and pitch")
+	var b := Orb.new(0,Vector3(0,1.92,-2.62))
+	c.spawn(Vector3.ZERO)
+	c.v = Vector3.FORWARD*23
+	check(b.touch(c,0)>10 and b.v.y>0 and b.v.z<0,"nose hit adds loft")
+	c.p = Vector3(0,6,0)
+	c.v = Vector3.DOWN*6
+	c.grounded = false
+	c.air = 0.9
+	c.dodge = 0
+	b.reset(Vector3(0,3.8,0))
+	b.touch(c,0)
+	check(c.dodge>1 and c.reset_touch,"clean four-wheel touch earns flip reset")
+	var speeds := {}
+	for i in 5:
+		b = Orb.new(i,Vector3(0,0,0))
+		b.v = Vector3.DOWN*10
+		b.step(Match.STEP,38,53,31)
+		speeds[snappedf(b.v.y,0.01)] = true
+	check(speeds.size()==5,"five rebound profiles")
+
+func simulations() -> void:
+	var previous := INF
+	for level in range(1,26):
+		var race := Match.new(Match.SPRINT,level,0)
+		for j in 120*75:
+			race.step()
+			if race.finished: break
+		check(race.finished and race.against==20,"opponent completes race "+str(level))
+		check(race.time<previous and race.score==0,"progressive pace and no idle gate credit "+str(level))
+		previous = race.time
+		if level in [1,7,13,19,25]: print("Circuit AI ",level," in ",snappedf(race.time,0.01))
+	var match1 := Match.new(Match.DUEL,25,0)
+	for i in 120*75:
+		match1.step()
+		if match1.finished: break
+	check(match1.against==3 and match1.score==0,"expert can score unassisted")
+	var defense := Match.new(Match.SAVE,13,0)
+	for i in 120*70:
+		defense.step()
+		if defense.finished: break
+	check(defense.finished and not defense.won and defense.attempt==10,"keeper misses count")
+	var r := Match.new(Match.DUEL,12,0)
+	r.countdown = 0
+	r.time = 150
+	r.step()
+	check(r.sudden and not r.finished,"tie enters overtime")
+	r.ball().p = Vector3(0,3,-r.depth+1.89)
+	r.step()
+	check(r.won,"overtime ends at next point")
+	var practice := Match.new(0,1,0)
+	practice.player.spawn(practice.pads[0])
+	practice.player.fuel = 1
+	practice.step()
+	check(practice.recharge[0]>4 and practice.player.fuel>=54,"pad pickup")
+	practice.player.spawn(practice.springs[0])
+	practice.step()
+	check(practice.player.v.y>16,"spring launch")
+	var pinball := Match.new(Match.BANK,10,0)
+	pinball.countdown = 0
+	pinball.ball().reset(pinball.bumpers[0]+Vector3(0,1.8,3.8),Vector3.FORWARD*19)
+	pinball.step()
+	check(pinball.ball().v.z>19,"charged bumper rebound")
+	var timed := Match.new(Match.RELAY,10,0)
+	timed.countdown = 0
+	timed.recover()
+	check(timed.time==2 and timed.score==0,"recovery penalty")
+	timed.time = 110
+	timed.step()
+	check(timed.finished and not timed.won,"time limit")
+	var hoop := Match.new(Match.DUNK,10,0)
+	hoop.countdown = 0
+	hoop.ball().reset(hoop.springs[0])
+	for j in 265: hoop.step()
+	check(hoop.score==1,"launch pad can set up a basket")
+
+func complete(r: Match) -> void:
+	for j in 26:
+		if r.finished: break
+		r.countdown = 0
+		r.delay = 0
+		match r.mode:
+			Match.DUEL: r.ball().reset(Vector3(0,3,-r.depth+1.92))
+			Match.SAVE:
+				r.ball().last = 0
+				r.ball().v.z = -15
+			Match.RELAY: r.ball().reset(r.marks[r.score])
+			Match.DUNK: r.ball().reset(Match.HOOP+Vector3.UP*0.02,Vector3.DOWN*8)
+			Match.SPRINT,Match.FLIGHT: r.player.p = r.gate(r.score)
+			Match.POOL: r.ball().reset(r.marks[r.selected])
+			Match.SMASH,Match.BANK:
+				var p := r.marks[r.cleared.find(0)]
+				r.ball().reset(p,Vector3.FORWARD*19)
+		r.step()
+	check(r.finished and r.won and r.medal>0,"objective "+str(r.mode))
+
+func wheels() -> void:
+	var num := 0
+	for kind: String in g.fleet.registry:
+		if g.fleet.registry[kind].type in ["boat","plane","heli"]: continue
+		var m := g.fleet.model(kind,0)
+		if not m.has_meta("axles"):
+			check(false,kind+" missing axles")
+			continue
+		var arr := m.surface_get_arrays(0)
+		var front := false
+		var rear := false
+		for hub: Vector2 in arr[Mesh.ARRAY_TEX_UV2]:
+			if hub.y>0:
+				if hub.x>0: front = true
+				else: rear = true
+		check(front and rear,kind+" front and rear")
+		num += 1
+	print(num," wheel rigs")
+	var test := Game.Car.new()
+	test.setup(g.fleet,"talon",Vector2(70,-7),0,1)
+	test.circuit = true
+	test.drive(0.1,1,0.53,false)
+	test.pos.y += 0.58
+	test.sync()
+	var state: Vector2 = test.wheel_paint.get_shader_parameter("travel_steer")
+	check(state.x>0 and state.y>0,"per-car wheel travel and steering")
+	test.pos.y -= 0.58
+	test.sync()
+	check(test.travel<0.01,"reverse unwinds")
+	test.mesh = null
+	test.free()
+
+func verify() -> void:
+	chassis()
+	simulations()
+	g = preload("res://main.tscn").instantiate()
+	g.testing = true
+	g.family = true
+	root.add_child(g)
+	g.set_physics_process(false)
+	g.hud.font = font
+	g.Language.selected = 0
+	wheels()
+	var old := g.pos
+	var a := g.arcade
+	tap(JOY_BUTTON_START)
+	tap(JOY_BUTTON_BACK)
+	check(a.active and a.menu() and not g.settings.active,"pause shortcut")
+	await render("AFTERBURN")
+	tap(JOY_BUTTON_A)
+	var c := a.run.player
+	check(a.arena.cam.current and not g.scene.visible,"isolated scene")
+	axis(JOY_AXIS_TRIGGER_RIGHT,1)
+	button(JOY_BUTTON_B)
+	for i in 24: g._physics_process(1.0/60)
+	check(c.boosting and c.v.z<-10 and c.travel>0,"pad throttle and boost")
+	button(JOY_BUTTON_B,false)
+	axis(JOY_AXIS_TRIGGER_RIGHT,0)
+	button(JOY_BUTTON_A)
+	for i in 9: g._physics_process(1.0/60)
+	button(JOY_BUTTON_A,false)
+	axis(JOY_AXIS_LEFT_Y,-1)
+	tap(JOY_BUTTON_A)
+	g._physics_process(1.0/60)
+	check(c.flip>0,"A forward dodge")
+	axis(JOY_AXIS_LEFT_Y,0)
+	tap(JOY_BUTTON_Y)
+	check(not a.lock,"Y camera")
+	tap(JOY_BUTTON_DPAD_LEFT)
+	tap(JOY_BUTTON_DPAD_UP)
+	check(a.run.ball().kind==1 and a.run.ball().v.y>5,"free play serves")
+	tap(JOY_BUTTON_START)
+	var clock := a.run.time
+	g._physics_process(1.0/60)
+	check(a.run.time==clock and a.state==a.PAUSED,"pause freezes flight")
+	await render("THE HANGAR")
+	tap(JOY_BUTTON_X)
+	check(a.state==a.PLAY and a.run.time==0,"fast restart")
+	tap(JOY_BUTTON_START)
+	tap(JOY_BUTTON_B)
+	tap(JOY_BUTTON_B)
+	check(not a.active and g.scene.visible and g.camera.current and g.pos==old and g.view.factor==1,"controller return")
+	g.view._select(g,2)
+	key(KEY_F10)
+	for id in 10:
+		if id: key(KEY_DOWN)
+		key(KEY_E)
+		key(KEY_RIGHT)
+		g.Language.selected = id%2
+		await render(Match.TITLES[id])
+		key(KEY_ENTER)
+		check(a.state==a.PLAY and a.choice==id,"start "+str(id))
+		g._physics_process(1.0/60)
+		await render("TURBÓ" if id%2 else "BOOST")
+		if id==Match.LAB:
+			key(KEY_ESCAPE)
+			key(KEY_BACKSPACE)
+			continue
+		complete(a.run)
+		g._physics_process(1.0/60)
+		check(a.state==a.RESULT and a.best>0,"result and record "+str(id))
+		for i in 49: a.tick(g,1.0/60)
+		await render(Match.TITLES[id])
+		key(KEY_ESCAPE)
+	key(KEY_ESCAPE)
+	check(not a.active and g.view.mode==2 and g.scene.visible and g.camera.current and g.pos==old,"return to chase")
+	check(font.overflow.is_empty(),"HUD overflow "+str(font.overflow).left(300))
+	# Closing the window during a run must also dispose the separate venue.
+	a.open(g)
+	a.start(g)
+	g.free()
+	print("Afterburn ",checks," checks, ",failed," failures")
+	quit(1 if failed else 0)

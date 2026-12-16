@@ -154,6 +154,7 @@ func restore_ride(g: Node,ride: Dictionary) -> void:
 			break
 	if not car: car = g.spawn(ride.kind,g.pos,0,int(ride.paint))
 	g.motor_pool.apply(car,ride)
+	g.atelier.equip(car)
 	car.pos = g.pos
 	car.heading = float(ride.get("heading",0))
 	car.upper_deck = ride.get("upper",absf(cos(car.heading))>0.66 and g.Terrain.flyover(car.pos)>0)
