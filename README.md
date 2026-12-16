@@ -1,114 +1,71 @@
-# LEONIDA · The Weight of No Chains
+# Sci-Fi Corridor Kit
 
-A single-player isometric sandbox with five connected districts. Run the Windows x64 executable directly. For Hungarian, open **Esc → Language → Magyar** using the arrow keys. **The Weight of No Chains** begins at the trailer park. Jason has $500, a yellow pickup and a meeting at Low Tide. Press **E** to get in. Use **M**, then **Space** for the local map to find Low Tide, approach the gold marker on the highway side of the bar and press **E** from the driver's seat to talk to Brian.
+A stylized low-poly modular sci-fi corridor pack for space-station and spaceship interiors: shooters, survival and horror, sims, tabletop maps and prototypes.
+Works with Unity, Unreal, Godot, and any engine that loads FBX, GLB/glTF, or OBJ.
 
-Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --path .` from the project root. The Windows export is a standalone x64 executable with the game data embedded. The Compatibility renderer draws a 640 × 360 scene and HUD. The game starts fullscreen. F11 toggles windowed mode even in menus. The picture fills the available area with nearest-neighbor scaling, including exact 3× scaling at 1920 × 1080. Other aspect ratios stretch to fit.
+## Contents
 
-## Controls
+- **98** unique models in 13 categories (see `contents.txt` for the full list with vertex/triangle counts and sizes)
+  - **Walls (14):** 2 m modular wall panels: plain, blue stripe, ribbed, vent grille, pipes, cables, porthole, wide viewport, screen panel, hazard, damaged, doorway, wide doorway, plus a corner post
+  - **Floors & Ceilings (11):** 2 m floor tiles (diamond plate, grate, lit strips, hazard zone, hatch, damaged) and 2 m ceiling tiles (plain, light panel, vent, pipes, hatch with ladder)
+  - **Corridor Modules (10):** 2 x 2 m corridor cells with floor, ceiling lights and walls: straight, pipes, window, corner, T junction, X junction, end cap, bulkhead door, airlock, plus steel stairs
+  - **Doors (6):** sliding single, sliding double, blast door, round hatch, laser security gate, pressure hatch
+  - **Lighting (5):** wall sconce, emergency beacon, floodlight stand, pendant dome lamp, neon column
+  - **Pipes & Cables (9):** pipe pair, 90 degree elbow, tee with valve wheel, vertical pipe bundle, straight duct, fan unit, cable swag, cable tray, cable reel
+  - **Signs & Markings (6):** exit arrow, hazard triangle, radiation, biohazard, medical, deck number
+  - **Consoles & Terminals (9):** bridge console, engineering console, wall terminal, standing terminal, hologram table, monitor bank, desk workstation, pilot chair, comms station
+  - **Cargo & Storage (8):** small crate, large crate, crate stack, cargo container, fuel barrel, hazmat barrel, gas canister rack, loaded pallet
+  - **Habitation (7):** locker, locker row, bunk bed, mess table with benches, vending machine, shelf unit, hydroponic planter
+  - **Cryo & Lab (4):** cryo pod (closed and open), upright cryo tube, medbay scanner bed
+  - **Machinery (5):** reactor core, generator, power cell rack, coolant tank, server rack
+  - **Robots & Security (4):** hover drone, cleaning bot, sentry turret, security camera
+- Formats per model: **FBX** (texture embedded), **GLB** (texture embedded), **OBJ + MTL** (+ palette PNGs next to the OBJs)
+- Combined Blender source: `scifi_corridor.blend` (textures packed; one collection per category)
+- Preview grid, hero renders, screenshots and per-model thumbnails in `renders/`
 
-| Input | Action |
-| --- | --- |
-| WASD | Move relative to the screen. In a vehicle, W accelerates, S brakes or reverses and A/D steer. |
-| Shift | Run on foot. In the seaplane, gain speed with W first, then hold Shift to climb. |
-| Ctrl | Descend in the seaplane. Slow flight also loses altitude. |
-| E | Enter or exit a vehicle, interact at an objective, or repair at Mari's unlocked garage. |
-| E or Enter | Advance dialogue. Enter returns after BOOKED or WASTED. |
-| 1 / 2 and A / B | Choose at the pier and at the bridge respectively. |
-| Space | Handbrake on the road or release a crate in flight. |
-| Tab | Tap to switch between Jason and Mari. Hold for the wheel, use Q to change pages and point before releasing. Keys 1–9 select page one directly. |
-| P | Open the phone. Up/down selects an app, left/right changes the option and Enter confirms. |
-| I / T | Browse gear with the arrows, Enter to use. In a vehicle, T moves a stack between your inventory and trunk. |
-| C / H | Toggle crouch / enter a nearby property on foot. Inside, walk to the counter and use F, V for a register raid where available, or E to exit. |
-| F / G | Use a vehicle utility / open the mod shop with a vehicle at Mari’s Auto or Metro Customs. |
-| F5 / F9 | Save / reload the latest profile. |
-| X / B | Surrender at three or more stars / pay $500 bail in prison. To escape, use E at the yard panel and again at the west gate. |
-| Right / left mouse | Aim / use the selected item on foot. |
-| M | Toggle the map. Space toggles the local Key Lento map. On the atlas, scroll to zoom, use arrows or drag with the middle button to pan, click for GPS, right-click to clear and press V to filter. Gold marks the objective, red marks threats and turquoise marks shortcuts. |
-| Esc | Pause. Use arrows to adjust VSync, preview lighting, hold or accelerate the day, toggle the profiler or switch between English and Magyar. The language choice is saved separately from the story checkpoint. |
-| F3 / F11 | Toggle the frame-rate and draw-call display / fullscreen. |
-| R | Recover at the current checkpoint. Chases restart at their staging areas. |
+## Texture / material
 
-## Controller
+Every model uses **one shared material** and **one 128×128 palette texture** (`textures/sc_palette.png`):
+flat colour swatches, so a whole station can share a single material and batch well.
+Recolour everything (e.g. rusty freighter or clean white lab) by editing the palette PNG.
 
-Press a button or move a stick to switch to controller prompts. The layout uses Xbox button names. Keyboard and mouse remain available.
+`textures/sc_palette_emission.png` is an optional emission mask (ceiling and strip lights, screens, LEDs, beacons, holograms,
+the reactor core and cryo glow). Use it as the emissive map if you want glowing lights and displays; ignore it otherwise.
 
-| Input | Action |
-| --- | --- |
-| Left stick · RT · LT | Walk or steer, accelerate, brake or reverse |
-| A · B | Run on foot. In vehicles use A for the handbrake or a supply drop, B for installed nitro |
-| Y · X | Interact, board or leave a vehicle · use the vehicle utility or transfer items in the inventory |
-| Left stick click · right stick | Toggle crouch · aim or adjust altitude |
-| LB · RB | Tap LB to switch character or hold it and aim the right stick to select on the wheel. RB changes page |
-| D-pad ↑ ↓ ← → | Phone, inventory, enter property or use register, customs or bail |
-| Menu · View | Pause or open map |
-| Map | Left stick moves the pointer, right stick pans, LB/RB zoom, A sets GPS, X clears, Y switches maps, ↑ takes the bus, ↓ filters, B closes |
-| Menus | Left stick or D-pad navigates, A confirms, B returns. Use A/B for story choices |
+Tip: set the texture filter to **Point / Nearest** (bilinear also works, the swatches are 16 px) and keep
+compression off for the 128 px palette.
 
-## Island roads and water routes
+## Modular grid
 
-Press **M** to see the entire island chain. A cyan line follows the road network to your pin, with direct guidance for sea and air travel. A claimed parking spot stays empty for at least three minutes of simulation time. It can refill only after you are more than 135 m away. The world grid covers 8.192 × 6.144 km including open sea. The new coastal routes alone measure about 43 km along their centerlines. The highlands, tidal flats and offshore keys stream in 128 m cells.
+- Grid cell = **2 m**. Floor tiles and ceiling tiles are 2 × 2 m; floor top surface at **0.1 m**; walls are **2 m long, about 0.35 m thick (trim included), 3 m tall**.
+- Wall panels, doorways and doors sit on cell edges (origin = wall centre line at the base). Their detailed (interior) face looks toward **−Y**;
+  rotate 90° steps to face the corridor. The back (+Y) side is a plain bolted-panel exterior.
+- Corridor modules (`corridor_*`) are complete 2 × 2 m cells (floor, walls, corner posts, ceiling with lights). Origin = cell centre on the floor.
+  Straight runs along X; the corner is open to +X/+Y; the T is open to −X/+X/+Y; the end cap is open to +X.
+- Ceiling tiles (`ceiling_*`) keep their 3 m height (origin at the cell centre on the floor plane) so they snap straight onto 3 m walls.
+- `wall_doorway` (1.24 × 2.3 m) takes `door_sliding_single`, `door_pressure_hatch` and `door_security_laser`; `wall_doorway_wide` (1.7 × 2.35 m) takes
+  `door_sliding_double` and `door_blast`. Doors share the wall origin, so drop them at the same position.
+- `stairs_steel` climbs 1.5 m over one 2 m cell.
 
-- **Go straight to a new town** on foot before meeting Brian or while free roaming. Open **P → GPS**, cycle with the left and right arrows, pick **Sunset Key** or **Skyline**, press **Enter**, then **F** on the atlas. The bus sets you down by the covered parking spaces. Select the Key Lento pin to return to the trailers. Active jobs, pursuits and later Act 1 checkpoints disable the bus.
-- **Drive the coast** east through Bayside Vice to Coral Point. Follow the southern exit from the city toward Sunset Key for a chain of sea crossings. Head past Pinecrest Ridge to take the forest road to Skyline. Slow down on the steeper tracks or bring an off-roader.
-- **Launch a boat** at one of the 19 light blue markers on the zoomed atlas. Use E beside a moored craft or swim up to it. Cross under the raised highway spans. A mini-sub can dive at the offshore wrecks.
-- **Race for $1,800** from **P → Contracts**. Coastal Express, Keys Marathon, Marsh Run and Ridge Ascent use road vehicles. Sky Islands starts at the airport and requires flight above 4 m. The approach timer gives you 15 minutes to reach the first marker. The race timer begins when you cross it.
+## Scale & conventions
 
-## The Weight of No Chains
+- Units: **meters**
+- Origin: **base center** (every prop sits on the ground plane at 0,0,0; modular pieces use the grid-cell pivots described above)
+- Transforms applied; flat-shaded low-poly geometry; clean names (`wall_doorway`, `crate_large`, `door_blast`, ...)
+- Polycounts: 80–6548 tris per model (props mostly under 1,000; full corridor cells up to a few thousand)
 
-1. **Brian's Ledger & Zero-Friction Highway** — Follow Dale's ice cream van to the north pier. Choose **1** for a $400 collection and two stars, or **2** to push the junk sedan off the pier and gain access to Mari's garage.
-2. **Off the Spline** — Use the marked alleys to lose the patrols. At impound, get out, select **9** for a Diner Bagel and click the red lens. Walk to the key and press **E**. Deacon is on the houseboat at the north pier.
-3. **Sunset Seaplane & Gate Smash** — Board the seaplane from the pier, accelerate and climb above the patrol boats. Drop when the predicted landing ring turns green. Supply all three different beach X marks. Land, take the tow truck or a garbage truck and hit both beach fences and both median gates at over 33 km/h.
-4. **The Twilight Reckoning** — Board Jason's pickup at the west junction. Stay close to Vic through the north turn. Reach him at the bridge, then choose **A** or **B**. The Anchor route continues through the handoff, the beach barrel, a quiet coastal drive and breakfast at Dot's. Both endings unlock permanent free roam.
+## Engine tips
 
-## District guide
+- **Godot 4:** drag the `.glb` files in. Materials and texture come along. Use GridMap with a 2 m cell size.
+- **Unity:** use FBX or GLB (glTFast). Material uses the palette as Albedo; set grid snapping to 2.
+- **Unreal:** import FBX; create one material with `sc_palette.png` as Base Color and reuse it.
 
-| District | Getting there and what to try |
-| --- | --- |
-| Key Lento | Visit the north marina for watercraft. Walk into open water to swim with WASD. Press E next to a boat, steer with WASD and press E to disembark. Use F in the mini-sub to dive or surface. Follow the dollar symbols to 16 wrecks around the archipelago. |
-| Bayside Vice | Take the eastern causeway. Use E on foot at a monorail station or the lifts by Central Bank and Sky Lounge. Drive the east-west tunnel or take the raised north-south road. Look for exotics along the southern avenue. |
-| Gator Glades | Follow the highway west. Find the airboat in the southern channel, the dirt strip to the north and bikes near the main road. |
-| Port Leonida | Drive north on North Bridge. The airport has planes and helicopters. Find the service vehicles and trailers south of the central road, west of the main junction. |
-| Pinecrest Ridge | Continue north through the port. Drive east across the rally ramps and take the bridge to Prison Island. |
+## License
 
-## After Act 1
+**Royalty-free for use in commercial and non-commercial games and media.**
 
-Use **P → Campaign → Resume Story** after either ending. Follow the gold marker and press E. Speed and jump objectives register as you pass through. The 12 regional chapters follow three routes.
+You **may**: use the assets in games, apps, films, streams and other projects (including paid ones); modify meshes and textures for your project.
 
-- **Act 2** follows Brian’s receipts into Bayside Vice. Take the lift on foot, cross Ocean Drive at speed, then plan **Bank Holiday** at the trailer park safehouse.
-- **Act 3** follows river caches through Gator Glades. Board the airboat, use E at each checkpoint, then fly from the dirt strip to the airport and land. Recover the manifest and plan **The Bonded Vault**.
-- **Act 4** starts on Pinecrest’s rally route. Approach the ramp from the west at speed. Visit Prison Island, return over North Bridge and take the Sky Lounge lift to the rooftop broadcast before returning to Dot’s.
+You **may not**: resell, redistribute or share the assets (original or modified) as stand-alone assets or as part of another asset pack; claim authorship of the original assets.
 
-The safehouse costs $400. On the board, left/right changes the approach, up/down selects a partner and Enter confirms. The loud route requires the armored van at the depot and vault. The quiet route supplies a valet jacket at the depot. Get out and crouch at the vault. Bring a vehicle for the escape. Deacon takes 20% and Mari takes 35% with lower heat. Gross payouts are $10,000 and $20,000.
-
-## Free roam and saving
-
-- Jason has driving and combat bonuses. Mari gets faster gadget recovery and $75 upgrades instead of $100. Use the phone to locate a property, see skills, browse 23 contracts, or choose a radio station. Talk 88 uses synthesized sounds and captions.
-- The fleet has 62 entries including trailers. F toggles towing or trailer attachment, hydraulics, emergency vehicle utilities, or the mini-sub dive. Hold Shift with nitro installed. E in flight deploys the parachute. Modified vehicles are stored by model. Buy the safehouse for phone delivery on foot.
-- Buy the auto shop, taxi depot, airboat dock or club at the counter. An operating business pays $150 every 90 seconds. If Chirp reports trouble, lose your wanted level and return to that counter.
-- The profile at **user://saves/leonida.json** saves every 15 seconds of play and at checkpoints. An existing Act 1 checkpoint migrates on the next save. Act 1 resumes at the story checkpoint. Later chapters preserve your position and current ride. Ambient traffic resets. The original two jobs remain available with **godot --path . -- --classic** from source.
-
-## Checks and performance
-
-In the Windows build, pause with **Esc** and press **F7** for a performance test in a separate session. Allow about 65 seconds. Results appear in the game and in **user://display-benchmark.json**. For source checks, run these commands from the repository root.
-
-```sh
-godot --headless --path . --quit
-godot --headless --path . -s tests/run.gd
-godot --headless --path . -s tests/benchmark.gd
-godot --path . -s tests/render.gd
-godot --path . -s tests/display_benchmark.gd
-```
-
-- The gameplay suite covers the viewport, camera, damage, palettes, road curves, AI, escalating heat, the wheel, the two legacy jobs and both branches of the campaign. The mission checks stage positions and velocities for repeatable contacts and drops.
-- The headless benchmark samples CPU simulation time over 600 ticks per scenario after warmup. It excludes rendering. Dummy display runs still build the image sheets but skip attaching GPU sprite textures and playing audio.
-- The rendering pass needs a display. It checks 40 views, including the selected bagel, a grayscale freeze and both endings, rejects frames with 500 or more draw calls, and writes disposable PNGs under `.godot/captures/`. CI uses software OpenGL for shader and scene checks.
-- The fullscreen benchmark measures four 15-second intervals on the actual display. Leave the window focused. It prints adapter, resolution, VSync mode, FPS, p95/p99 frame times, frames over 20 ms and peak draw calls to `.godot/display-benchmark.json`.
-- The hardware target is a 12th-generation i5, Iris Xe and 16 GB RAM at 60 FPS with VSync. Check the adapter name and frame intervals on that machine. Software rendering and CPU timings cannot establish frame pacing or absence of tearing.
-
-## Implementation
-
-The orthographic camera snaps its right and up coordinates to the 15-pixels-per-metre grid. The outline pass works at native resolution with four adjacent depth samples and a depth-derived normal change. Materials use three lighting bands. Fixed camera-facing foliage is batched by species and block, with cutout shadows. Static architecture uses chunked meshes with vertex colors. Cars share cached meshes by model, paint and missing panels. Sleeping cars skip integration, and a sweep along the highway limits collision pairs. Street lighting uses a pool of ten local lights plus six headlight beams.
-
-Run `godot --headless --path . -s tests/atlas.gd` to redraw the travel chart in `.godot/islands/LEONIDA-Atlas.png` from the game data.
-
-The mission script and color palettes are JSON. All meshes, sprite sheets, portraits, lettering and audio are generated in GDScript. The source tree contains no imported image, model, sound or font files.
+© LensReady Assets: https://lensreadyassets.itch.io

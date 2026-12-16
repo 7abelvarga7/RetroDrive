@@ -1,0 +1,127 @@
+Stylized Low-Poly Sci-Fi Corridor Kit — 98 models
+All models share one 128x128 palette texture (textures/sc_palette.png). Meter scale, origin at base center (modular pieces - walls, floors, corridors, doors: origin at the 2 m grid-cell centre on the floor plane, i.e. on the wall centreline; ceiling tiles keep their 3 m height). Modular grid 2 m, wall height 3 m, floor top surface 0.1 m.
+
+[Walls]
+wall_plain	verts=832	tris=1448	size_m=2.00x0.35x3.00
+wall_stripe_blue	verts=920	tris=1604	size_m=2.00x0.35x3.00
+wall_ribbed	verts=1000	tris=1796	size_m=2.00x0.34x3.00
+wall_vent_grille	verts=864	tris=1496	size_m=2.00x0.38x3.00
+wall_pipes	verts=1246	tris=2216	size_m=2.00x0.57x3.00
+wall_cables	verts=956	tris=1696	size_m=2.00x0.49x3.00
+wall_porthole	verts=968	tris=1744	size_m=2.00x0.37x3.00
+wall_viewport_wide	verts=832	tris=1456	size_m=2.00x0.41x3.00
+wall_screen_panel	verts=848	tris=1456	size_m=2.00x0.36x3.00
+wall_hazard	verts=1008	tris=1708	size_m=2.00x0.34x3.00
+wall_damaged	verts=904	tris=1568	size_m=2.09x0.59x3.00
+wall_doorway	verts=556	tris=968	size_m=2.00x0.34x3.00
+wall_doorway_wide	verts=470	tris=808	size_m=2.02x0.34x3.00
+wall_corner_post	verts=176	tris=312	size_m=0.44x0.44x3.09
+
+[Floors & Ceilings]
+floor_plate_diamond	verts=952	tris=1468	size_m=2.00x2.00x0.11
+floor_grate	verts=344	tris=548	size_m=2.00x2.00x0.11
+floor_lit_strips	verts=232	tris=392	size_m=2.00x2.00x0.11
+floor_hazard_zone	verts=388	tris=596	size_m=2.00x2.00x0.15
+floor_hatch	verts=280	tris=488	size_m=2.00x2.00x0.22
+floor_damaged	verts=520	tris=848	size_m=2.00x2.00x0.35
+ceiling_plain	verts=280	tris=476	size_m=2.00x2.00x0.30
+ceiling_light_panel	verts=216	tris=364	size_m=2.00x2.00x0.25
+ceiling_vent	verts=344	tris=564	size_m=2.00x2.00x0.36
+ceiling_pipes	verts=760	tris=1356	size_m=2.00x2.00x0.52
+ceiling_hatch_ladder	verts=392	tris=656	size_m=2.00x2.00x1.50
+
+[Corridor Modules]
+corridor_straight	verts=2152	tris=3772	size_m=2.37x2.37x3.00
+corridor_straight_pipes	verts=2766	tris=4900	size_m=2.37x2.37x3.00
+corridor_straight_window	verts=2288	tris=4076	size_m=2.37x2.38x3.00
+corridor_corner	verts=2176	tris=3808	size_m=2.37x2.37x3.00
+corridor_t_junction	verts=1528	tris=2632	size_m=2.37x2.37x3.00
+corridor_x_junction	verts=680	tris=1244	size_m=2.37x2.37x3.00
+corridor_end_cap	verts=3032	tris=5284	size_m=2.37x2.37x3.00
+corridor_bulkhead	verts=2924	tris=5092	size_m=2.37x2.37x3.00
+corridor_airlock	verts=3760	tris=6548	size_m=2.37x2.37x3.00
+stairs_steel	verts=508	tris=848	size_m=2.05x1.87x2.47
+
+[Doors]
+door_sliding_single	verts=236	tris=392	size_m=2.03x0.24x2.50
+door_sliding_double	verts=304	tris=500	size_m=1.96x0.21x2.55
+door_blast	verts=680	tris=1168	size_m=1.98x0.37x2.34
+door_hatch_round	verts=660	tris=1208	size_m=1.52x0.38x1.90
+door_security_laser	verts=828	tris=1428	size_m=1.48x0.27x2.52
+door_pressure_hatch	verts=552	tris=1020	size_m=1.54x0.38x2.50
+
+[Lighting]
+light_wall_sconce	verts=132	tris=224	size_m=0.34x0.17x0.50
+light_beacon_emergency	verts=186	tris=328	size_m=0.34x0.36x0.44
+light_floodlight_stand	verts=204	tris=336	size_m=0.80x0.71x2.04
+light_pendant_dome	verts=229	tris=384	size_m=0.82x0.82x0.86
+light_neon_column	verts=244	tris=456	size_m=0.36x0.36x1.52
+
+[Pipes & Cables]
+pipe_straight_pair	verts=352	tris=632	size_m=2.00x0.31x0.70
+pipe_elbow_90	verts=356	tris=664	size_m=1.10x1.15x0.78
+pipe_tee_valve	verts=348	tris=628	size_m=2.00x0.38x1.45
+pipe_bundle_vertical	verts=544	tris=980	size_m=0.90x0.97x3.00
+duct_straight	verts=368	tris=632	size_m=2.00x0.72x1.02
+vent_fan_unit	verts=254	tris=448	size_m=1.20x0.65x1.20
+cable_swag_bundle	verts=620	tris=1188	size_m=2.00x0.34x0.62
+cable_tray_2m	verts=514	tris=932	size_m=2.01x0.50x0.30
+cable_reel	verts=336	tris=620	size_m=1.31x1.21x0.87
+
+[Signs & Markings]
+sign_exit_arrow	verts=94	tris=160	size_m=0.90x0.07x0.34
+sign_hazard_triangle	verts=52	tris=80	size_m=0.80x0.14x0.72
+sign_radiation	verts=232	tris=440	size_m=0.70x0.07x0.70
+sign_biohazard	verts=374	tris=728	size_m=0.70x0.08x0.70
+sign_medical	verts=72	tris=124	size_m=0.70x0.07x0.70
+sign_deck_number	verts=198	tris=316	size_m=1.00x0.06x0.50
+
+[Consoles & Terminals]
+console_bridge_main	verts=578	tris=984	size_m=2.63x1.09x1.19
+console_engineering	verts=622	tris=1044	size_m=1.50x0.71x1.90
+terminal_wall	verts=364	tris=572	size_m=0.90x0.27x0.90
+terminal_standing	verts=412	tris=664	size_m=0.62x0.50x1.40
+hologram_table	verts=404	tris=728	size_m=1.56x1.60x1.50
+monitor_bank_wall	verts=700	tris=1168	size_m=2.00x0.21x1.50
+desk_workstation	verts=512	tris=836	size_m=1.60x0.80x1.33
+chair_pilot	verts=296	tris=504	size_m=0.68x0.67x1.30
+comms_antenna_station	verts=431	tris=732	size_m=1.16x0.70x2.10
+
+[Cargo & Storage]
+crate_small	verts=224	tris=384	size_m=0.70x0.66x0.64
+crate_large	verts=268	tris=456	size_m=1.23x1.09x1.12
+crate_stack	verts=520	tris=916	size_m=1.83x0.94x1.37
+cargo_container	verts=416	tris=668	size_m=2.09x1.05x1.22
+barrel_fuel	verts=302	tris=584	size_m=0.65x0.64x0.97
+barrel_hazmat	verts=422	tris=828	size_m=0.60x0.59x1.03
+gas_canister_rack	verts=336	tris=600	size_m=1.30x0.50x1.30
+pallet_boxes	verts=632	tris=1116	size_m=1.20x0.91x0.90
+
+[Habitation]
+locker_single	verts=200	tris=340	size_m=0.55x0.59x1.90
+locker_row	verts=480	tris=824	size_m=2.00x0.59x1.90
+bunk_bed	verts=360	tris=636	size_m=2.02x1.02x1.70
+mess_table_set	verts=284	tris=496	size_m=1.40x1.52x1.00
+vending_machine	verts=280	tris=444	size_m=0.90x0.85x1.92
+shelf_unit	verts=428	tris=756	size_m=2.15x0.52x1.91
+hydroponic_planter	verts=348	tris=584	size_m=1.80x0.71x1.57
+
+[Cryo & Lab]
+cryo_pod_closed	verts=436	tris=740	size_m=2.47x1.26x1.04
+cryo_pod_open	verts=404	tris=676	size_m=2.30x1.03x1.44
+cryo_tube_upright	verts=788	tris=1436	size_m=1.87x1.34x2.97
+medbay_scanner_bed	verts=408	tris=692	size_m=2.10x1.38x1.50
+
+[Machinery]
+reactor_core	verts=824	tris=1576	size_m=1.86x1.86x2.84
+generator_unit	verts=376	tris=660	size_m=1.60x0.92x1.87
+power_cell_rack	verts=518	tris=808	size_m=1.47x0.74x2.13
+coolant_tank	verts=526	tris=968	size_m=1.80x1.60x2.87
+server_rack	verts=768	tris=1256	size_m=1.31x0.84x2.33
+
+[Robots & Security]
+drone_hover	verts=312	tris=540	size_m=1.44x0.70x1.04
+robot_cleaner	verts=280	tris=508	size_m=0.94x0.94x0.66
+turret_sentry	verts=328	tris=564	size_m=0.78x0.95x1.08
+camera_security	verts=164	tris=288	size_m=0.22x0.56x0.31
+
