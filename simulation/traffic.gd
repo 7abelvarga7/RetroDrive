@@ -287,7 +287,7 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 				if car.passing_id==other.get_instance_id() and not car.bypass.is_empty(): continue
 				if not obeying_stop and car.bypass.is_empty() and range_ahead<17.5 and _begin_pass(car,other,cars,island): continue
 			var length := car.half_axis+car.radius+other.radius+other.half_axis*absf(f.dot(other.forward()))
-			var gap := maxf(0,range_ahead-length-0.86)
+			var gap := maxf(0,range_ahead-length-1.17)
 			var lead := maxf(0,other.velocity.dot(f))
 			target_speed = minf(target_speed,minf(gap*2.1,sqrt(lead*lead+20.0*gap)))
 	if ambient and not car.bypass.is_empty():
@@ -530,6 +530,16 @@ func _walk(game: Node,npc: Dictionary,dt: float) -> void:
 	npc.fear = maxf(0,npc.fear-dt)
 	if sprite.visible and npc.down <= 0:
 		for car in near_cars(npc.pos):
+			if game.family:
+				var axis := car.forward()
+				var delta: Vector2 = npc.pos-car.pos
+				var along := delta.dot(axis)
+				var reach := car.half_axis+car.radius+1.15
+				if absf(along)<reach+car.velocity.length()*0.32 and absf(delta.cross(axis))<car.radius+0.69:
+					if car.velocity.dot(delta)>0:
+						car.velocity = car.velocity.limit_length(maxf(0,absf(along)-reach)*2)
+						car.brakes = true
+				continue
 			if _reaction(npc,car):
 				if car==game.riding: game.hit_pedestrian()
 				break

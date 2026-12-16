@@ -9,11 +9,11 @@ var search := SpotLight3D.new()
 var spray := 0.0
 var cones: Array[MeshInstance3D] = []
 
+var markers := MultiMeshInstance3D.new()
 var leds := MultiMesh.new()
 var used := 0
 
 func setup(game: Node) -> void:
-	var markers := MultiMeshInstance3D.new()
 	var lens := StandardMaterial3D.new()
 	lens.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lens.vertex_color_use_as_albedo = true
@@ -116,7 +116,7 @@ func lamps(game: Node,t: float) -> void:
 				nearest = d
 				beacon.visible = true
 				beacon.position = car.transform*Vector3(0,mount.y+0.28,mount.z)
-				beacon.light_energy = 3.4
+				beacon.light_energy = 2.15
 				beacon.light_color = Color("ff1646").lerp(Color("416fff"),smoothstep(-0.65,0.65,pulse))
 		if car.pilot=="" or car.category=="boat": continue
 		if car.kind=="metro" and car.door_open:

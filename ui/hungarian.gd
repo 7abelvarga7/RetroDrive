@@ -1,6 +1,15 @@
 extends RefCounted
 
 const TEXT: Dictionary = {
+	"FAMILY DRIVE": "CSALÁDI MÓD",
+	"Y  ENTER     START + X  GRAND PRIX": "Y  BESZÁLLÁS     START + X  GRAND PRIX",
+	"E  ENTER     F6  GRAND PRIX": "E  BESZÁLLÁS     F6  GRAND PRIX",
+	"Y  EXIT    RT/LT  DRIVE    A  BRAKE": "Y  KI    RT/LT  VEZETÉS    A  KÉZIFÉK",
+	"E  EXIT    W/S  DRIVE    SPACE  BRAKE": "E  KI    W/S  VEZETÉS    SZÓKÖZ  KÉZIFÉK",
+	"ON / A": "BE / A",
+	"OFF / A": "KI / A",
+	"ON / ENTER": "BE / ENTER",
+	"OFF / ENTER": "KI / ENTER",
 	"F4  CAMERA": "F4  NÉZET",
 	"L3  CAMERA": "L3  NÉZET",
 	"STAND UP": "FELÁLLÁS",

@@ -1,0 +1,190 @@
+extends RefCounted
+const Language := preload("res://ui/language.gd")
+const Route := preload("res://racing/courses.gd")
+const DARK := Color("18172e")
+const PANEL := Color("282544")
+const MINT := Color("5ee3cc")
+const PINK := Color("fa6598")
+const WHITE := Color("fff3dc")
+const GOLD := Color("ffbf52")
+
+static func words(en: String,hu: String) -> String:
+	return hu if Language.selected==1 else en
+
+static func clock(t: float) -> String:
+	var cs := roundi(t*100)
+	return "%02d:%02d.%02d"%[cs/6000,cs/100%60,cs%100]
+
+static func location(city: int,i: int) -> Vector2:
+	var n := Route.cols(city)
+	return Vector2(220+(i%n-(n-1)*0.5)*104,175+(i/n-1)*82)
+
+func _text(h: Control,x: float,y: float,s: String,c := WHITE,scale := 1,center := false) -> void:
+	h.font.text(h,Vector2(x,y),s,c,scale,center)
+
+func _chart(h: Control,r: RefCounted,rect: Rect2,large: bool) -> void:
+	var track: Route = r.route
+	if track.total<=0: return
+	var fit := rect.size/track.bounds.size
+	var scale := minf(fit.x,fit.y)
+	var origin := rect.get_center()-track.bounds.get_center()*scale
+	var line := PackedVector2Array()
+	for i in range(0,track.points.size(),3 if large else 6): line.append(origin+track.points[i]*scale)
+	line.append(line[0])
+	h.draw_polyline(line,DARK,9 if large else 5)
+	h.draw_polyline(line,MINT,4 if large else 2)
+	if large:
+		h.draw_circle(line[0],6,DARK)
+		h.draw_circle(line[0],4,GOLD)
+		var d := track.dir(0)
+		var n := d.orthogonal()
+		var p := line[0]+d*11
+		h.draw_colored_polygon(PackedVector2Array([p+d*6,p+n*4,p-n*4]),WHITE)
+	else:
+		for i in range(r.racers.size()-1,-1,-1):
+			var row: Dictionary = r.racers[i]
+			if row.finish>0: continue
+			var dot: Vector2 = origin+row.car.pos*scale
+			h.draw_circle(dot,4.5,DARK)
+			h.draw_circle(dot,3 if i else 4,PINK if i else GOLD)
+
+func _grid(h: Control,area: Rect2,accent: Color) -> void:
+	for i in 12:
+		var y := area.position.y+floorf(area.size.y*i/12)
+		var lower := area.position.y+floorf(area.size.y*(i+1)/12)
+		h.draw_rect(Rect2(area.position.x,y,area.size.x,lower-y),PANEL.lerp(accent,0.023+i*0.012))
+	var wire := PANEL.lerp(accent,0.22)
+	for i in range(1,14):
+		var x := area.position.x+roundf(area.size.x*i/14)
+		h.draw_line(Vector2(x,area.position.y),Vector2(x,area.end.y),wire)
+	for i in range(1,9):
+		var y := area.position.y+roundf(area.size.y*i/9)
+		h.draw_line(Vector2(area.position.x,y),Vector2(area.end.x,y),wire)
+
+func _editor(h: Control,r: RefCounted,pad: bool) -> void:
+	var tint: Color = [MINT,Color("ff966e"),Color("92d36b")][r.town]
+	_grid(h,Rect2(18,56,407,238),tint)
+	var n := Route.cols(r.town)
+	# City blocks between the selectable road segments.
+	for row in 2:
+		for col in n-1:
+			var start := location(r.town,row*n+col)+Vector2(12,12)
+			h.draw_rect(Rect2(start,Vector2(80,58)),Color("262643"))
+			for j in 6:
+				var p := start+Vector2(4+j%3*25,4+j/3*27)
+				var stamp := posmod(hash(Vector2i(col*10+row,r.town*10+j)),6)
+				if stamp==0:
+					h.draw_rect(Rect2(p,Vector2(20,21)),Color("355052"))
+					for k in 3: h.draw_circle(p+Vector2(5+5*k,5+5*k),3,Color("47746c"))
+				else:
+					h.draw_rect(Rect2(p,Vector2(20,18)),Color("3b3853"))
+					h.draw_rect(Rect2(p+Vector2(1,1),Vector2(18,4+stamp*2)),PANEL.lerp(tint,0.19))
+					h.draw_rect(Rect2(p+Vector2(2,2),Vector2(4,3)),Color("706480"))
+	for i in 3:
+		h.draw_line(location(r.town,i*n),location(r.town,i*n+n-1),Color("675c7b"),12)
+	for i in n: h.draw_line(location(r.town,i),location(r.town,2*n+i),Color("675c7b"),12)
+	for i in r.nodes.size():
+		if i: h.draw_line(location(r.town,r.nodes[i-1]),location(r.town,r.nodes[i]),MINT,6)
+	if Route.valid(r.town,r.nodes):
+		h.draw_dashed_line(location(r.town,r.nodes[-1]),location(r.town,r.nodes[0]),GOLD,3,7)
+	for i in n*3:
+		var p := location(r.town,i)
+		var id: int = r.nodes.find(i)
+		if r.cursor==i: h.draw_circle(p,19,WHITE)
+		h.draw_circle(p,15,DARK)
+		h.draw_circle(p,11,(GOLD if id==0 else MINT) if id>=0 else Color("73638c"))
+		if id>=0: _text(h,p.x,p.y-3,str(id+1),DARK,1,true)
+	_text(h,444,78,Route.CITIES[r.town],MINT,2)
+	_text(h,444,123,words("LINK ADJACENT STREETS","KÖSD ÖSSZE A SZOMSZÉDOS"))
+	_text(h,444,139,words("AND RETURN TO PIN 1","PONTOKAT ÉS TÉRJ VISSZA"))
+	_text(h,444,155,words("MINIMUM 4 PINS","AZ 1. PONTHOZ  /  MIN. 4 PONT"))
+	_text(h,444,193,("A" if pad else "ENTER")+words("    ADD PIN","    ÚJ PONT"),MINT)
+	_text(h,444,214,("X" if pad else "BACKSPACE")+words("    UNDO","    VISSZA"),WHITE)
+	_text(h,444,235,("Y" if pad else "SPACE")+words("    SAVE LOOP","    MENTÉS"),GOLD)
+	if r.invalid: _text(h,444,269,words("CHECK CONNECTION","HIBÁS ÚTVONAL"),PINK)
+	_text(h,320,323,words("GOLD LINE   CLOSE LOOP     /     ESC OR B   CANCEL","ARANY VONAL   KÖR BEZÁRÁSA     /     ESC VAGY B   MÉGSE"),GOLD,1,true)
+
+func _hub(h: Control,r: RefCounted,pad: bool) -> void:
+	var street: bool = r.choice>=10
+	var title: String = Route.CITIES[r.town] if street else Route.NAMES[r.choice]
+	var rows := [words("CIRCUIT","PÁLYA"),words("VEHICLE","JÁRMŰ"),words("RIVALS","ELLENFELEK"),
+		words("SKILL","NEHÉZSÉG"),words("LAPS","KÖRÖK"),words("ROUTE EDITOR","ÚTVONALTERV"),words("START RACE","VERSENY INDÍTÁSA")]
+	var settings := [title,Language.get_text(r.GARAGE[r.model]),str(r.amount) if r.amount else words("TIME TRIAL","IDŐFUTAM"),
+		[words("ROOKIE","KEZDŐ"),"CLUB",words("PRO","PROFI")][r.level],str(r.laps),Route.CITIES[r.town],">>>"]
+	for i in rows.size():
+		var y := 60+i*35
+		var sel: bool = r.selection==i
+		h.draw_rect(Rect2(18,y,308,30),MINT if sel else PANEL)
+		_text(h,30,y+12,rows[i],DARK if sel else WHITE)
+		_text(h,229,y+12,("< %s >"%settings[i]) if i<6 else settings[i],DARK if sel else GOLD,1,true)
+	h.draw_rect(Rect2(338,60,283,240),PANEL)
+	_text(h,480,76,words("STREET RACE","UTCAI VERSENY") if street else "%02d / 10   %s"%[r.choice+1,title],WHITE,1,true)
+	var tint := MINT if street else Color(Route.ACCENT[r.choice])
+	_grid(h,Rect2(346,93,267,154),tint)
+	_chart(h,r,Rect2(366,107,225,129),true)
+	if r.route.total<=0:
+		_text(h,480,164,words("DRAW YOUR FIRST ROUTE","TERVEZD MEG AZ ÚTVONALAT"),MINT,1,true)
+	else:
+		_text(h,480,254,"%d M   X %d    /    %.2f KM"%[r.route.total,r.laps,r.laps*r.route.total/1000],MINT,1,true)
+		_text(h,480,275,words("BEST  ","REKORD  ")+(clock(r.record) if r.record>0 else "--:--.--"),GOLD,1,true)
+	_text(h,320,323,("DPAD  /  A  /  B    " if pad else words("ARROWS","NYILAK")+"  /  ENTER  /  ESC    ")+words("SETUP  /  SELECT  /  LEAVE","BEÁLLÍTÁS  /  KIVÁLASZTÁS  /  KILÉPÉS"),WHITE,1,true)
+
+func draw(h: Control,r: RefCounted) -> void:
+	var pad: bool = h.game.pad.active
+	if r.state in [r.HUB,r.EDIT]:
+		h.draw_rect(Rect2(0,0,640,360),DARK)
+		_text(h,20,22,"LEONIDA",MINT,2)
+		_text(h,118,22,"GRAND PRIX",WHITE,2)
+		for i in 13:
+			var x := 263+i*16
+			h.draw_rect(Rect2(x,22,12,12),DARK.lerp(PINK,0.25+i*0.05))
+			h.draw_rect(Rect2(x,22 if i%2 else 28,12,6),Color("513657"))
+		_text(h,566,26,words("01   /   SETUP","01   /   MENÜ") if r.state==r.HUB else words("02   /   CITY","02   /   VÁROS"),GOLD,1,true)
+		h.draw_rect(Rect2(20,46,600,2),PINK)
+		if r.save_error: _text(h,320,341,words("SAVE FAILED","SIKERTELEN MENTÉS"),PINK,1,true)
+		if r.state==r.EDIT: _editor(h,r,pad)
+		else: _hub(h,r,pad)
+		return
+	var order: Array = r.standings()
+	var place := order.find(r.racers[0])+1
+	var lap := mini(r.laps,r.laps_done+1)
+	if r.state in [r.FINISH,r.PAUSE]:
+		h.draw_rect(Rect2(0,0,640,360),Color("15102cb0"))
+		h.draw_rect(Rect2(144,43,352,274),PANEL)
+		h.draw_rect(Rect2(144,43,352,4),MINT)
+		var caption := words("FINISH","CÉL") if r.state==r.FINISH else words("PAUSED","SZÜNET")
+		_text(h,320,65,caption+"   "+clock(r.timer),GOLD,2,true)
+		for i in order.size():
+			var row: Dictionary = order[i]
+			var who: String = r.DRIVERS[row.id] if row.id else words("YOU","TE")
+			var c := MINT if not row.id else WHITE
+			_text(h,175,105+20*i,"%d.  %s"%[i+1,who],c)
+			_text(h,392,105+20*i,clock(row.finish) if row.finish else "%d M"%maxf(0,r.route.total*r.laps-row.s),c)
+		if r.personal_best: _text(h,320,237,words("PERSONAL BEST","ÚJ REKORD"),PINK,1,true)
+		if r.state==r.FINISH:
+			_text(h,320,280,("A" if pad else "ENTER")+words("  RETRY     ","  ÚJRA     ")+("B" if pad else "ESC")+words("  SETUP","  MENÜ"),GOLD,1,true)
+		else:
+			_text(h,320,270,("A" if pad else "ENTER")+words("  RESUME     ","  FOLYTATÁS     ")+("Y" if pad else "R")+words("  RESTART","  ÚJRA"),GOLD,1,true)
+			_text(h,320,289,("X" if pad else "BACKSPACE")+words("  QUIT RACE","  VERSENY FELADÁSA"),WHITE,1,true)
+		return
+	h.draw_rect(Rect2(10,9,217,30),DARK)
+	_text(h,19,20,"%d/%d   %s %d/%d    %s"%[place,order.size(),words("LAP","KÖR"),lap,r.laps,clock(r.timer)],MINT)
+	h.draw_rect(Rect2(525,9,105,30),DARK)
+	_text(h,578,17,"%d KM/H"%roundi(h.game.riding.velocity.length()*3.6),WHITE,2,true)
+	h.draw_rect(Rect2(10,254,123,96),Color("19152ce9"))
+	_chart(h,r,Rect2(21,264,101,76),false)
+	var s: float = r.racers[0].s
+	var turn: float = r.route.dir(s).angle_to(r.route.dir(s+30))
+	var tip := words("WRONG WAY","ROSSZ IRÁNY") if h.game.riding.forward().dot(r.route.dir(s))<0 else ""
+	if r.state==r.GRID: tip = str(ceili(r.countdown))
+	elif r.timer<0.82: tip = words("GO!","RAJT!")
+	elif tip=="" and absf(turn)>0.34: tip = ">>>" if turn>0 else "<<<"
+	if r.last_lap>0 and r.timer-r.lap_start<3.2:
+		h.draw_rect(Rect2(10,40,141,20),DARK)
+		_text(h,18,47,words("LAP  ","KÖR  ")+clock(r.last_lap),GOLD)
+	if tip:
+		h.draw_rect(Rect2(244,49,152,33),DARK)
+		_text(h,320,59,tip,GOLD,2,true)
+	h.draw_rect(Rect2(176,329,288,21),DARK)
+	var keys := ("RT/LT  Y  L3  START" if pad else "W/S  R  F4  ESC")
+	_text(h,320,336,keys+words("   DRIVE RESET VIEW PAUSE","   GÁZ ÚJRA NÉZET SZÜNET"),WHITE,1,true)

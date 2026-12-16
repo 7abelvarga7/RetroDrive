@@ -82,7 +82,7 @@ func _spill(game: Node,drivers: Array[Car]) -> void:
 		var at := car.transform*Vector3(0,0.04,lens.z)
 		var dir := car.forward()
 		var reach := 8.4
-		if not car.upper_deck:
+		if not car.upper_deck and not car.circuit:
 			reach = minf(reach,beam_range(game.island,Vector2(at.x,at.z),dir))
 		if reach<0.48: continue
 		var width := 1.3+car.radius+0.42*reach
@@ -274,7 +274,7 @@ func align_headlights(game: Node,dt := 0.0) -> void:
 			light.transform = car.transform*Transform3D(Basis(Vector3.UP,PI)*Basis(Vector3.RIGHT,-0.29),mount)
 			var origin := Vector2(light.position.x,light.position.z)
 			var direction := Vector2(-light.basis.z.x,-light.basis.z.z).normalized()
-			var reach := 15.0 if car.upper_deck else beam_range(game.island,origin,direction)
+			var reach := 15.0 if car.upper_deck or car.circuit else beam_range(game.island,origin,direction)
 			light.spot_range = reach
 			light.spot_angle = 32 if car.category=="bike" else 29
 			# The visible near-field taper overlaps the projected light's first pool.

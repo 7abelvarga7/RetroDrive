@@ -30,6 +30,7 @@ func mesh_for(kind: String) -> QuadMesh:
 		var quad := QuadMesh.new()
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://art/leaves.gdshader")
+		mat.set_shader_parameter("woody",kind in TREES)
 		mat.set_shader_parameter("foliage",ImageTexture.create_from_image(sprite(kind)))
 		quad.material = mat
 		meshes[kind] = quad
@@ -51,7 +52,7 @@ func _atlas() -> QuadMesh:
 		var stamp := sprite(kind)
 		if stamp.get_width()!=TILE: stamp.resize(TILE,TILE,Image.INTERPOLATE_NEAREST)
 		image.blit_rect(stamp,Rect2i(0,0,TILE,TILE),at*TILE)
-		tiles[kind] = Color(float(at.x)/COLUMNS,float(at.y)/rows,0,1)
+		tiles[kind] = Color(float(at.x)/COLUMNS,float(at.y)/rows,1 if kind in TREES else 0,1)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://art/leaves.gdshader")
 	mat.set_shader_parameter("foliage",ImageTexture.create_from_image(image))
@@ -78,6 +79,7 @@ func region_batch(key: Vector2i,plants: Dictionary) -> MultiMesh:
 	return multi
 
 func set_eye(enabled: bool,at: Vector3) -> void:
+	grove.show_near(enabled,at)
 	var eye := Vector3(at.x,1 if enabled else 0,at.z)
 	if atlas_mesh: atlas_mesh.material.set_shader_parameter("eye",eye)
 	for quad: QuadMesh in meshes.values(): quad.material.set_shader_parameter("eye",eye)
@@ -229,11 +231,13 @@ const TREES := ["palm","leaf","flame","pine","royal","coconut","banyan","jacaran
 const TRUNK_CELL := 12.0
 const TRUNK_MARGIN := 3.0
 const MAX_TRUNK := 0.51
+var grove := preload("res://art/grove.gd").new()
 var trunks := {}
 var leases := {}
 
 func register(owner_key: Vector2i,kind: String,poses: Array) -> void:
 	if kind not in TREES: return
+	grove.add(owner_key,kind,poses)
 	if not leases.has(owner_key): leases[owner_key] = []
 	for pose: Transform3D in poses:
 		var base := pose.origin-pose.basis.y*0.5
@@ -250,6 +254,7 @@ func register(owner_key: Vector2i,kind: String,poses: Array) -> void:
 				leases[owner_key].append([key,trunk])
 
 func unregister(owner_key: Vector2i) -> void:
+	if grove.records.erase(owner_key): grove.dirty = true
 	for pair: Array in leases.get(owner_key,[]):
 		var key: Vector2i = pair[0]
 		trunks[key].erase(pair[1])

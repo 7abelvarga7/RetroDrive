@@ -44,7 +44,7 @@ func release() -> void:
 		captured = false
 
 func free_look(g: Node) -> bool:
-	return active and focused and not (g.settings.active or g.settings.running or g.hud.map.large or g.life.phone or g.campaign.planning or g.sandbox.menu or g.combat.wheel or g.motor_pool.shop or g.outcome!="" or g.missions.message!="" or (g.story and g.story.choosing))
+	return active and focused and not (g.race.menu() or g.settings.active or g.settings.running or g.hud.map.large or g.life.phone or g.campaign.planning or g.sandbox.menu or g.combat.wheel or g.motor_pool.shop or g.outcome!="" or g.missions.message!="" or (g.story and g.story.choosing))
 
 func sync_mouse(g: Node) -> void:
 	if not free_look(g):
@@ -191,6 +191,7 @@ func follow(g: Node,dt: float) -> void:
 		stride = fmod(stride+dt*speed*(12.4 if g.running() else 8.8),TAU)
 		at = g.player.position+Vector3.UP*(eye+0.014*sway*sin(stride*2))
 		at += Vector3(cos(yaw),0,-sin(yaw))*(0.011*sway*sin(stride))
+		if g.sandbox.swim: at = Vector3(g.pos.x,0.12,g.pos.y)
 	g.focus = at
 	g.camera.position = at
 	g.camera.rotation = Vector3(pitch+grade,yaw,lean)

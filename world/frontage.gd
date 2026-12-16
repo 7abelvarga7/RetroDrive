@@ -85,6 +85,7 @@ func bake(geo: Geometry,poses: Array,parcel: Array) -> void:
 	else:
 		_home(kind,paint,wash(ROOF[(seed_id/5)%4],seed_id/3))
 	_yard(shop,accent)
+	_street_life(shop,accent)
 	# Place tall canopies near the frontage, away from roof ridges.
 	_plant(-7.36,8.13,Terrain.tree_kind(biome,seed_id),0.88)
 	if not shop and style%3==1: _plant(6.28,-5.89,Terrain.tree_kind(biome,seed_id+1),0.82)
@@ -126,6 +127,54 @@ func _yard(shop: bool,accent: Color) -> void:
 	for i in 3:
 		_plant(-7.7+i*0.54,8.4+(i%2)*0.42,"dune" if biome==5 else "palmetto",0.73)
 
+# Address-seeded scenes sit beside the facade or on the back terrace.
+# Never put loose decoration in a reserved parking bay or front path.
+func _street_life(shop: bool,accent: Color) -> void:
+	var variant := (seed_id/71)%6
+	if shop:
+		var x := 5.21*mirror
+		# Wall-mounted fittings and glass-fronted vending cabinets.
+		match variant:
+			0,1:
+				_box(x,1.04,5.08,1.05,2.08,0.65,accent)
+				_box(x,1.28,5.43,0.84,1.33,0.09,GLASS)
+				for i in 4:
+					_box(x-0.09,0.86+i*0.26,5.51,0.49,0.12,0.08,CREAM if i%2 else LIGHT)
+				_box(x,0.4,5.43,0.56,0.23,0.1,INK)
+			2,3:
+				_box(x,1.46,4.84,1.28,1.58,0.14,CREAM)
+				_box(x,1.47,4.93,1.1,1.4,0.07,accent)
+				for i in 4: _box(x,1.08+i*0.21,4.99,0.61+0.12*(i%2),0.065,0.05,CREAM)
+			_:
+				_box(x,0.39,5.12,1.24,0.72,0.83,WOOD,Vector2(1.13,1.17))
+				_plant(x,5.12,"palmetto",1.58)
+		if seed_id%3==0:
+			_box(-6.19,2.87,-1.7,0.52,0.77,1.51,CREAM)
+			for i in 5: _box(-6.47,2.65+i*0.11,-1.7,0.05,0.05,1.14,INK)
+		return
+	match variant:
+		0,1:
+			# Backyard clothes line.
+			for x in [-2.46,2.46]: _box(x,1.04,-8.19,0.085,2.08,0.085,WOOD)
+			_box(0,2.06,-8.19,4.93,0.046,0.046,INK)
+			for i in 5:
+				var drop := 0.62+posmod(seed_id+i,4)*0.12
+				_box(-1.83+i*0.92,2.08-drop/2,-8.19,0.72,drop,0.063,WALL[(seed_id+i)%WALL.size()])
+		2,3:
+			# Raised kitchen gardens with staggered crops.
+			for j in 2:
+				var z := -5.38-j*1.17
+				_box(-4.52,0.21,z,2.58,0.39,0.91,WOOD)
+				_box(-4.52,0.41,z,2.4,0.08,0.76,INK)
+				for i in 4:
+					_box(-5.41+i*0.6,0.61,z,0.39,0.4,0.44,Color("79ab49") if i%2 else Color("4a8246"),Vector2(0.75,0.8))
+		_:
+			# Striped sun lounger and cooler.
+			for i in 8: _box(-4.35,0.39,-5.24-i*0.27,0.75,0.15,0.27,accent if i%2 else CREAM)
+			for z in [-5.47,-6.94]: _box(-4.35,0.17,z,0.69,0.34,0.14,INK)
+			_box(-3.39,0.26,-5.49,0.62,0.51,0.45,accent)
+			_box(-3.39,0.55,-5.49,0.68,0.11,0.51,CREAM)
+
 func _home(kind: String,paint: Color,roof: Color) -> void:
 	var stilt := kind=="stilt"
 	var rustic := kind=="lodge" or stilt
@@ -155,6 +204,10 @@ func _home(kind: String,paint: Color,roof: Color) -> void:
 			_box(x,base+1.73,0,w,1.5,9.12,CREAM)
 			_box(x,base+1.73,0,w-0.19,1.29,9.21,LIGHT if (seed_id+i)%3 else GLASS)
 			_box(x,base+1.73,0,0.092,1.36,9.26,INK)
+			if (seed_id/29+i)%3==0 and w>=1.2:
+				_box(x,base+0.95,4.89,w,0.26,0.46,WOOD)
+				_box(x,base+1.14,4.89,w-0.06,0.22,0.42,Color("629348"))
+				for k in 4: _box(x+w*(k-1.5)*0.22,base+1.31,4.89,0.14,0.14,0.15,TRIM[(k+seed_id)%5])
 			if style in [1,3,4,7]:
 				for s in [-1,1]: _box(x+s*w/2,base+1.73,4.62,0.21,1.49,0.1,roof)
 			else: _box(x,base+1.01,4.66,w+0.11,0.15,0.29,CREAM)

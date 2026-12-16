@@ -210,10 +210,10 @@ func _roads() -> void:
 			if not hw:
 				paving(x,z,9,9,0.046,ROAD)
 				if absi(x)==150:
-					for n in 5:
-						var a := PI*0.5*(n+0.5)/5
+					for n in 3:
+						var a := PI*0.5*(n+0.5)/3
 						var q := Vector2(x,z)+Vector2(signi(x)*(cos(a)*4.2-3.88),signi(z)*(sin(a)*4.2-3.88))
-						batch(x,z).box(Vector3(q.x,0.056,q.y),Vector3(1.12,0.01,0.14),YELLOW,Basis(Vector3.UP,a*signi(z)*signi(x)-PI*0.5))
+						batch(x,z).box(Vector3(q.x,0.056,q.y),Vector3(1.62,0.01,0.14),YELLOW,Basis(Vector3.UP,PI*0.5-a*signi(z)*signi(x)))
 		for x in range(-258 if hw else -150,259 if hw else 151,6):
 			if absf(absf(x)-50)<6 or absf(absf(x)-150)<6:
 				continue
@@ -378,6 +378,22 @@ func _store(x: float,z: float,w: float,title: String,paint: Color) -> void:
 		var span := w*0.96 if style==2 else 5.31
 		block(x,2.96,z+6.13*s,span,0.36,2.18,paint)
 		block(x,2.87,z+7.23*s,span,0.14,0.089,CREAM)
+	# Key Lento storefronts have different window displays after dark.
+	for side: int in [-1,1]:
+		var display := x+w*0.26*side
+		var row := z+5.78*s
+		match (key/23+side+2)%4:
+			0:
+				block(display,1.53,row,2.02,1.28,0.08,STEEL)
+				for i in 3: block(display,1.22+i*0.31,row+0.052*s,1.61-0.25*i,0.085,0.05,Color(paint.lightened(0.38),0.15))
+			1:
+				block(display,0.71,row,3.54,0.49,0.5,WOOD)
+				for j in 5:
+					block(display-1.4+j*0.7,1.08,row,0.73,0.35,0.59,LAWN.darkened(j%2*0.19))
+					block(display-1.4+j*0.7,1.32,row,0.19,0.17,0.14,RED if j%2 else YELLOW)
+			2:
+				for i in 4:
+					block(display-1.24+0.82*i,1.5,row,0.68,1.15+0.26*(i%2),0.16,Color("49a5bd") if i%2 else LOT)
 	var sign_z := z+5.45*s
 	_sign(x,height+0.85,sign_z,title,paint)
 	for side in [-1,1]:
@@ -462,7 +478,18 @@ func _homes() -> void:
 					block(x+side*w/2,1.76,z,0.15,1.35,3,STEEL)
 					block(x+side*w*0.29,1.76,z-4.53*s,1.57,1.33,0.14,STEEL)
 					block(x+side*w*0.29,1.76,z-4.63*s,0.1,1.33,0.11,CREAM)
+					block(x+side*w*0.29,1.73,z-4.65*s,1.6,0.08,0.09,CREAM)
+					if (key+side)%3==0:
+						for edge in [-1,1]:
+							block(x+side*w*0.29+edge*0.93,1.76,z-4.62*s,0.26,1.51,0.13,roof)
 				block(x+door,1.2,z-4.52*s,1.35,2.4,0.16,WOOD)
+				block(x+door,1.81,z-4.64*s,0.92,0.64,0.12,Color("ffe2aa48") if j%2 else STEEL)
+				block(x+door+0.49,1.1,z-4.68*s,0.12,0.12,0.15,YELLOW)
+				if style%2:
+					for k in 4: block(x-w/2-0.11,0.38+k*0.32,z-s*1.8,0.24,0.24,1.4,roof if k%2 else CREAM)
+				else:
+					block(x-2.25,2.04,z+4.77*s,1.27,0.74,0.56,LOT)
+					for k in 4: block(x-2.25,1.82+k*0.13,z+5.08*s,1.15,0.05,0.08,STEEL)
 				block(x+door,0.19,z-5*s,3.3,0.36,1.08,CREAM)
 				block(x-5,0.63,s*68,0.15,1.24,0.15,WOOD)
 				block(x-5,1.24,s*68,0.49,0.39,0.56,RED)

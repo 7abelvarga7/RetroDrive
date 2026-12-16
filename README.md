@@ -4,6 +4,34 @@ A single-player isometric sandbox with five connected districts. Run the Windows
 
 Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --headless --path . --editor --import` once before `godot --path .` from the project root. The Windows export is a standalone x64 executable with the game data embedded. The Compatibility renderer draws a 640 × 360 scene and HUD. The game starts fullscreen. F11 toggles windowed mode even in menus. The picture fills the available area with nearest-neighbor scaling, including exact 3× scaling at 1920 × 1080. Other aspect ratios stretch to fit.
 
+In cars, use the left stick for steering and RT / LT for acceleration and brake or reverse. If a controller lacks analog triggers, pushing the left stick up or down also drives. RB offers digital acceleration.
+
+## Grand Prix
+
+Press **F6** or choose **Grand Prix** from Pause. On a controller press **Start**, then **X**. Use the arrows, D-pad or left stick to select a row and change its value. Choose **Start race** with **Enter** or **A**. Pick one of eight cars, one to five laps and up to five opponents. Choose zero for a time trial. Rookie, Club and Pro change acceleration, speed and cornering.
+
+The ten standalone maps cover 13.74 km in total. Coral Promenade and Aero Club favor top speed. Mango Estate, Palazzo Vecchio and Port Meridian reward early braking. Try the linked turns at Red Mesa, Pine Ridge, Carnival Bay and Laguna Palms before tackling Solar Valley, the longest lap.
+
+**Route editor** opens the selected district. Choose Key Lento, Port Leonida or Glades with left and right. Visit at least four neighboring intersections and return to the first pin. The gold dashed line marks a valid closing link. A district keeps your last saved loop. Editing a route leaves the previous version intact until you save. Records are separate for each layout, vehicle and lap count in user://grandprix.cfg.
+
+| Action | Keyboard or mouse | Controller |
+| --- | --- | --- |
+| Place pin | Arrows and Enter or click | D-pad and A |
+| Undo / clear | Backspace or right-click / Delete | X to undo |
+| Close and save | Space or select first pin | Y or select first pin |
+| Recover on track, two-second penalty | R | Y |
+| Change view | F4 | L3 |
+| Pause / resume | Esc | Start |
+| Restart while paused | R | Y |
+| Quit to race setup while paused | Backspace | X |
+| Return to free drive or story from setup | Esc | B |
+
+A race suspends the world, mission clock and traffic. Returning restores your vehicle and mission. The position display counts completed laps and distance along the course. Follow the chevrons, especially at street junctions.
+
+## Family Drive
+
+Choose **Pause → Family Drive** (**Családi mód**) and confirm with **Enter** or **A**. This reloads the scene. The setting persists in user://play.cfg. Story progress stays separate. Family Drive starts beside a parked rally car and keeps exploration, the map, first person and Grand Prix available. Use parked vehicles. The mode omits crime missions, combat, wanted levels, pedestrian knockdowns and damage. Toggle it off to resume the story from its save. It is a gameplay setting, with no parental lock.
+
 ## Controls
 
 | Input | Action |
@@ -40,7 +68,7 @@ Press a button or move a stick to switch to controller prompts. The layout uses 
 | A · B | Run on foot. In vehicles use A for the handbrake or a supply drop, B for installed nitro |
 | Y · X | Interact, board or leave a vehicle · board directly on foot, use the vehicle utility while driving or transfer items in the inventory |
 | Left stick click (L3) | Toggle first person on foot, in vehicles and on the train. Left stick movement and steering stay available. |
-| RB · right stick | Toggle crouch on foot · look around in first person or aim in isometric view. Aircraft retain vertical lift control. |
+| RB · right stick | Toggle crouch on foot, accelerate in a car · look around in first person or aim in isometric view. Aircraft retain vertical lift control. |
 | LB · RB | Tap LB to switch character or hold it and aim the right stick to select on the wheel. RB changes page |
 | D-pad ↑ ↓ ← → | Phone, inventory, enter property or use register, customs or bail |
 | Menu · View | Pause or open map |

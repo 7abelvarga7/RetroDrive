@@ -15,6 +15,9 @@ var daylight := Daylight.new()
 var wanted := Wanted.new()
 var hud := Hud.new()
 var testing := false
+var family := false
+var race := preload("res://racing/series.gd").new()
+const PLAY_OPTIONS := "user://play.cfg"
 var settings := preload("res://ui/pause.gd").new()
 var health := 100
 var outcome := ""
@@ -90,6 +93,9 @@ func _ready() -> void:
 				ResourceUID.add_id(uid,path.trim_suffix(".import"))
 	Input.joy_connection_changed.connect(_connection_changed)
 	Language.load_setting()
+	if get_tree().current_scene==self and not testing:
+		var options := ConfigFile.new()
+		if options.load(PLAY_OPTIONS)==OK: family = options.get_value("play","family",false) == true
 	get_window().title = "LEONIDA: THE WEIGHT OF NO CHAINS"
 	Engine.max_fps = 60
 	if DisplayServer.get_name() != "headless":
@@ -107,10 +113,15 @@ func _ready() -> void:
 	weather.setup(self)
 	player = people.cast_member(0)
 	scene.add_child(player)
-	if OS.get_cmdline_user_args().has("--classic"):
+	if family:
+		missions = Missions.new()
+		missions.stage = Missions.Stage.DONE
+		pos = Vector2(87,-6)
+		spawn("rally",Vector2(87,-3.3),PI/2,2)
+	elif OS.get_cmdline_user_args().has("--classic"):
 		missions = Missions.new()
 	progress.prepare(self)
-	missions.setup(self)
+	if not family: missions.setup(self)
 	motor_pool.setup(self)
 	sandbox.setup(self)
 	scene.add_child(layers)
@@ -123,6 +134,14 @@ func _ready() -> void:
 	People.pose(player,pos,facing,0,0)
 	focus = ground(pos)
 	follow(0)
+
+func change_family() -> void:
+	if testing or get_tree().current_scene!=self: return
+	if progress.enabled and story and outcome.is_empty(): story.save()
+	var options := ConfigFile.new()
+	options.set_value("play","family",not family)
+	if options.save(PLAY_OPTIONS)==OK:
+		get_tree().reload_current_scene.call_deferred()
 
 func _setup_camera() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -158,6 +177,8 @@ func _setup_camera() -> void:
 func _build() -> void:
 	scene.add_child(island)
 	street_material.shader = fleet.material.shader
+	island.vegetation.grove.host = island
+	island.vegetation.grove.paint = street_material
 	island.build(street_material,stream)
 	scene.add_child(stream)
 	stream.setup(self)
@@ -167,6 +188,7 @@ func _build() -> void:
 	pos = Island.START
 
 func hit_pedestrian() -> void:
+	if family: return
 	if story and story.peaceful: return
 	sandbox.report(self,24)
 	audio.play("impact")
@@ -174,6 +196,7 @@ func hit_pedestrian() -> void:
 func spawn(kind: String, at: Vector2, angle: float, tint := 0) -> Car:
 	var car := Car.new()
 	car.setup(fleet,kind,at,angle,tint)
+	car.protected_ride = family
 	car.fragment.connect(effects.fragment)
 	car.puff.connect(effects.puff)
 	car.burst.connect(explode)
@@ -234,6 +257,7 @@ func clear_path(a: Vector2,b: Vector2) -> bool:
 	return path_length(a,b)+0.01 >= a.distance_to(b)
 
 func hurt(amount: int) -> void:
+	if family: return
 	if story and story.peaceful: return
 	var used := mini(amount,sandbox.armor)
 	sandbox.armor -= used
@@ -293,7 +317,8 @@ func follow(dt: float) -> void:
 	if motor_pool.air_time>0: target.y = motor_pool.air_time*4
 	if motor_pool.depth>0: target.y -= motor_pool.depth
 	if riding:
-		if riding.upper_deck: target.y = Terrain.flyover(pos)
+		if riding.circuit: target.y = riding.position.y
+		elif riding.upper_deck: target.y = Terrain.flyover(pos)
 		target += Vector3(riding.velocity.x,0,riding.velocity.y)*0.32+Vector3.UP*riding.altitude*0.54
 	focus = focus.lerp(target,1-exp(-dt*8))
 	var basis := camera.transform.basis
@@ -305,12 +330,14 @@ func follow(dt: float) -> void:
 	camera.position = basis*(local_focus+Vector3(0,0,340 if layers.tall else 88))
 
 func goal() -> Vector2:
+	if family: return Vector2.INF
 	if sandbox.prison: return sandbox.EXIT if sandbox.release else sandbox.PANEL
 	if life.inside!="": return life.ROOM+Vector2(0,-2)
 	if campaign.active or campaign.side>=0: return campaign.point()
 	return missions.waypoint()
 
 func objective() -> String:
+	if family: return "FAMILY DRIVE"
 	if sandbox.prison: return "WEST EXIT" if sandbox.release else "YARD PANEL"
 	if life.inside!="": return life.inside
 	if campaign.active or campaign.side>=0: return campaign.title()
@@ -328,7 +355,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and view.free_look(self):
 		if view.captured: view.motion += event.screen_relative
 		return
-	if pad.active and ((event is InputEventKey or event is InputEventMouseButton) and event.pressed or event is InputEventMouseMotion and event.relative.length()>2):
+	if pad.active and (event is InputEventKey or event is InputEventMouseButton) and event.pressed and not (event is InputEventKey and event.echo):
 		pad.reset(self)
 	route_input(event)
 
@@ -340,6 +367,10 @@ func route_input(event: InputEvent) -> void:
 				window.mode = Window.MODE_WINDOWED
 			else:
 				window.mode = Window.MODE_FULLSCREEN
+		return
+	if race.active:
+		race.input(self,event)
+		hud.queue_redraw()
 		return
 	if hud.map.large and event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
 		hud.map.scroll_map(event.relative)
@@ -364,6 +395,9 @@ func route_input(event: InputEvent) -> void:
 			return
 		if motor_pool.shop:
 			if event.pressed: motor_pool.shop_key(self,event.keycode)
+			return
+		if event.keycode==KEY_F6 and event.pressed:
+			race.open(self)
 			return
 		if settings.active or event.keycode == KEY_ESCAPE:
 			if event.pressed:
@@ -393,6 +427,14 @@ func route_input(event: InputEvent) -> void:
 			return
 		if event.keycode==KEY_F4 and event.pressed and not combat.wheel:
 			view.toggle(self)
+			return
+		if family:
+			if not event.pressed: return
+			if event.keycode==KEY_J and riding: audio.road.honk(self)
+			if event.keycode in [KEY_E,KEY_F]:
+				if riding:
+					if riding.altitude<0.5: leave()
+				else: _request_entry()
 			return
 		if event.pressed and event.keycode==KEY_F5 and progress.enabled:
 			missions.notify(self,"GAME SAVED")
@@ -468,6 +510,7 @@ func nearest(extra := 0.0) -> Car:
 		var delta := car.pos-pos
 		var reach := maxf(5.15,car.half_axis+maxf(3.85,car.radius+ENTRY_REACH))+extra
 		if delta.length_squared()>reach*reach: continue
+		if family and not car.pilot.is_empty(): continue
 		if car==sandbox.chopper or not car.visible or car.wreck or car.altitude>=0.5 or car.health<=0: continue
 		if car.upper_deck!=on_flyover and Terrain.flyover(car.pos)>1.4: continue
 		if story and not story.can_board(car): continue
@@ -542,11 +585,12 @@ func _board(car: Car) -> void:
 	riding = car
 	if riding.pilot in ["traffic","coast","line","response"]: traffic.eject(self,riding)
 	stream.claim(riding)
-	sandbox.lose_id(self)
-	if riding.category=="exotic" and not sandbox.unlocked and sandbox.disguise!="VALET JACKET":
-		wanted.report(23)
-	elif riding.pilot != "":
-		sandbox.report(self,17)
+	if not family:
+		sandbox.lose_id(self)
+		if riding.category=="exotic" and not sandbox.unlocked and sandbox.disguise!="VALET JACKET":
+			wanted.report(23)
+		elif riding.pilot != "":
+			sandbox.report(self,17)
 	sandbox.unlocked = false
 	sandbox.swim = false
 	riding.pilot = "player"
@@ -597,6 +641,13 @@ func leave() -> void:
 	if not riding.flying and riding.category!="boat":
 		var door := _car_exit(riding)
 		if door.is_finite(): landing = door
+	if riding.kind=="submarine":
+		motor_pool.diving = false
+		motor_pool.depth = 0.0
+		daylight.water.set_shader_parameter("depth_offset",0.0)
+		ink.set_shader_parameter("dive",0.0)
+		layers.reef.hide()
+		riding.sync()
 	if riding.category=="boat":
 		for radius in range(1,9):
 			for j in 16:
@@ -618,10 +669,17 @@ func leave() -> void:
 	riding = null
 	player.visible = true
 	People.pose(player,pos,facing,0,clock)
-	if on_flyover: player.position.y += Terrain.flyover(pos)
+	if sandbox.swim: _float_pose()
+	elif on_flyover: player.position.y += Terrain.flyover(pos)
 	if not layers.tall:
 		layers.zoom = 15.0
 		layers.project(self)
+
+func _float_pose() -> void:
+	var ahead := Vector3(facing.x,0,facing.y).normalized()
+	if ahead.is_zero_approx(): ahead = Vector3.FORWARD
+	var tilt := Basis(Vector3.UP.cross(ahead),1.08)
+	player.transform = Transform3D(tilt*player.basis,Vector3(pos.x,-0.79+0.038*sin(clock*4),pos.y)-ahead*0.88)
 
 func axis(positive: Key, negative: Key) -> float:
 	return float(Input.is_key_pressed(positive))-float(Input.is_key_pressed(negative))
@@ -641,6 +699,9 @@ func _physics_process(dt: float) -> void:
 	if not settings.running: pad.tick(self,dt)
 	if view.requested or view.active: view.sync_mode(self)
 	hud.queue_redraw()
+	if race.active:
+		race.tick(self,dt)
+		return
 	if motor_pool.shop and riding:
 		motor_pool.preview(self,dt)
 		return
@@ -664,23 +725,24 @@ func _physics_process(dt: float) -> void:
 		People.pose(player,pos,facing,walk.length()*4,clock)
 		follow(dt)
 		return
-	if not story or not story.peaceful:
+	if not family and (not story or not story.peaceful):
 		life.update(self,dt)
 		campaign.update(self,dt)
-	missions.update(self,dt)
+	if not family: missions.update(self,dt)
 	if missions.message != "" or (story and story.choosing): return
 	stream.update(self,dt)
 	layers.update(self,dt)
 	weather.update(self,dt)
-	motor_pool.update(self,dt)
-	sandbox.update(self,dt)
+	if not family:
+		motor_pool.update(self,dt)
+		sandbox.update(self,dt)
 	knocked_down = maxf(0,knocked_down-dt)
 	if entry_left>0: _finish_entry(dt)
-	if knocked_down <= 0 and not stream.aboard:
+	if not family and knocked_down <= 0 and not stream.aboard:
 		combat.update(self,dt)
 	else:
 		combat.aiming = false
-	wanted.update(self,dt)
+	if not family: wanted.update(self,dt)
 	if outcome != "":
 		return
 	var input := _motion(riding!=null)
@@ -720,7 +782,7 @@ func _physics_process(dt: float) -> void:
 			sandbox.crouch and not sandbox.swim and motor_pool.air_time<=0)
 		if layers.roof.is_finite(): player.position.y = regions.TERRACE+0.04
 		player.position.y += maxf(0,motor_pool.air_time*4)
-		if sandbox.swim: player.position.y -= 0.96+0.08*sin(clock*6)
+		if sandbox.swim: _float_pose()
 		elif on_flyover: player.position.y += Terrain.flyover(pos)
 	traffic.update(self,dt)
 	simulating.clear()
@@ -740,7 +802,7 @@ func _physics_process(dt: float) -> void:
 		elif car.flying or car.altitude>1.5:
 			car.pos = car.pos.clamp(-Terrain.LIMIT,Terrain.LIMIT)
 		elif car.pos != before and not (story and car == story.junk and story.beat == Story.Beat.DECOY):
-			stream.landmarks.strike(self,car,before)
+			if not family: stream.landmarks.strike(self,car,before)
 			var corrected := _resolve_chassis(car,before)
 			if corrected!=car.pos:
 				var n := car.pos.direction_to(corrected)
@@ -750,7 +812,7 @@ func _physics_process(dt: float) -> void:
 					# Keep glancing scrapes, but arrest direct impacts instead
 					# of steering a car around a narrow trunk under throttle.
 					car.velocity = Vector2.ZERO if hit>=0.84*car.velocity.length() else car.velocity.slide(n)*0.78
-				if hit > 5 and car.cooldown <= 0 and not (story and story.peaceful):
+				if not family and hit > 5 and car.cooldown <= 0 and not (story and story.peaceful):
 					car.damage(hit*1.9)
 					for i in 5:
 						effects.particle(effects.cube(Color("ffc867") if i%2 else Color("87e0ff")),car.position+Vector3.UP,Vector3(randf_range(-4,4),4,randf_range(-4,4)),0.48,true,Vector3(0.12,0.1,0.28))
@@ -791,7 +853,7 @@ func _on_foot_contacts() -> void:
 		var normal := gap.normalized() if gap != Vector2.ZERO else direction.orthogonal()
 		var impact := car.velocity.dot(normal)
 		var extra := 0.0
-		if impact > 5.0 and knocked_down <= 0:
+		if not family and impact > 5.0 and knocked_down <= 0:
 			knocked_down = 0.75
 			extra = 1.3
 			hurt(roundi(impact*1.5))
@@ -875,7 +937,7 @@ func _collisions() -> void:
 			if impact > 0:
 				a.velocity += normal*impact*0.68
 				b.velocity -= normal*impact*0.68
-			if story and story.peaceful: continue
+			if family or (story and story.peaceful): continue
 			if impact > 4 and a.cooldown <= 0 and b.cooldown <= 0:
 				a.cooldown = 0.36
 				b.cooldown = 0.36
@@ -892,7 +954,7 @@ func _collisions() -> void:
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pad: pad.reset(self)
-	if what==NOTIFICATION_WM_CLOSE_REQUEST and progress.enabled and outcome.is_empty():
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and not race.site and progress.enabled and outcome.is_empty():
 		story.save()
 
 func _exit_tree() -> void:

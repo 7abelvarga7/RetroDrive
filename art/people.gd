@@ -101,7 +101,8 @@ static func pose(sprite: Sprite3D, pos: Vector2, direction: Vector2, speed: floa
 	if fallen: row = 9
 	sprite.frame = row*16 + column
 	if sprite.has_meta("role"):
-		sprite.transform = Transform3D(Basis.IDENTITY,Vector3(pos.x,Terrain.floor_level(pos)+0.04,pos.y))
+		var deck := 0.058 if pos.y>89 and pos.y<99 and Terrain.promenade(pos)>0 else 0.04
+		sprite.transform = Transform3D(Basis.IDENTITY,Vector3(pos.x,Terrain.floor_level(pos)+deck,pos.y))
 		if not sprite.visible: return
 		var action: String = sprite.get_meta("gesture","")
 		if fallen and action!="hit": action = "death"

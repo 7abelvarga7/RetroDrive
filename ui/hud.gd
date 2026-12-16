@@ -25,6 +25,11 @@ func setup(parent: Node) -> void:
 	map.setup(parent)
 
 func _draw() -> void:
+	if game.race.active:
+		map.visible = false
+		self_modulate.a = 1.0
+		game.race.board.draw(self,game.race)
+		return
 	var story = game.story
 	var fade: float = story.hud_opacity if story and story.beat == story.Beat.DAWN else 1.0
 	self_modulate.a = fade if not game.settings.active else 1.0
@@ -59,6 +64,17 @@ func _draw() -> void:
 		draw_rect(Rect2(0,0,640,360),Color(0.05,0.035,0.13,0.7))
 		font.text(self,Vector2(320,10),"LS  CURSOR   RS  PAN   LB/RB  ZOOM   A  GPS   X  CLEAR   Y  MAP   DOWN  FILTER   B  CLOSE" if game.pad.active else "SPACE  KEY LENTO   WHEEL  ZOOM   ARROWS  PAN   CLICK  GPS   V  FILTER   M  CLOSE",GOLD,1,true)
 		font.text(self,Vector2(320,342),game.objective(),CREAM,1,true)
+		return
+	if game.family:
+		panel(Rect2(10,9,119,23),INK)
+		font.text(self,Vector2(70,17),"FAMILY DRIVE",GOLD,1,true)
+		var tip := "Y  ENTER     START + X  GRAND PRIX" if game.pad.active else "E  ENTER     F6  GRAND PRIX"
+		if game.riding:
+			tip = "Y  EXIT    RT/LT  DRIVE    A  BRAKE" if game.pad.active else "E  EXIT    W/S  DRIVE    SPACE  BRAKE"
+			panel(Rect2(496,9,134,28),INK)
+			font.text(self,Vector2(564,16),"%d KM/H"%roundi(game.riding.velocity.length()*3.6),CREAM,2,true)
+		panel(Rect2(183,328,274,24),INK)
+		font.text(self,Vector2(320,336),tip,CREAM,1,true)
 		return
 	if game.outcome != "":
 		draw_rect(Rect2(0,154,640,52),Color(0.06,0.04,0.12,0.8))

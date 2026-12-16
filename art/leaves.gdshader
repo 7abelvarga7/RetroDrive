@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled, ambient_light_disabled;
 uniform sampler2D foliage : source_color, filter_nearest, repeat_disable;
+uniform bool woody;
 uniform float wind;
 uniform vec3 eye;
 uniform vec2 tile_size = vec2(1.0);
@@ -8,7 +9,9 @@ varying flat vec2 tile_origin;
 void vertex() {
 	tile_origin = tile_size.x < 1.0 ? INSTANCE_CUSTOM.xy : vec2(0.0);
 	VERTEX.x += wind * 0.06 * pow(1.0-UV.y,2.0);
-	if (eye.y > 0.5) {
+	if (eye.y > 0.5 && (woody || (tile_size.x < 1.0 && INSTANCE_CUSTOM.z > 0.5))) {
+		VERTEX = vec3(0.0);
+	} else if (eye.y > 0.5) {
 		// Rotate around the planted root, including on sloping islands.
 		vec3 root = MODEL_MATRIX[3].xyz - MODEL_MATRIX[1].xyz * 0.5;
 		vec2 to_eye = eye.xz - root.xz;

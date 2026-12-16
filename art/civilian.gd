@@ -142,7 +142,24 @@ func _exit_tree() -> void:
 			var old := part.mesh
 			if old: part.mesh = null
 
+# Some clips omit the scale and translation channels. Never feed last
+# frame's inverse kinematics back into those unkeyed channels.
+var overrides := {}
+func _override_pose(bone: int,pose: Transform3D) -> void:
+	if not overrides.has(bone):
+		overrides[bone] = [skeleton.get_bone_pose_position(bone),skeleton.get_bone_pose_rotation(bone),skeleton.get_bone_pose_scale(bone)]
+	skeleton.set_bone_global_pose(bone,pose)
+
+func _restore_pose() -> void:
+	for bone: int in overrides:
+		var old: Array = overrides[bone]
+		skeleton.set_bone_pose_position(bone,old[0])
+		skeleton.set_bone_pose_rotation(bone,old[1])
+		skeleton.set_bone_pose_scale(bone,old[2])
+	overrides.clear()
+
 func animate(direction: Vector2,speed: float,clock: float,action: String,aiming := false,crouching := false) -> void:
+	if not overrides.is_empty(): _restore_pose()
 	var dt := clampf(clock-previous,0,0.1)
 	if direction.length_squared()>0.0001:
 		var angle := atan2(direction.x,direction.y)
@@ -172,27 +189,27 @@ func animate(direction: Vector2,speed: float,clock: float,action: String,aiming 
 			var pose := skeleton.get_bone_global_pose(arm)
 			var delta := skeleton.get_bone_global_pose(wrist).origin-pose.origin
 			pose.basis = Basis(Quaternion(delta.normalized(),Vector3.BACK))*pose.basis
-			skeleton.set_bone_global_pose(arm,pose)
+			_override_pose(arm,pose)
 
 # All limb targets and bend directions use the skeleton's local space.
 func _turn(index: int,axis: Vector3,toward: Vector3) -> void:
 	var pose := skeleton.get_bone_global_pose(index)
 	pose.basis = Basis(Quaternion(axis.normalized(),toward.normalized()))*pose.basis
-	skeleton.set_bone_global_pose(index,pose)
+	_override_pose(index,pose)
 
 func drive_pose(grip: Vector3,straddle: bool) -> void:
 	var spine := skeleton.find_bone("Spine")
 	var lean := clampf(0.14+(grip.z-0.51)*1.18,0.08,0.5)
 	var back := skeleton.get_bone_global_pose(spine)
 	back.basis = Basis(Vector3.RIGHT,lean)*back.basis
-	skeleton.set_bone_global_pose(spine,back)
+	_override_pose(spine,back)
 	for side: float in [-1,1]:
 		var prefix := "Left" if side>0 else "Right"
 		if straddle:
 			var leg := skeleton.find_bone(prefix+"UpLeg")
 			var thigh := skeleton.get_bone_global_pose(leg)
 			thigh.basis = Basis(Vector3.UP,side*0.44)*thigh.basis
-			skeleton.set_bone_global_pose(leg,thigh)
+			_override_pose(leg,thigh)
 		var arm := skeleton.find_bone(prefix+"Arm")
 		var elbow := skeleton.find_bone(prefix+"ForeArm")
 		var hand := skeleton.find_bone(prefix+"Hand")
@@ -206,15 +223,15 @@ func _crouch(weight: float) -> void:
 	var pelvis := skeleton.get_bone_global_pose(hips)
 	var shift := Vector3(0,-0.22,-0.115)*weight
 	pelvis.origin += shift
-	skeleton.set_bone_global_pose(hips,pelvis)
+	_override_pose(hips,pelvis)
 	var spine := skeleton.find_bone("Spine")
 	var back := skeleton.get_bone_global_pose(spine)
 	back.basis = Basis(Vector3.RIGHT,0.34*weight)*back.basis
-	skeleton.set_bone_global_pose(spine,back)
+	_override_pose(spine,back)
 	var head := skeleton.find_bone("Head")
 	var gaze := skeleton.get_bone_global_pose(head)
 	gaze.basis = Basis(Vector3.RIGHT,-0.3*weight)*gaze.basis
-	skeleton.set_bone_global_pose(head,gaze)
+	_override_pose(head,gaze)
 	for side: float in [-1,1]:
 		var prefix := "Left" if side>0 else "Right"
 		var thigh := skeleton.find_bone(prefix+"UpLeg")
@@ -225,15 +242,15 @@ func _crouch(weight: float) -> void:
 		_reach(thigh,knee,foot,ankle.origin,Vector3(side*0.21,0,1))
 		# Restore the sole's pitch, retaining the solved leg length.
 		ankle.origin = skeleton.get_bone_global_pose(foot).origin
-		skeleton.set_bone_global_pose(foot,ankle)
+		_override_pose(foot,ankle)
 		var arm := skeleton.find_bone(prefix+"Arm")
 		var upper := skeleton.get_bone_global_pose(arm)
 		upper.basis = Basis(Vector3.RIGHT,-0.54*weight)*upper.basis
-		skeleton.set_bone_global_pose(arm,upper)
+		_override_pose(arm,upper)
 		var elbow := skeleton.find_bone(prefix+"ForeArm")
 		var forearm := skeleton.get_bone_global_pose(elbow)
 		forearm.basis = Basis(Vector3.RIGHT,-0.79*weight)*forearm.basis
-		skeleton.set_bone_global_pose(elbow,forearm)
+		_override_pose(elbow,forearm)
 
 func _reach(root: int,middle: int,tip: int,target: Vector3,pole: Vector3) -> void:
 	var a := skeleton.get_bone_global_pose(root).origin

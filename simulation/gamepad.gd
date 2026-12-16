@@ -12,6 +12,9 @@ var repeat_key := KEY_NONE
 var delay := 0.0
 var wheel := false
 var block_rt := false
+var grace := 0.0
+var sampled := {}
+var last_axes := {}
 
 func reset(g: Node) -> void:
 	if wheel: g.combat.wheel = false
@@ -19,6 +22,9 @@ func reset(g: Node) -> void:
 	active = false
 	device = -1
 	held.clear()
+	sampled.clear()
+	last_axes.clear()
+	grace = 0
 	axes.clear()
 	block_rt = false
 	repeat_key = KEY_NONE
@@ -39,7 +45,11 @@ func trigger(right: bool) -> float:
 
 func movement(driving: bool) -> Vector2:
 	var v := stick()
-	if driving: v.y = trigger(false)-trigger(true)
+	if driving:
+		var pedal := trigger(false)-trigger(true)
+		# Vertical stick travel and RB also work on digital-only pads.
+		if button(JOY_BUTTON_RIGHT_SHOULDER): pedal = -1
+		if absf(pedal)>0.001 or absf(v.y)<0.32: v.y = pedal
 	return v
 
 func pointer(g: Node) -> Vector2:
@@ -62,7 +72,7 @@ func _send(g: Node,key: Key,down := true) -> void:
 		block_rt = axes.get(JOY_AXIS_TRIGGER_RIGHT,0.0)>0.07
 
 func _menu(g: Node) -> bool:
-	return g.settings.active or g.life.phone or g.campaign.planning or g.sandbox.menu or g.motor_pool.shop
+	return g.race.menu() or g.settings.active or g.life.phone or g.campaign.planning or g.sandbox.menu or g.motor_pool.shop
 
 func handle(g: Node,event: InputEvent) -> void:
 	var motion := event is InputEventJoypadMotion
@@ -70,7 +80,9 @@ func handle(g: Node,event: InputEvent) -> void:
 		var dead := 0.07 if event.axis in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT] else ZONE
 		if absf(event.axis_value)<=dead and (not active or event.device!=device): return
 	elif not event.pressed and event.device!=device: return
-	if event.device!=device: reset(g)
+	if event.device!=device:
+		if active and motion and (not held.is_empty() or stick().length()>0.15 or trigger(true)>0.1): return
+		reset(g)
 	device = event.device
 	active = true
 	if motion:
@@ -78,6 +90,7 @@ func handle(g: Node,event: InputEvent) -> void:
 		if event.axis==JOY_AXIS_TRIGGER_RIGHT and event.axis_value<=0.07: block_rt = false
 		return
 	var id: int = event.button_index
+	sampled[Vector2i(event.device,id)] = event.pressed
 	if not event.pressed:
 		held.erase(id)
 		if id==JOY_BUTTON_LEFT_SHOULDER and wheel:
@@ -86,6 +99,15 @@ func handle(g: Node,event: InputEvent) -> void:
 			wheel = false
 		return
 	if held.has(id): return
+	if g.race.active:
+		held[id] = true
+		if ARROWS.has(id): _send(g,ARROWS[id])
+		elif id==JOY_BUTTON_A and g.race.menu(): _send(g,KEY_ENTER)
+		elif id in [JOY_BUTTON_B,JOY_BUTTON_START]: _send(g,KEY_ESCAPE)
+		elif id==JOY_BUTTON_X: _send(g,KEY_X)
+		elif id==JOY_BUTTON_Y: _send(g,KEY_Y)
+		elif id==JOY_BUTTON_LEFT_STICK: _send(g,KEY_F4)
+		return
 	if g.combat.wheel:
 		if id==JOY_BUTTON_RIGHT_SHOULDER: _send(g,KEY_Q)
 		return
@@ -93,6 +115,7 @@ func handle(g: Node,event: InputEvent) -> void:
 		if ARROWS.has(id): _send(g,ARROWS[id])
 		elif id==JOY_BUTTON_A: _send(g,KEY_ENTER)
 		elif id in [JOY_BUTTON_B,JOY_BUTTON_START]: _send(g,KEY_ESCAPE)
+		elif id==JOY_BUTTON_X and g.settings.active: _send(g,KEY_F6)
 		elif id==JOY_BUTTON_X and g.sandbox.menu: _send(g,KEY_T)
 		elif id==JOY_BUTTON_Y and g.settings.active: _send(g,KEY_F7)
 		return
@@ -130,11 +153,15 @@ func handle(g: Node,event: InputEvent) -> void:
 		JOY_BUTTON_DPAD_RIGHT: _send(g,KEY_B if g.sandbox.prison else KEY_G)
 		JOY_BUTTON_RIGHT_STICK: _send(g,KEY_J)
 		JOY_BUTTON_LEFT_STICK: _send(g,KEY_F4)
-		JOY_BUTTON_RIGHT_SHOULDER: _send(g,KEY_C)
+		JOY_BUTTON_RIGHT_SHOULDER:
+			if not g.riding: _send(g,KEY_C)
 		JOY_BUTTON_A:
 			if g.riding: _send(g,KEY_SPACE)
 		JOY_BUTTON_Y:
-			if not g.riding and g.life.inside=="" and not g.missions.near(g) and not g.nearest() and g.life.entrance(g)!="":
+			if g.family: _send(g,KEY_E)
+			elif not g.riding and not g.stream.aboard and g.life.inside=="" and not g.sandbox.prison and g.nearest() and not g.missions.near(g):
+				_send(g,KEY_F)
+			elif not g.riding and g.life.inside=="" and not g.missions.near(g) and not g.nearest() and g.life.entrance(g)!="":
 				_send(g,KEY_H)
 			else: _send(g,KEY_E)
 		JOY_BUTTON_X: _send(g,KEY_F)
@@ -142,8 +169,40 @@ func handle(g: Node,event: InputEvent) -> void:
 			_send(g,KEY_TAB)
 			wheel = g.combat.wheel
 
+# Reconcile events with actual hardware. A stationary trigger may never
+# produce another motion event after focus, reconnect or a menu transition.
+func _poll(g: Node) -> void:
+	if not g.view.focused: return
+	for joy in Input.get_connected_joypads():
+		for i in range(JOY_BUTTON_A,JOY_BUTTON_DPAD_RIGHT+1):
+			var down := Input.is_joy_button_pressed(joy,i)
+			if sampled.get(Vector2i(joy,i),false)==down: continue
+			var e := InputEventJoypadButton.new()
+			e.device = joy
+			e.button_index = i as JoyButton
+			e.pressed = down
+			handle(g,e)
+		for i in 6:
+			var value := Input.get_joy_axis(joy,i as JoyAxis)
+			var key := Vector2i(joy,i)
+			if device!=joy and absf(value-last_axes.get(key,0.0))<0.035: continue
+			last_axes[key] = value
+			if device==joy and is_equal_approx(value,axes.get(i,0.0)): continue
+			var e := InputEventJoypadMotion.new()
+			e.device = joy
+			e.axis = i as JoyAxis
+			e.axis_value = value
+			handle(g,e)
+
 func tick(g: Node,dt: float) -> void:
+	_poll(g)
 	if not active: return
+	# Briefly debounce a held trigger on entry. On foot keep the release
+	# requirement so exiting a car cannot trigger an unintended action.
+	if g.riding and block_rt and not (_menu(g) or g.hud.map.large or g.missions.message!=""):
+		grace += dt
+		if grace>=0.18: block_rt = false
+	else: grace = 0
 	var v := stick()
 	if _menu(g):
 		var key := KEY_NONE

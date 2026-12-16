@@ -25,6 +25,8 @@ var lost := 0
 var fuse := -1.0
 var wreck := false
 var altitude := 0.0
+var circuit := false
+var protected_ride := false
 var speed_limit: float
 var radius: float
 var half_axis: float
@@ -137,7 +139,7 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0, boos
 	if mods.has("NITRO") and boost:
 		limit *= 1.5
 		accel *= 2.3
-	if not plane and category!="boat" and Terrain.height(pos)>0.1:
+	if not circuit and not plane and category!="boat" and Terrain.height(pos)>0.1:
 		var slope := clampf((Terrain.height(pos+nose)-Terrain.height(pos-nose))*0.5,-1,1)
 		var traction := 0.9 if kind in ["offroad","dirtbike","atv","monster","buggy"] else 0.67
 		speed -= slope*dt*7.8
@@ -179,7 +181,7 @@ func extinguish() -> void:
 		health = 49
 
 func damage(amount: float) -> void:
-	if wreck or amount <= 0:
+	if protected_ride or wreck or amount <= 0:
 		return
 	health = maxf(0,health-amount*(0.56 if mods.has("ARMOR") else 1.0))
 	bounce = minf(3.4,amount*0.11)
@@ -237,6 +239,11 @@ func _surface(at: Vector2) -> float:
 	return Terrain.floor_level(at,true)
 
 func sync() -> void:
+	if circuit:
+		upper_deck = false
+		position = Vector3(pos.x,0.095+spring,pos.y)
+		rotation = Vector3(spring*0.45+pitch,heading,tilt)
+		return
 	# Choose the flyover at its ramps. Steering or spinning on the span must
 	# never switch level with the east-west traffic passing underneath.
 	var ramp := Terrain.flyover(pos)

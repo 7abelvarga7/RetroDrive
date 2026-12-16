@@ -14,6 +14,7 @@ func _initialize() -> void:
 	run.call_deferred()
 
 func run() -> void:
+	preload("res://tests/grandprix.gd").new().verify(self)
 	var game: Game = Scene.instantiate()
 	game.missions = Game.Missions.new()
 	root.add_child(game)
@@ -551,6 +552,18 @@ func story_arc() -> void:
 	check(not world.traffic.allow_diner_stops and arc.props.gates.size()==4,"tolls closed")
 	press(world,KEY_E)
 	check(world.riding == arc.pickup,"first entry")
+	var prior_pos := world.pos
+	var prior_beat := arc.beat
+	world.testing = true
+	press(world,KEY_F6)
+	world.race.selection = 6
+	press(world,KEY_ENTER)
+	world._physics_process(0.1)
+	press(world,KEY_ESCAPE)
+	press(world,KEY_BACKSPACE)
+	press(world,KEY_ESCAPE)
+	world.testing = false
+	check(not world.race.active and world.pos==prior_pos and world.riding==arc.pickup and arc.beat==prior_beat,"race quit preserves story seat and checkpoint")
 	world.pos = Props.BOOTH
 	arc.pickup.pos = world.pos
 	press(world,KEY_E)

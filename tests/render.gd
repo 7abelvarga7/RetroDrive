@@ -75,8 +75,38 @@ func run() -> void:
 	await story_views()
 	await regional_views()
 	await first_person_views()
+	await grand_prix_views()
 	await create_timer(0.4).timeout
 	quit(1 if failed else 0)
+
+func grand_prix_views() -> void:
+	var g: Game = Scene.instantiate()
+	g.testing = true
+	g.family = true
+	root.add_child(g)
+	g.set_physics_process(false)
+	await capture(g,"family_free_drive")
+	var r := g.race
+	r.open(g)
+	await capture(g,"grand_prix")
+	r.amount = 5
+	r.start(g)
+	r.tick(g,0.1)
+	await capture(g,"race_grid")
+	g.view.toggle(g)
+	await capture(g,"race_cockpit")
+	g.view.toggle(g)
+	r.leave(g)
+	r.choice = 10
+	r._preview()
+	r.state = r.EDIT
+	r.nodes = PackedInt32Array([0,1,5,4])
+	await capture(g,"race_editor")
+	r._edit(g,KEY_Y)
+	r.start(g)
+	await capture(g,"race_street")
+	r.leave(g)
+	g.free()
 
 func first_person_views() -> void:
 	var g: Game = Scene.instantiate()
@@ -116,9 +146,9 @@ func first_person_views() -> void:
 	g.free()
 
 func capture(game: Game,view: String) -> void:
-	game.stream.focus(game.pos,true,2 if game.layers.tall else 1)
+	if not game.race.site: game.stream.focus(game.pos,true,2 if game.layers.tall else 1)
 	game.daylight.update(game,0.45)
-	game.focus = game.ground(game.pos)
+	game.focus = game.riding.position if game.race.site else game.ground(game.pos)
 	if game.layers.roof.is_finite(): game.focus.y = game.regions.TERRACE
 	if game.motor_pool.depth>0: game.focus.y = -game.motor_pool.depth
 	game.follow(0)

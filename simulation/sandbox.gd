@@ -57,6 +57,7 @@ func setup(g: Node) -> void:
 		g.scene.add_child(atm)
 
 func report(g: Node,amount: float) -> void:
+	if g.family: return
 	if g.story and g.story.peaceful: return
 	if jammer>0: return
 	if not g.story or g.wanted.stars>0:
