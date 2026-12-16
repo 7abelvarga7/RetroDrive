@@ -1,0 +1,12 @@
+# Blender 4.5.15 LTS MTL File
+# www.blender.org
+
+newmtl SC_Palette
+Ns 10.000005
+Ka 1.000000 1.000000 1.000000
+Ks 0.050000 0.050000 0.050000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd sc_palette.png
+map_Ke sc_palette_emission.png
