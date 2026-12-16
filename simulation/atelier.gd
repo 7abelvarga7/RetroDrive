@@ -84,7 +84,7 @@ func _trim(d: PackedInt32Array,id: String,mat: Material) -> ArrayMesh:
 	return g.build(mat)
 
 func equip(vehicle: Car) -> void:
-	if not accepts(vehicle): return
+	if not accepts(vehicle) or vehicle.shore_setup: return
 	var d := profile(vehicle.kind)
 	if not config.has_section_key("cars",vehicle.kind) and vehicle.finish<0 and not vehicle.trim: return
 	vehicle.tune = _stats(d)

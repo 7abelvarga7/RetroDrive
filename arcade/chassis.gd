@@ -10,6 +10,10 @@ const CURVE := Surface.R
 const MAX_SPEED := Profile.MAX_SPEED
 const GRAVITY := Profile.G
 const FLIP_TIME := 0.62
+const Shore := preload("res://simulation/afterburn/shore.gd")
+var setup: Shore
+var shore: Shore
+var rack := 0.0
 var world: Surface
 var wheels := Wheels.new()
 var prev := Vector3.ZERO
@@ -64,6 +68,10 @@ func _init(type := 0) -> void:
 	inverse_inertia = Profile.inertia_inv(half)
 	wheels.configure(body)
 
+func install(snapshot: Array) -> void:
+	setup = Shore.new(snapshot)
+	shore = setup if setup.values[Shore.DRIVE] else null
+
 func spawn(at: Vector3,heading := 0.0) -> void:
 	p = at
 	p.y = half.y
@@ -91,6 +99,7 @@ func spawn(at: Vector3,heading := 0.0) -> void:
 	upside = 0
 	kick = 0
 	steer = 0
+	rack = 0
 	landed = 0
 	reset_lock = 0
 	reset_touch = false
@@ -105,7 +114,7 @@ func face() -> Vector3:
 
 func jump_tap(direction := Vector2.INF) -> void:
 	dodge_input = stick if direction==Vector2.INF else direction
-	buffer = Profile.STEP
+	buffer = 0.115 if shore else Profile.STEP
 
 func box_center() -> Vector3:
 	return p+frame*offset
@@ -246,6 +255,7 @@ func _surface(dt: float,width: float,depth: float,ceiling: float) -> void:
 		if flip<=0:
 			if not was:
 				landed = maxf(0,-incoming)
+				if shore and slide: drift = maxf(0.78,drift)
 				v = v.slide(n)
 				# Carry the landing load into the suspension instead of
 				# overwriting the rotation of the wheel mesh.
@@ -258,7 +268,7 @@ func _surface(dt: float,width: float,depth: float,ceiling: float) -> void:
 			v = v.slide(n)
 			p += n*(half.y-surface.w)
 			grounded = true
-			grace = 0.065
+			grace = 0.08 if shore else 0.065
 			dodge = 0
 			hold = 0
 			hold_ticks = 0
@@ -292,24 +302,33 @@ func step(dt: float,width: float,depth: float,ceiling: float,unlimited := false)
 	reset_touch = false
 	impact = 0
 	landed = 0
-	steer = stick.x
+	if not shore: steer = stick.x
 	detach = maxf(0,detach-dt)
 	grace = maxf(0,grace-dt)
 	kick = maxf(0,kick-dt)
 	pad_lock = maxf(0,pad_lock-dt)
 	wheels.probe(self,width,ceiling,dt)
-	if buffer>0: _jump()
-	if hold_ticks<=0 and not release_charge and not pressed:
+	if buffer>0:
+		if shore:
+			shore.launch(self)
+			buffer = maxf(0,buffer-dt)
+		else: _jump()
+	if not shore and hold_ticks<=0 and not release_charge and not pressed:
 		dodge = maxf(0,dodge-dt)
 		if dodge<0.00001: dodge = 0
 	boosting = boost and (unlimited or fuel>0)
 	if grounded:
-		_road(dt)
+		if shore: shore.drive(self,dt)
+		else: _road(dt)
 		travel += v.dot(face())*dt
+	elif shore: shore.fly(self,dt)
 	else: _aerial(dt)
 	if boosting:
-		v += face()*dt*(Profile.BOOST if grounded else Profile.THRUST)
-		if not unlimited: fuel = maxf(0,fuel-33.3*dt)
+		var force := Profile.BOOST if grounded else Profile.THRUST
+		v += face()*dt*(55.0 if shore else force)
+		if not unlimited: fuel = maxf(0,fuel-(33.0 if shore else 33.3)*dt)
+	elif shore and grounded:
+		fuel = minf(100,fuel+2*dt)
 	v = v.limit_length(MAX_SPEED)
 	wheels.integrate(self,dt)
 	var move := v*dt

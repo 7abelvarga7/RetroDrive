@@ -259,6 +259,12 @@ func camera_checks() -> void:
 		var clip := Car.Surface.sample(cam.position,r.width,r.roof)
 		check(clip.w>=0.43 and absf(cam.position.z)<r.depth and cam.transform.is_finite(),"lens stays inside arena")
 		check(not cam.is_position_behind(c.p),"car stays in front of lens")
+	check(cam.keep_aspect==Camera3D.KEEP_WIDTH and cam.fov>90 and cam.fov<110,"Shore camera FOV")
+	var stock := c.setup
+	c.setup = null
+	a.arena.snap = true
+	a.arena.update_scene(1.0/60,false,Vector2.ZERO,0)
+	c.setup = stock
 	check(cam.keep_aspect==Camera3D.KEEP_WIDTH and absf(cam.fov-110)<0.01,"horizontal camera FOV")
 	check(r.world.count>0,"camera casts against dedicated physics space")
 	r.reset_serve()
@@ -308,6 +314,7 @@ func verify() -> void:
 	tap(JOY_BUTTON_BACK)
 	check(a.active and a.menu() and not g.settings.active,"pause shortcut")
 	await render("AFTERBURN")
+	await preload("res://tests/shore.gd").new().garage_ui(self,g)
 	tap(JOY_BUTTON_X)
 	await render("PIT SETUP")
 	tap(JOY_BUTTON_RIGHT_SHOULDER)
@@ -337,6 +344,10 @@ func verify() -> void:
 	g._physics_process(1.0/60)
 	check(c.flip>0,"A forward dodge")
 	axis(JOY_AXIS_LEFT_Y,0)
+	check(not a.lock,"Hangar starts with chase view")
+	tap(JOY_BUTTON_Y)
+	g._physics_process(Match.STEP)
+	check(a.lock,"Y ball camera")
 	tap(JOY_BUTTON_Y)
 	g._physics_process(Match.STEP)
 	check(not a.lock,"Y camera")
@@ -405,6 +416,7 @@ func verify() -> void:
 		g._physics_process(1.0/60)
 		await render("TURBÓ" if id%2 else "BOOST")
 		if id==Match.LAB:
+			await preload("res://tests/shore.gd").new().playground(self,g)
 			key(KEY_ESCAPE)
 			key(KEY_BACKSPACE)
 			continue
@@ -418,6 +430,7 @@ func verify() -> void:
 	key(KEY_ESCAPE)
 	check(not a.active and g.view.mode==2 and g.scene.visible and g.camera.current and g.pos==old,"return to chase")
 	await preload("res://tests/apex.gd").new().verify(self,g)
+	preload("res://tests/shore.gd").new().roads(self,g)
 	check(font.overflow.is_empty(),"HUD overflow "+str(font.overflow).left(300))
 	# Closing the window during a run must also dispose the separate venue.
 	a.open(g)

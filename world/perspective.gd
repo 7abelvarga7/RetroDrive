@@ -267,6 +267,14 @@ func _chase(g: Node,dt: float) -> void:
 	var wide := mode==3
 	var target: Vector3 = g.player.position+Vector3.UP*1.25
 	var desired := 5.2 if wide else 2.95
+	var chase: bool = mounted and g.riding and not g.stream.aboard and not g.riding.flying and g.riding.category!="boat"
+	if chase:
+		var profile: RefCounted = g.riding.shore_setup if g.riding.shore_setup else g.arcade.garage.live
+		chase = profile.values[profile.CAMERA]==1
+	var offset := 0.0
+	var lead := 0.0
+	var weight := 1.0 if boom==0 or dt==0 else 1.0-exp(-dt*4.0)
+	var fov := 67.0
 	if mounted:
 		var vehicle: Node3D = g.stream.rail if g.stream.aboard else g.riding
 		var distance := 4.5 if g.stream.aboard else clampf(g.riding.half_axis,0.65,4.2)
@@ -276,16 +284,31 @@ func _chase(g: Node,dt: float) -> void:
 		if g.riding and not g.stream.aboard and not g.riding.flying:
 			var velocity: Vector2 = g.riding.velocity
 			var speed: float = velocity.dot(g.riding.forward())
-			var weight := 1.0 if boom==0 or dt==0 else 1.0-exp(-dt*3.8)
+
 			chase_speed = lerpf(chase_speed,smoothstep(7,42,speed),weight)
 			desired += chase_speed*(1.35 if wide else 0.86)
 			target.y += chase_speed*0.32
 			# Keep the road ahead in view during a slide. Manual look wins.
-			if speed>5 and look_delay<=0:
+			if chase:
+				var compact: bool = g.riding.shore_setup and g.riding.shore_setup.Catalog.small(g.riding.shore_setup.values[0])
+				var board: bool = compact and g.riding.shore_setup.values[0]==8
+				var range_m := 5.7 if board else (6.5 if compact else 7.5)
+				var height := 2.55 if board else (2.95 if compact else 3.60)
+				var extra := maxf(distance-1.6,0.0)
+				var trail := range_m+extra+chase_speed*1.25+(2.6 if wide else 0.0)
+				height += 0.28*chase_speed+(1.45 if wide else 0.0)
+				offset = atan2(height,trail)
+				desired = Vector2(trail,height).length()
+				target = vehicle.position+Vector3.UP*(0.90+extra*0.36)
+				lead = 2.0+1.55*chase_speed
+				fov = lerpf(65,73,chase_speed)
+			elif speed>5 and look_delay<=0:
 				var slip := wrapf(atan2(velocity.x,velocity.y)-vehicle.rotation.y,-PI,PI)
 				heading += clampf(slip,-0.65,0.65)*smoothstep(5,16,speed)*0.43
-		yaw = lerp_angle(yaw,heading,1.0 if boom==0 or dt==0 else 1.0-exp(-dt*(18.0 if look_delay>0 else 9.5)))
+		yaw = lerp_angle(yaw,heading,1.0 if boom==0 or dt==0 else 1.0-exp(-dt*(18.0 if look_delay>0 else (7.0 if chase else 9.5))))
 	var tilt := clampf(pitch- (0.23 if wide else 0.145),-1.08,0.24)
+	g.camera.fov = lerpf(g.camera.fov,fov,weight)
+	if chase: tilt = clampf(pitch+0.085-offset,-1.15,0.28)
 	var back := Basis.from_euler(Vector3(tilt,yaw,0)).z
 	var allowed := desired
 	for i in range(1,ceili(desired/0.32)+1):
@@ -310,11 +333,14 @@ func _chase(g: Node,dt: float) -> void:
 			allowed = maxf(0.35,length-0.42)
 			break
 	if boom<=0 or dt<=0 or allowed<boom: boom = allowed
-	else: boom = lerpf(boom,allowed,1.0-exp(-dt*5.2))
+	else: boom = lerpf(boom,allowed,1.0-exp(-dt*(7.0 if chase else 5.2)))
 	# Keep the rear window below the sight line when backed against a wall.
 	var lift := maxf(0.0,1.0-boom/3.5) if mounted else 0.0
 	g.focus = target
 	g.camera.position = target+back*boom+Vector3.UP*lift
-	g.camera.rotation = Vector3(tilt-lift*0.48,yaw,0)
+	if chase:
+		var aim := target-Basis(Vector3.UP,yaw).z*lead*smoothstep(0.7,desired,boom)
+		g.camera.look_at(aim,Vector3.UP)
+	else: g.camera.rotation = Vector3(tilt-lift*0.48,yaw,0)
 	g.island.vegetation.set_eye(true,g.camera.position)
 	g.ink.set_shader_parameter("haze",Vector3(g.daylight.night,g.daylight.sunset,g.weather.rain))

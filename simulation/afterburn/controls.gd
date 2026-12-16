@@ -51,7 +51,7 @@ func bind(index: int,code: int,controller: bool) -> void:
 	var mapping := pad if controller else keys
 	if index<0 or index>=mapping.size(): return
 	if controller and not PAD.has(code): return
-	if not controller and code in [KEY_NONE,KEY_P,KEY_ESCAPE,KEY_BACKSPACE,KEY_ENTER,KEY_F2,KEY_F3,KEY_F11,KEY_F10,KEY_F5,KEY_F6,KEY_F7,KEY_F8,KEY_F9]: return
+	if not controller and code in [KEY_NONE,KEY_P,KEY_ESCAPE,KEY_BACKSPACE,KEY_ENTER,KEY_F1,KEY_F2,KEY_F3,KEY_F11,KEY_F10,KEY_F5,KEY_F6,KEY_F7,KEY_F8,KEY_F9]: return
 	var other := mapping.find(code)
 	if other>=0: mapping[other] = mapping[index]
 	mapping[index] = code
@@ -127,6 +127,9 @@ func consume(tick: int,axes: Dictionary) -> Dictionary:
 func apply(c: RefCounted,data: Dictionary,allow_jump: bool) -> void:
 	var mask: int = data.held
 	c.stick = (data.raw*float(options.steer if c.grounded else options.air)).limit_length(1)
+	if c.shore:
+		var sensitivity := float(options.steer if c.grounded else options.air)/1.4
+		c.stick = (data.raw*sensitivity).limit_length(1)
 	if not c.grounded and options.invert_air: c.stick.y *= -1
 	c.gas = data.gas
 	c.roll = int(bool(mask & (1<<RIGHT_ROLL)))-int(bool(mask & (1<<LEFT_ROLL)))

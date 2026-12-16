@@ -6,7 +6,10 @@ const Match := preload("res://arcade/round.gd")
 const Stadium := preload("res://arcade/stadium.gd")
 const Board := preload("res://arcade/board.gd")
 const FILE := "user://afterburn.cfg"
-enum {OFF,HUB,PLAY,PAUSED,RESULT,SETUP}
+enum {OFF,HUB,PLAY,PAUSED,RESULT,SETUP,GARAGE}
+const Shore := preload("res://simulation/afterburn/shore.gd")
+var garage := preload("res://arcade/garage.gd").new()
+var tape_session := false
 const Controls := preload("res://simulation/afterburn/controls.gd")
 var controls := Controls.new()
 var training := preload("res://simulation/afterburn/training.gd").new()
@@ -46,12 +49,23 @@ var badge := 0
 var best_splits := PackedFloat32Array()
 
 func menu() -> bool:
-	return state in [HUB,PAUSED,RESULT,SETUP]
+	return state in [HUB,PAUSED,RESULT,SETUP,GARAGE]
 
 func _mouse(capture: bool) -> void:
 	if DisplayServer.get_name()=="headless" or capture==mouse_captured: return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
 	mouse_captured = capture
+
+func preferences(g: Node) -> void:
+	if not g.testing and FileAccess.file_exists(FILE): config.load(FILE)
+	controls.load_prefs(config)
+	garage.load_from(config)
+
+func road_garage(g: Node) -> void:
+	open(g)
+	garage.road_menu = true
+	state = GARAGE
+	garage.open(g)
 
 func open(g: Node) -> void:
 	if active: return
@@ -68,17 +82,16 @@ func open(g: Node) -> void:
 	was_muted = audio.radio.stream_paused
 	audio.radio.stream_paused = true
 	audio.motor(false,0)
-	if not g.testing and FileAccess.file_exists(FILE): config.load(FILE)
-	controls.load_prefs(config)
+	preferences(g)
 	level = clampi(int(config.get_value("setup","skill",level)),1,25)
-	body = clampi(int(config.get_value("setup","body",body)),0,2)
+	body = Shore.Catalog.hull(garage.model)
 	choice = clampi(int(config.get_value("setup","event",choice)),0,9)
 	state = HUB
 	preview()
 
 func _key() -> String:
 	if lesson: return "school-%d-%d"%[lesson,body]
-	return "%d-%d-%d"%[choice,body,level if choice in [Match.DUEL,Match.SPRINT,Match.SAVE] else 0]
+	return "%d-%d-%d"%[choice,body,level if choice in [Match.DUEL,Match.SPRINT,Match.SAVE] else 0]+garage.live.key_suffix()
 
 func preview() -> void:
 	best = maxi(0,int(config.get_value("best",_key(),0)))
@@ -90,7 +103,7 @@ func _save(g: Node) -> void:
 	if not g.testing: save_error = config.save(FILE)!=OK
 
 func _record(g: Node,value: int,medal: int) -> void:
-	if training.playing or value==0 or (best>0 and (value<=best if not lesson and choice in [Match.LAB,Match.SAVE] else value>=best)): return
+	if tape_session or training.playing or value==0 or (best>0 and (value<=best if not lesson and choice in [Match.LAB,Match.SAVE] else value>=best)): return
 	run.fresh = true
 	best = value
 	badge = medal
@@ -107,17 +120,23 @@ func _feedback(sound: String,volume: float,pitch: float,at: Vector3,tint: Color)
 		if vibration_device>=0 and controls.options.vibrate and state==PLAY:
 			Input.start_joy_vibration(vibration_device,0.18,0.26,0.06)
 
-func start(g: Node) -> void:
+func start(g: Node,tape := false) -> void:
+	if not lesson: body = Shore.Catalog.hull(garage.model)
 	if choice not in range(10) or body not in range(3) or kind not in range(5): return
-	var next := Match.new(Match.LAB if lesson else choice,level,body,0 if lesson else kind)
+	var next := Match.new(Match.LAB if lesson else choice,level,training.header.body if tape else body,training.header.ball if tape else (0 if lesson else kind))
+	if tape:
+		if training.header.has("shore"): next.player.install(training.header.shore)
+	elif not lesson: next.player.install(garage.live.values)
 	if lesson: next.school = School.new(lesson,next)
 	if not next.player.p.is_finite() or (next.bot and not next.bot.p.is_finite()): return
 	for b in next.balls:
 		if not b.p.is_finite(): return
 	if arena: close_round(g)
+	tape_session = tape
 	preview()
 	config.set_value("setup","skill",level)
-	config.set_value("setup","body",body)
+	garage.store_setup(config)
+	config.set_value("setup","body",Shore.Catalog.hull(garage.model))
 	config.set_value("setup","event",choice)
 	_save(g)
 	run = next
@@ -139,6 +158,7 @@ func start(g: Node) -> void:
 	accumulator = 0
 	result_time = 0
 	lock = choice in [Match.LAB,Match.DUEL,Match.SAVE,Match.DUNK,Match.BANK,Match.SMASH,Match.POOL]
+	if choice==Match.LAB and run.player.setup and run.player.setup.values[Shore.CAMERA]: lock = false
 	if lesson: lock = run.ball().live
 	state = PLAY
 	_mouse(not g.testing)
@@ -157,7 +177,7 @@ func close_round(g: Node) -> void:
 	if not arena: return
 	_mouse(false)
 	if training.recording: training.save(g.testing)
-	if run.mode==Match.LAB and not run.school: _record(g,run.best_chain,0)
+	if run.mode==Match.LAB and not run.school and not run.park: _record(g,run.best_chain,0)
 	training.playing = false
 	controls.clear(g.pad.axes)
 	g.hud.reparent(g.pixels,false)
@@ -177,6 +197,7 @@ func close_round(g: Node) -> void:
 	g.texture_filter = previous_filter
 
 func leave(g: Node) -> void:
+	garage.close()
 	close_round(g)
 	state = OFF
 	audio.radio.stream_paused = was_muted
@@ -207,17 +228,19 @@ func button(g: Node,id: int,down := true) -> void:
 	if state==PLAY:
 		if down and id==JOY_BUTTON_START: pause_game()
 		elif down and id==JOY_BUTTON_BACK: key(g,KEY_BACKSPACE)
+		elif down and id==JOY_BUTTON_LEFT_STICK and not controls.pad.has(id): key(g,KEY_F1)
 		else: controls.enqueue(controls.pad.find(id),down,tick_index,g.pad.axes)
 		return
 	if not down: return
 	if g.pad.ARROWS.has(id): key(g,g.pad.ARROWS[id])
-	elif state in [HUB,SETUP]:
+	elif state in [HUB,SETUP,GARAGE]:
 		match id:
 			JOY_BUTTON_A: key(g,KEY_ENTER)
 			JOY_BUTTON_B,JOY_BUTTON_START: key(g,KEY_ESCAPE)
 			JOY_BUTTON_LEFT_STICK: key(g,KEY_F9)
-			JOY_BUTTON_X: key(g,KEY_F3)
-			JOY_BUTTON_Y: key(g,KEY_F2)
+			JOY_BUTTON_RIGHT_STICK: key(g,KEY_F8)
+			JOY_BUTTON_X: key(g,KEY_R if state==GARAGE else KEY_F3)
+			JOY_BUTTON_Y: key(g,KEY_F4 if state==GARAGE else KEY_F2)
 			JOY_BUTTON_LEFT_SHOULDER: key(g,KEY_Q)
 			JOY_BUTTON_RIGHT_SHOULDER: key(g,KEY_E)
 	else:
@@ -241,12 +264,15 @@ func input(g: Node,event: InputEvent) -> void:
 		controls.orbit = (controls.orbit+event.relative*0.004).limit_length(1)
 		controls.mouse_time = 0.26
 	elif event is InputEventMouseButton:
-		if state==HUB and event.pressed:
+		if state==GARAGE and event.pressed:
+			garage.mouse(g,g.pixels.get_mouse_position()/g.view.factor,event.button_index)
+		elif state==HUB and event.pressed:
 			var p: Vector2 = g.pixels.get_mouse_position()/g.view.factor
 			if event.button_index==MOUSE_BUTTON_WHEEL_UP: key(g,KEY_UP)
 			if event.button_index==MOUSE_BUTTON_WHEEL_DOWN: key(g,KEY_DOWN)
 			if event.button_index==MOUSE_BUTTON_LEFT:
-				if p.y<60 and p.x>=368: key(g,KEY_F9)
+				if p.y<60 and p.x>=510 and not lesson: key(g,KEY_F8)
+				elif p.y<60 and p.x>=368: key(g,KEY_F9)
 				elif lesson and p.x<252 and p.y>=62 and p.y<312:
 					lesson = 1+int((p.y-62)/50)
 					preview()
@@ -287,10 +313,12 @@ func _settings(g: Node,k: Key) -> void:
 
 func key(g: Node,k: Key) -> void:
 	match state:
+		GARAGE: garage.key(g,k)
 		SETUP: _settings(g,k)
 		HUB:
 			if k==KEY_F9 or (lesson and k in [KEY_ESCAPE,KEY_BACKSPACE]):
 				lesson = 0 if lesson else 1
+				if not lesson: body = Shore.Catalog.hull(garage.model)
 			elif lesson and k in [KEY_UP,KEY_W,KEY_DOWN,KEY_S]:
 				lesson = 1+posmod(lesson-1+(-1 if k in [KEY_UP,KEY_W] else 1),School.TITLE.size()-1)
 			elif lesson and k in [KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D]:
@@ -305,21 +333,27 @@ func key(g: Node,k: Key) -> void:
 				KEY_ESCAPE,KEY_P: pause_game()
 				KEY_F5: debug = not debug
 				KEY_BACKSPACE:
-					if lesson or choice==Match.LAB: start(g)
+					if run.park: run.park.reset(self)
+					elif lesson or choice==Match.LAB: start(g)
+				KEY_F1:
+					if lesson or choice!=Match.LAB or tape_session or training.recording: return
+					if run.park: start(g)
+					else:
+						_record(g,run.best_chain,0)
+						run.park = preload("res://arcade/playground.gd").new()
+						run.park.setup(self)
 				KEY_F6:
-					if lesson or choice!=Match.LAB: return
+					if lesson or choice!=Match.LAB or run.park: return
 					if training.recording: training.save(g.testing)
 					else:
 						start(g)
 						training.begin(run,controls.options)
 					debug = true
 				KEY_F7:
-					if lesson or choice!=Match.LAB or training.recording: return
+					if lesson or choice!=Match.LAB or run.park or training.recording: return
 					debug = true
 					if not training.load_tape(g.testing): return
-					body = training.header.body
-					kind = training.header.ball
-					start(g)
+					start(g,true)
 					var prefs := ConfigFile.new()
 					for name: String in training.header.options: prefs.set_value("precision",name,training.header.options[name])
 					playback_controls.load_prefs(prefs)
@@ -339,7 +373,11 @@ func key(g: Node,k: Key) -> void:
 					_mouse(not g.testing)
 				KEY_F5: debug = not debug
 				KEY_F8: step_once = true; debug = true
-				KEY_R: start(g)
+				KEY_R:
+					if run.park:
+						run.park.reset(self)
+						key(g,KEY_ENTER)
+					else: start(g)
 				KEY_BACKSPACE,KEY_F10: close_round(g)
 		RESULT:
 			if k in [KEY_ESCAPE,KEY_BACKSPACE]: close_round(g)
@@ -352,12 +390,15 @@ func _step(g: Node) -> void:
 	if action & (1<<Controls.CAM): lock = not lock
 	arena.rig.rear = bool(data.held & (1<<Controls.REAR))
 	look = data.look
-	if not lesson and action & (1<<Controls.CYCLE):
+	if run.park:
+		run.park.actions(self,action)
+		if run.park.editing or run.park.finished: lock = false
+	elif not lesson and action & (1<<Controls.CYCLE):
 		run.switch_ball()
 		if choice==Match.LAB:
 			kind = run.ball().kind
 			arena.snap = true
-	if not lesson and choice==Match.LAB:
+	if not run.park and not lesson and choice==Match.LAB:
 		if action & (1<<Controls.LOB):
 			run.serve_lab()
 			arena.snap = true
@@ -375,6 +416,9 @@ func _step(g: Node) -> void:
 	driver.apply(run.player,data,run.countdown<0.11 and run.delay<=0)
 	var was_waiting := run.delay>0
 	run.step()
+	if run.park:
+		if run.park.tick(self) or (action & (1<<Controls.CYCLE) and run.park.custom): _save(g)
+		if run.park.finished: lock = false
 	if was_waiting and run.delay<=0: arena.snap = true
 	if training.recording or replaying:
 		training.sample(run,data,arena.cam,g.testing)
@@ -388,6 +432,9 @@ func _step(g: Node) -> void:
 
 func tick(g: Node,dt: float) -> void:
 	clock += dt
+	if state==GARAGE:
+		garage.tick(g,dt)
+		return
 	if state in [HUB,SETUP] or (state==PAUSED and not step_once): return
 	g.view._resolution(g,true)
 	g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -426,7 +473,7 @@ func tick(g: Node,dt: float) -> void:
 		audio.motor(false,0)
 		return
 	if state==PAUSED: return
-	audio.motor(true,c.v.length()*0.58,"jet" if c.boosting else "motor")
+	audio.arena_motor(c,dt)
 	if c.boosting and not boost_on: audio.play("spray",-17,1.56)
 	boost_on = c.boosting
 	skid -= dt
@@ -437,6 +484,10 @@ func tick(g: Node,dt: float) -> void:
 func _hub_key(g: Node,k: Key) -> void:
 	match k:
 		KEY_ESCAPE,KEY_BACKSPACE,KEY_F10: leave(g); return
+		KEY_F8:
+			if not lesson:
+				state = GARAGE
+				garage.open(g)
 		KEY_F3: state = SETUP; return
 		KEY_F2: g.pad.layout.start(); return
 		KEY_ENTER,KEY_KP_ENTER: start(g); return
@@ -446,5 +497,10 @@ func _hub_key(g: Node,k: Key) -> void:
 			var direction := -1 if k in [KEY_LEFT,KEY_A] else 1
 			if choice==Match.LAB: kind = posmod(kind+direction,5)
 			elif choice in [Match.DUEL,Match.SPRINT,Match.SAVE]: level = clampi(level+direction,1,25)
-		KEY_Q: body = posmod(body-1,3)
-		KEY_E: body = (body+1)%3
+		KEY_Q,KEY_E:
+			if lesson:
+				body = posmod(body+(-1 if k==KEY_Q else 1),3)
+			else:
+				garage.select(config,posmod(garage.model+(-1 if k==KEY_Q else 1),Shore.Catalog.CARS.size()))
+				garage.store_setup(config)
+				body = Shore.Catalog.hull(garage.model)

@@ -22,6 +22,7 @@ func begin(r: RefCounted,options: Dictionary) -> void:
 	header = {"revision":Profile.REV,"step":Profile.STEP,"scale":Profile.S,"seed":88421+r.mode,
 		"body":r.player.body,"ball":r.ball().kind,"options":options.duplicate(),
 		"start":Transform3D(r.player.frame,r.player.p),"serve":r.ball().p}
+	if r.player.setup: header.shore = r.player.setup.values.duplicate()
 	recording = true
 	playing = false
 	status = "REC"
@@ -54,6 +55,9 @@ func load_tape(testing: bool) -> bool:
 	if not header.get("start") is Transform3D or not header.get("serve") is Vector3: return false
 	if header.get("body") not in [0,1,2] or header.get("ball") not in [0,1,2,3,4]: return false
 	if not header.start.is_finite() or not header.serve.is_finite() or not header.start.basis.is_equal_approx(Basis.IDENTITY): return false
+	if header.has("shore"):
+		const Shore := preload("res://simulation/afterburn/shore.gd")
+		if not Shore.valid(header.shore) or Shore.Catalog.hull(header.shore[0])!=header.body: return false
 	if not header.get("options") is Dictionary: return false
 	for key in header.options:
 		if not key is String: return false

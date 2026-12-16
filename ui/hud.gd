@@ -211,7 +211,8 @@ func status() -> void:
 	font.text(self,Vector2(630-money.length()*12,25),money,Color("b6f688"),2,false,true)
 	var name_label := Language.get_text(Combat.NAMES[game.combat.slot])
 	if game.riding:
-		name_label = "%s %d%%" % [Language.get_text(game.riding.kind),ceili(game.riding.health)]
+		var vehicle_title: String = game.riding.shore_setup.spec[1].to_upper() if game.riding.shore_setup else Language.get_text(game.riding.kind)
+		name_label = "%s %d%%" % [vehicle_title,ceili(game.riding.health)]
 		font.text(self,Vector2(514,78),"%3d KM/H"%roundi(game.riding.velocity.length()*3.6),Color("64e5cb"))
 	elif game.sandbox.crouch and not game.stream.aboard and game.life.inside=="":
 		var button := "RB" if game.pad.active else "C"

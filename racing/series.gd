@@ -61,10 +61,21 @@ func open(g: Node) -> void:
 	dragging_skill = false
 	state = HUB
 	if g.stream.venue_id>=0: choice = g.stream.venue_id
+	shore_build = g.arcade.garage.live
 	_preview()
+
+var shore_build: RefCounted
+
+func shore_selected() -> bool:
+	return model==GARAGE.size()
+
+func car_title() -> String:
+	return shore_build.spec[1].to_upper() if shore_selected() else Board.Language.get_text(GARAGE[model])
 
 func _record_key() -> String:
 	var key := str(choice) if choice<10 else str(choice)+"-"+str(hash(nodes))
+	if shore_selected():
+		return "shore-%s-%d-%d%s"%[key,shore_build.values[0],laps,shore_build.key_suffix()]
 	return "gp2-%s-%d-%d-%s"%[key,model,laps,atelier.tag(GARAGE[model]) if atelier else "0"]
 
 func _preview() -> void:
@@ -153,7 +164,7 @@ func input(g: Node,event: InputEvent) -> void:
 			var by := -1 if key in [KEY_LEFT,KEY_A] else 1
 			match selection:
 				0: choice = posmod(choice+by,13)
-				1: model = posmod(model+by,GARAGE.size())
+				1: model = posmod(model+by,GARAGE.size()+1)
 				2: amount = posmod(amount+by,6)
 				3:
 					level = clampi(level+by,0,Pilot.LEVELS-1)
@@ -247,7 +258,8 @@ func start(g: Node) -> void:
 		car.pilot = "traffic" if i else "player"
 		if not i:
 			g.riding = car
-			g.atelier.equip(car)
+			if shore_selected(): g.arcade.garage.equip(g,car,shore_build)
+			else: g.atelier.equip(car)
 		racers.append({"car":car,"id":i})
 	ghost.prepare(self,g.testing)
 	_grid(g)
@@ -278,6 +290,8 @@ func _grid(g: Node) -> void:
 		row.car.show()
 		row.car.velocity = Vector2.ZERO
 		row.car.lock_angle = 0
+		row.car.steering_input = 0
+		row.car.slide_weight = 0
 		row.car.pitch = 0
 		row.car.tilt = 0
 		row.car.brakes = false

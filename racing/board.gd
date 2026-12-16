@@ -141,7 +141,7 @@ func _hub(h: Control,r: RefCounted,pad: bool) -> void:
 	var title: String = Route.CITIES[r.town] if street else Route.NAMES[r.choice]
 	var rows := [words("CIRCUIT","PÁLYA"),words("VEHICLE","JÁRMŰ"),words("RIVALS","ELLENFELEK"),
 		words("DIFFICULTY","NEHÉZSÉG"),words("LAPS","KÖRÖK"),words("ROUTE EDITOR","ÚTVONALTERV"),words("START RACE","VERSENY INDÍTÁSA")]
-	var settings := [title,Language.get_text(r.GARAGE[r.model]),str(r.amount) if r.amount else words("TIME TRIAL","IDŐFUTAM"),
+	var settings := [title,r.car_title(),str(r.amount) if r.amount else words("TIME TRIAL","IDŐFUTAM"),
 		"",str(r.laps),Route.CITIES[r.town],">>>"]
 	for i in rows.size():
 		var y := 60+i*35

@@ -67,6 +67,7 @@ func integrate(c: RefCounted,dt: float) -> void:
 	for i in 4:
 		var steering: float = c.steer if i<2 else 0
 		var angle := steering*lerpf(0.50,0.19,minf(1,c.v.length()/Profile.MAX_SPEED))
+		if c.shore: angle = steering*c.shore.angle(c.v.dot(c.face()))
 		lock[i] = angle*(1.0+signf(hubs[i].x)*steering*0.11)
 		if mask & (1<<i):
 			var vel: Vector3 = c.v+omega.cross(points[i]-c.p)-surface_velocity[i]

@@ -26,6 +26,9 @@ var fuse := -1.0
 var wreck := false
 var altitude := 0.0
 var circuit := false
+var shore_setup: RefCounted
+var steering_input := 0.0
+var slide_weight := 0.0
 # Multipliers are independent of the existing save-game parts inventory.
 var tune := {}
 var trim: MeshInstance3D
@@ -73,6 +76,9 @@ func setup(bank: Fleet, model: String, at: Vector2, angle: float, paint: int) ->
 		driver.free()
 		driver = null
 	tune.clear()
+	shore_setup = null
+	steering_input = 0
+	slide_weight = 0
 	circuit = false
 	finish = -1
 	if trim:
@@ -153,13 +159,24 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0, boos
 	if category=="boat": grip = 3.6
 	if circuit: grip *= 1.28
 	grip *= float(tune.get("grip",1.0))
+	if road_input:
+		# Low-speed precision and smooth return to centre, even on digital keys.
+		var shaped := signf(steer)*pow(absf(steer),1.24)
+		steering_input = move_toward(steering_input,shaped,dt*(13.0 if absf(shaped)>absf(steering_input) else 17.5))
+		steer = steering_input
+		slide_weight = move_toward(slide_weight,float(drift),7.5*dt)
+		grip = lerpf(13.5,2.15/slip_factor,slide_weight)*float(tune.get("grip",1.0))
+		if mods.has("DRIFT TIRES"): grip *= 0.72
+		if circuit: grip *= 1.28
+		if shore_setup and shore_setup.values[1]: grip *= 1.0+shore_setup.downforce*0.05*minf(1,speed*speed/1600)
 	var previous_speed := speed
 	var turn := (1.23 if plane else 2.32) * (1.35 if drift else 1.0)
 	turn *= float(Fleet.registry[kind].steer)
 	turn *= float(tune.get("steer",1.0))
 	var gearing := float(tune.get("gears",1.0))*(1.46 if circuit else 1.0)
 	turn *= clampf(absf(speed)/4.0,0,1) * (1.0-0.28*absf(speed)/(speed_limit*gearing))
-	lock_angle = lerpf(lock_angle,steer*0.46,1.0-exp(-15*dt))
+	var response := float(tune.get("response",15.0))
+	lock_angle = lerpf(lock_angle,steer*0.46,1.0-exp(-response*dt))
 	var rack := lock_angle/0.46 if road_input and not circuit else steer
 	heading -= rack*turn*signf(speed)*dt
 	var accel := 17.0 if speed*pedal < 0 else 9.8
@@ -186,7 +203,7 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0, boos
 		grip = 1.1
 	# Keep longitudinal slope forces out of the lateral slip component.
 	var sideways := velocity - nose*previous_speed
-	if drift:
+	if drift and (not road_input or absf(pedal)<0.05):
 		speed = move_toward(speed,0,dt*10)
 	elif pedal!=0 and road_input:
 		# Triggers meter torque. Feathering the gas at road speed must

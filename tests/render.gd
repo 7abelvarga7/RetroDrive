@@ -152,6 +152,11 @@ func grand_prix_views() -> void:
 	await capture(g,"pass_tunnel")
 	g.arcade.open(g)
 	await capture(g,"afterburn_menu")
+	g.arcade.key(g,KEY_F8)
+	await capture(g,"shore_garage")
+	for i in 6: g.arcade.key(g,KEY_E)
+	await capture(g,"shore_kart")
+	g.arcade.key(g,KEY_ENTER)
 	for index in [0,4,7]:
 		g.arcade.choice = index
 		g.arcade.start(g)
@@ -159,6 +164,10 @@ func grand_prix_views() -> void:
 		g.arcade.run.player.v = Vector3.FORWARD*12
 		g.arcade.tick(g,1.0/60)
 		await capture(g,"afterburn_%d"%index)
+		if index==0:
+			g.arcade.key(g,KEY_F1)
+			g.arcade.tick(g,1.0/60)
+			await capture(g,"shore_run")
 		g.arcade.close_round(g)
 	g.arcade.key(g,KEY_F9)
 	await capture(g,"school")

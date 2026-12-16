@@ -55,6 +55,7 @@ var notice_color := Color.WHITE
 var touches := 0
 var best_chain := 0
 var chain := 0
+var park: RefCounted
 var rings := 0
 var ring_lock := 0.0
 var splits := PackedFloat32Array()
@@ -228,6 +229,7 @@ func recover() -> void:
 	recovery = 0.35
 
 func target() -> Vector3:
+	if park: return park.points[park.index] if not park.editing and not park.finished else player.p+player.face()*10
 	if school and not ball().live: return gate(mini(score,marks.size()-1))
 	match mode:
 		SPRINT,FLIGHT,RELAY: return gate(score)
@@ -466,6 +468,7 @@ func step() -> void:
 		_bump()
 		bot.v = bot.v.limit_length(Car.MAX_SPEED)
 	player.v = player.v.limit_length(Car.MAX_SPEED)
+	if park: return
 	if mode==LAB and not school:
 		ring_lock = maxf(0,ring_lock-STEP)
 		for p in marks:

@@ -91,9 +91,9 @@ func _hub(h: Control,a: RefCounted,pad: bool) -> void:
 	label(h,32,31,"AFTERBURN",PAPER,3)
 	label(h,211,39,t("LEONIDA  /  AIR SPORTS","LEONIDA  /  LÉGI SPORT"),accent)
 	label(h,408,39,("L3" if pad else "F9")+("   "+t("EVENTS","ESEMÉNYEK") if a.lesson else "   "+t("SCHOOL","ISKOLA")),GOLD)
-	for i in 12:
-		for j in 3:
-			if (i+j)%2==0: rect(h,522+i*7,30+j*7,7,7,accent)
+	if not a.lesson:
+		rect(h,510,30,99,23,PANEL)
+		label(h,519,39,("R3" if pad else "F8")+"  "+t("GARAGE","GARÁZS"),MINT)
 	if a.lesson:
 		_school(h,a,pad)
 		return
@@ -126,8 +126,8 @@ func _hub(h: Control,a: RefCounted,pad: bool) -> void:
 		label(h,263,177,t("GOLD  /  SILVER","ARANY  /  EZÜST"),SOFT)
 		label(h,496,177,"%d S  /  %d S"%[Match.GOLD[id],Match.SILVER[id]],GOLD)
 	label(h,263,202,"LB / RB" if pad else "Q / E",SOFT)
-	var style: String = [t("AGILE","FÜRGÉN FORDUL"),t("LONG NOSE","HOSSZÚ ORR"),t("HEAVY HITS","ERŐS LÖVÉS")][a.body]
-	label(h,348,202,"< "+Match.Car.NAMES[a.body]+" >    "+style,MINT)
+	var style := "SHORE" if a.garage.live.values[1] else "PRECISION"
+	label(h,337,202,"< "+a.garage.live.spec[1].to_upper()+" >   "+style,MINT)
 	label(h,263,227,t("BEST","REKORD"),SOFT)
 	var value := "-"
 	if a.best>0: value = str(a.best) if id in [0,5] else stamp(a.best)
@@ -162,11 +162,15 @@ func _radar(h: Control,r: Match) -> void:
 		for side in [-1,1]:
 			rect(h,center.x-12*scale,center.y+ext.y*side-1,24*scale,2,ROSE if side<0 else MINT)
 	for i in r.marks.size():
-		if r.cleared[i]: continue
+		if r.park or r.cleared[i]: continue
 		var m := r.marks[i]
 		var col := SOFT
 		if r.mode==Match.POOL: col = Match.Orb.TINT[r.balls[i].kind]
 		h.draw_circle(center+Vector2(m.x,m.z)*scale,1.8,col)
+	if r.park:
+		for i in r.park.points.size():
+			var gate: Vector3 = r.park.points[i]
+			if i>=r.park.index: h.draw_circle(center+Vector2(gate.x,gate.z)*scale,3 if i==r.park.index else 1.65,GOLD if i==r.park.index else MINT)
 	if r.mode!=Match.LAB or (r.school and not r.ball().live):
 		var p := r.target()
 		h.draw_circle(center+Vector2(p.x,p.z)*scale,4.0,GOLD,false,1.2)
@@ -199,6 +203,9 @@ func draw(h: Control,a: RefCounted) -> void:
 	if h.game.pad.layout.configuring():
 		h.game.pad.layout.draw(h)
 		return
+	if a.state==a.GARAGE:
+		a.garage.draw(h,self,pad)
+		return
 	if a.state==a.SETUP:
 		tools.settings(h,self,a.controls,pad)
 		return
@@ -219,6 +226,9 @@ func draw(h: Control,a: RefCounted) -> void:
 	elif id==Match.LAB: str_score = "%d  /  %d"%[r.chain,maxi(a.best,r.best_chain)]
 	elif id==Match.SAVE: title += "   %02d/10"%mini(10,r.attempt+1)
 	elif id==Match.SPRINT: title = ("1ST" if r.score>=r.against else "2ND")+"   "+t("LAP","KÖR")+" %d/2"%mini(2,1+r.score/10)
+	if r.park:
+		title = t("BUILD","ÉPÍTÉS") if r.park.editing else (t("MY COURSE","SAJÁT PÁLYA") if r.park.custom else "SHORE RUN")
+		str_score = "%d / 24"%r.park.points.size() if r.park.editing else "%d / %d"%[r.park.index,r.park.points.size()]
 	if r.finished:
 		_results(h,a,r,pad)
 		return
@@ -228,6 +238,13 @@ func draw(h: Control,a: RefCounted) -> void:
 	label(h,24,34,str_score,PAPER,2)
 	var limit: int = School.LIMIT[a.lesson] if r.school else Match.TIMES[id]
 	var elapsed := maxf(0,limit-r.time) if limit>0 else r.time
+	if r.park:
+		elapsed = r.park.ticks/120.0
+		if not r.park.editing and not r.park.finished: _pointer(h,a,r.target(),GOLD,t("GATE","KAPU"))
+		if r.park.best and not r.park.editing:
+			label(h,320,46,t("BEST  ","REKORD  ")+stamp(roundi(r.park.best*1000.0/120)),MINT,1,true)
+		if r.park.finished:
+			label(h,320,93,t("NEW RECORD","ÚJ REKORD") if r.park.improved else t("FINISH","CÉL"),GOLD,3,true)
 	rect(h,254,12,132,28,Color("14142be8"))
 	label(h,320,19,t("OVERTIME","RÁADÁS") if r.sudden else stamp(roundi(elapsed*1000)),ROSE if elapsed<(1 if r.school else 10) and limit else GOLD,2,true)
 	rect(h,485,12,143,28,Color("14142be8"))
@@ -260,6 +277,18 @@ func draw(h: Control,a: RefCounted) -> void:
 		prompt = Match.Orb.NAMES[r.ball().kind]+"    "+tools.shortcut(a.controls,a.controls.CYCLE,pad)+t("   SWITCH BALL","   LABDAVÁLTÁS")
 	elif r.time>8 and id not in [Match.DUEL,Match.SAVE]:
 		prompt = ("START" if pad else "ESC")+t("  PAUSE","  SZÜNET")
+	if id==Match.LAB and not r.school:
+		var toggle := "L3" if pad else "F1"
+		if r.park:
+			var cycle: String = tools.shortcut(a.controls,a.controls.CYCLE,pad)
+			if r.park.editing:
+				prompt = tools.shortcut(a.controls,a.controls.BALL_RESET,pad)+t("  PLACE   ","  KAPU   ")+tools.shortcut(a.controls,a.controls.LOB,pad)+t("  UNDO   ","  VISSZA   ")+cycle+t("  SAVE AND RACE","  MENTÉS ÉS RAJT")
+				if r.park.rejected: prompt = t("3 TO 24 GATES   /   MINIMUM GAP 8 M   /   KEEP CLEAR OF WALLS","3-24 KAPU   /   LEGALÁBB 8 M TÁVOLSÁG   /   KERÜLD A FALAT")
+			else:
+				prompt = cycle+(t("  SHORE RUN","  SHORE RUN") if r.park.custom else t("  BUILD","  ÉPÍTÉS"))+"    "+tools.shortcut(a.controls,a.controls.CAR_RESET,pad)+t("  RETRY","  ÚJRA")
+			prompt += "    "+toggle+t("  EXIT","  KILÉPÉS")
+		elif not a.tape_session and not a.training.recording:
+			prompt += "    "+toggle+"  SHORE RUN"
 	rect(h,312-3*prompt.length(),328,16+6*prompt.length(),18,Color("14142bda"))
 	label(h,320,334,prompt,PAPER,1,true)
 	if r.countdown>0:

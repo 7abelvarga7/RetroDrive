@@ -4,9 +4,25 @@ A single-player driving sandbox with five original districts and ten new regions
 
 Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --headless --path . --editor --import` once before `godot --path .` from the project root. The Windows export is a standalone x64 executable with the game data embedded. The Compatibility renderer keeps the overhead view and HUD on a 640 × 360 grid. First-person and chase views render at 1280 × 720, or 1920 × 1080 on full HD screens, with multisampling and softer distant outlines. The game starts fullscreen. F11 toggles windowed mode even in menus. The picture fills the available area with nearest-neighbor scaling, including exact 3× scaling at 1920 × 1080. Other aspect ratios stretch to fit.
 
-In cars, use the left stick for steering and RT / LT for acceleration and brake or reverse. If a controller lacks analog triggers, pushing the left stick up or down also drives. RB offers digital acceleration. Ease the throttle to reduce acceleration. Hold the opposite trigger to brake to a stop and continue in reverse. Both chase cameras ease back at speed and follow some of the slip angle in a drift. Manual look takes priority.
+In cars, use the left stick for steering and RT / LT for acceleration and brake or reverse. If a controller lacks analog triggers, pushing the left stick up or down also drives. RB offers digital acceleration. Ease the throttle to reduce acceleration. Hold the opposite trigger to brake to a stop and continue in reverse. The Shore chase view pulls back and widens at speed. Precision follows part of the slip angle during a drift. Look around with the right stick.
 
 Set a waypoint on the map for upcoming turns, distance to the junction, arrival and wrong-way guidance. The highlighted route advances along your road and recalculates after a diversion. Boats and aircraft use direct distances.
+
+## Shore Drive
+
+Open **F10 → F8**, or **Start → View → click the right stick**. This garage has 27 vehicles adapted from WorldCraft alongside Manta, Talon and Pickup. Rotate the preview with the right stick. Choose a car with **Q / E** or **LB / RB**. Use arrows or the D-pad to change rows and values. Changes save per vehicle when you leave with Enter, Esc, A or B. R or X resets just the current car.
+
+- **Handling** and **Camera** switch independently between Shore and Precision. Shore has progressive steering, a short jump buffer, a second jump available throughout flight, stick-controlled rotation and a speed-sensitive chase view. Precision keeps the calibrated arena handling. The five school drills use the original three competition hulls.
+- Tune engine, gearing, brakes, steering lock and response, grip, downforce and aerial agility. The eight sliders apply to Shore handling. Paint, accent and rim options depend on the model. The board and eleven small vehicles also take any of twelve riders with independent fur colours.
+- **Grand Prix** has a ninth vehicle slot for the current Shore garage build. Go left from Rally to find it. Press F8 or X on that slot to change cars and tune the build. Its lap records and ghosts are separate. Cosmetic changes keep existing times.
+- **Mode 2** lets you take a loan car onto the street. Open the Shore garage while on foot outdoors and press **F4 / Y**. This reuses one loan car and checks for space around the player. The original street controls apply. Stop to tune the loan car with F8.
+- **The Hangar** starts in chase view. Tap **Tab / Y** for ball tracking, hold **C / right stick click** to look behind. RT and LT drive, A jumps, B boosts, X slides or rolls in the air. Use the left stick for pitch and yaw. Tapes preserve the handling and vehicle used at recording time.
+
+### Shore Run
+
+While driving in the Hangar, press **F1 / left stick click** for a ten-gate course. The clock starts on movement. Use the blue launch pad before the high ring. Drums, cones and tyre stacks move when hit. Press **R / D-pad up** to restart or **F1 / left stick click** to return to the ball.
+
+Press **T / D-pad left** on the standard course to build a route. Drive or fly to a location and use **F / D-pad down** to place a gate, **G / D-pad right** to undo and **T / D-pad left** to save and race. Place 3–24 gates at least 8 metres apart, away from the boundary. The last saved course loads first. On that course, T or D-pad left switches back to the standard course. Each route and handling setup has its own best time.
 
 ## Afterburn
 
@@ -26,7 +42,7 @@ The school saves separate medals and times for each chassis. Slalom gates also s
 
 Press **F3 or X** on the event list to open Pit Setup. Adjust steering, air control, stick and dodge thresholds, inversion, camera, vibration and Manta paint. Q/E or LB/RB jumps between settings and bindings. Select an action and press Enter or A, then press a key or button. A conflicting binding swaps places. Esc or B saves changes. F2 or Y opens pad calibration.
 
-Start with the **Manta**. It has a short wheelbase, a wide contact patch and exposed wheels. Try the Talon for reach and straight-line speed, or the pickup for stronger hits. The arena uses its own 120 Hz movement simulation. City handling, garage purchases and Grand Prix tuning are independent.
+For a short competition car, choose **Manta**. It has a short wheelbase, a wide contact patch and exposed wheels. Try the Talon for reach and straight-line speed, or the pickup for stronger hits. The arena uses its own 120 Hz movement simulation. Road cars use the ground handling model with the selected build’s power and grip. Jumping, boost flight and the wall transitions are arena mechanics.
 
 | Action | Controller | Keyboard or mouse |
 | --- | --- | --- |

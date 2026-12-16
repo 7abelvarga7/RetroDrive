@@ -124,7 +124,10 @@ func _ball_mesh(index: int) -> Mesh:
 func _car(g: Node,c: Car,enemy: bool) -> MeshInstance3D:
 	var tint: Color = Kit.ROSE if enemy else [Kit.MINT,Kit.GOLD,Kit.BLUE,Color("9477ff"),Color("ff6431"),Kit.ICE][int(rig.options.paint)]
 	var body: ArrayMesh
-	if c.body==0: body = Kit.manta(paint,tint)
+	if c.setup:
+		body = preload("res://arcade/shore_art.gd").model(g.fleet,paint,c.setup,tint)
+		tint = c.setup.color(c.Shore.ACCENT,Color(c.setup.spec[c.Shore.Catalog.TRIM]))
+	elif c.body==0: body = Kit.manta(paint,tint)
 	else: body = g.fleet.model(Car.NAMES[c.body].to_lower(),3)
 	var node := piece(body)
 	var rolling := paint.duplicate() as ShaderMaterial
@@ -257,7 +260,7 @@ func update_scene(dt: float,lock: bool,look: Vector2,celebrate: float) -> void:
 			prediction.rotation.y = scene_time*0.65
 			prediction.show()
 	for i in marks.size():
-		marks[i].visible = not r.cleared[i]
+		marks[i].visible = not r.cleared[i] and not r.park
 		if r.mode in [Match.SPRINT,Match.FLIGHT]:
 			marks[i].visible = posmod(i-r.score,marks.size())<mini(4,Match.GOALS[r.mode]-r.score)
 	for i in pads.size():
@@ -267,6 +270,7 @@ func update_scene(dt: float,lock: bool,look: Vector2,celebrate: float) -> void:
 		if node.visible:
 			node.scale *= 1.0+dt*10.0
 			if node.scale.x>4.55: node.hide()
+	if r.park: r.park.present(r)
 	var point := r.target()
 	var racing := r.mode in [Match.SPRINT,Match.FLIGHT]
 	target.visible = racing or r.mode==Match.SAVE

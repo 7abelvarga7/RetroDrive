@@ -112,6 +112,7 @@ func _ready() -> void:
 	add_child(audio)
 	_setup_camera()
 	atelier.setup(self)
+	arcade.preferences(self)
 	race.atelier = atelier
 	view.setup(self)
 	people.catalog = fleet.catalog
@@ -402,7 +403,9 @@ func route_input(event: InputEvent) -> void:
 		hud.queue_redraw()
 		return
 	if event is InputEventKey and event.keycode==KEY_F8 and event.pressed and not event.echo:
-		atelier.open(self)
+		if (race.state==race.HUB and race.shore_selected()) or (not race.active and riding and riding.shore_setup):
+			arcade.road_garage(self)
+		else: atelier.open(self)
 		return
 	if race.active:
 		race.input(self,event)
@@ -1035,6 +1038,7 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	view.release()
+	if arcade.garage.view: arcade.garage.close()
 	if arcade.arena: arcade.arena.dispose()
 	# Release instance references while the 4.3 dummy renderer still owns mesh storage.
 	if DisplayServer.get_name()=="headless":
