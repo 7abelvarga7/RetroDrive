@@ -1,11 +1,22 @@
 extends RefCounted
 const Car := preload("res://arcade/chassis.gd")
+const Profile := Car.Profile
+const Surface := Car.Surface
+var world: Surface
+var goals := false
+var goal_size := Vector2.ZERO
+var previous_frame := Basis.IDENTITY
+var contacts := 0
+var base_impulse := 0.0
+var correction := 0.0
+var impacts := Vector2.ZERO
+var exhausted := 0
 enum {PULSE,FOAM,CORE,COMET,ORBIT}
 const NAMES := ["PULSE","FOAM","CORE","COMET","ORBIT"]
 const TINT := [Color("ffba43"),Color("52eece"),Color("e081ff"),Color("ff644a"),Color("95ccff")]
-const SIZE := [1.92,2.1,1.48,1.36,1.68]
+const SIZE := [Profile.RADIUS,2.1,1.48,1.36,1.68]
 const BOUNCE := [0.64,0.70,0.39,0.89,0.56]
-const GRAVITY := [13.65,9.0,19.5,14.4,10.0]
+const GRAVITY := [Profile.G,9.0,19.5,14.4,10.0]
 const POWER := [1.0,1.10,0.76,1.17,0.96]
 var kind: int
 var radius: float
@@ -13,7 +24,6 @@ var p := Vector3.ZERO
 var v := Vector3.ZERO
 var spin := Vector3.ZERO
 var frame := Basis.IDENTITY
-var cooldown := Vector2.ZERO
 var last := -1
 var floor_hit := false
 var bounce := 0.0
@@ -32,13 +42,20 @@ func reset(at: Vector3,velocity := Vector3.ZERO) -> void:
 	prev = p
 	v = velocity
 	spin = Vector3.ZERO
-	cooldown = Vector2.ZERO
+	frame = Basis.IDENTITY
+	previous_frame = frame
+	contacts = 0
+	base_impulse = 0
+	correction = 0
+	impacts = Vector2.ZERO
+	bounce = 0
+	floor_hit = false
 	last = -1
 	pad_lock = 0
 	live = true
 
 func reflect(n: Vector3,gap: float) -> void:
-	if gap>=0: return
+	if gap>0: return
 	p -= n*gap
 	var approach := -v.dot(n)
 	if approach<0: return
@@ -52,64 +69,168 @@ func reflect(n: Vector3,gap: float) -> void:
 		floor_hit = true
 		if slow: v *= 0.995 if kind==CORE else 0.9978
 
-func step(dt: float,width: float,depth: float,ceiling: float) -> void:
+func _wall(pos: Vector3,width: float,depth: float,roof: float) -> Vector4:
+	var s := Surface.sample(pos,width,roof)
+	var end := depth-absf(pos.z)
+	var into_field := Vector3(0,0,-signf(pos.z))
+	if goals and absf(pos.x)<goal_size.x and pos.y<goal_size.y:
+		# Closest point on the frame, including oblique glances at a post.
+		# Continue the side and upper faces through the short goal tunnel.
+		var side := goal_size.x-absf(pos.x)
+		var bar := goal_size.y-pos.y
+		var rim := Vector3(-signf(pos.x)*side,0,0) if side<bar else Vector3.DOWN*bar
+		rim += into_field*maxf(0,end)
+		end += radius*2+1.25
+		if rim.length()<minf(s.w,end):
+			var n := rim.normalized()
+			s = Vector4(n.x,n.y,n.z,rim.length())
+	if end<s.w: s = Vector4(0,0,into_field.z,end)
+	s.w -= radius
+	return s
+
+func _box_gap(car: Car,at: Vector3,t: float) -> float:
+	var rot := car.previous_frame.slerp(car.frame,t)
+	var local := rot.transposed()*(at-car.prev.lerp(car.p,t))-car.offset
+	return (local-local.clamp(-car.half,car.half)).length()-radius
+
+# Conservative advancement also catches a glancing pass with both ends
+# outside the rounded corner. The denominator bounds relative motion.
+func _toi(car: Car,id: int,move: Vector3,start: float) -> float:
+	if p.distance_squared_to(car.p)>56:
+		contacts &= ~(1<<id)
+		return 2.0
+	var reach := move.length()+car.prev.distance_to(car.p)*(1-start)+0.26
+	var t := 0.0
+	for i in 12:
+		var gap := _box_gap(car,p+move*t,lerpf(start,1,t))
+		if i==0 and gap>0.04: contacts &= ~(1<<id)
+		if gap<0.0001: return t
+		t += gap/reach
+		if t>1: return 2.0
+	if _box_gap(car,p+move,1)<0: return 1.0
+	return 2.0
+
+func step(dt: float,width: float,depth: float,ceiling: float,one: Car = null,two: Car = null) -> void:
 	prev = p
+	previous_frame = frame
 	floor_hit = false
 	bounce = 0
-	cooldown = (cooldown-Vector2.ONE*dt).max(Vector2.ZERO)
+	base_impulse = 0
+	correction = 0
+	impacts = Vector2.ZERO
 	pad_lock = maxf(0,pad_lock-dt)
 	v.y -= GRAVITY[kind]*dt
 	v += spin.cross(v).limit_length(520)*0.004*dt
-	v *= exp(-dt*0.045)
-	v = v.limit_length(64.0)
-	p += v*dt
-	var s := Car.bank(p,width)
-	reflect(Vector3(s.x,s.y,0),s.w-radius)
-	reflect(Vector3.DOWN,ceiling-p.y-radius)
-	reflect(Vector3.BACK,depth+p.z-radius)
-	reflect(Vector3.FORWARD,depth-p.z-radius)
+	v = (v*exp(-dt*0.03056)).limit_length(Profile.MAX_BALL)
+	var start := 0.0
+	var visited := 0
+	for attempt in 6:
+		var move := v*dt*(1-start)
+		var time := 1.0
+		var owner := -1
+		var end := _wall(p+move,width,depth,ceiling)
+		if end.w<0:
+			var lo := 0.0
+			var hi := 1.0
+			var begin := _wall(p,width,depth,ceiling)
+			if begin.w>0.00001:
+				for k in 11:
+					var mid := (lo+hi)*0.5
+					if _wall(p+move*mid,width,depth,ceiling).w>0: lo = mid
+					else: hi = mid
+				time = hi
+			else: time = 0
+			owner = 2
+		if world and world.near_fixture(p):
+			var safe := world.sweep(p,move,radius)
+			if safe<time:
+				time = safe
+				owner = 3
+		for i in 2:
+			var car := one if i==0 else two
+			if not car or visited & (1<<i): continue
+			var t := _toi(car,i,move,start)
+			if t<=time:
+				time = t
+				owner = i
+		p += move*time
+		start += time*(1-start)
+		if owner<0: break
+		if owner<2:
+			visited |= 1<<owner
+			impacts[owner] = touch(one if owner==0 else two,owner,start)
+		else:
+			var field := _wall(p,width,depth,ceiling)
+			if owner==3:
+				var d := Vector3.INF
+				for f in world.fixtures:
+					var from := p-f-Vector3.UP*clampf(p.y,0,1.8)
+					if from.length_squared()<d.length_squared(): d = from
+				var norm := d.normalized()
+				field = Vector4(norm.x,norm.y,norm.z,d.length()-radius-Surface.BUMPER)
+			var n := Vector3(field.x,field.y,field.z)
+			var speed := -v.dot(n)
+			reflect(n,minf(field.w,0))
+			if owner==3 and speed>0:
+				v += n*(minf(8,speed*0.52) if kind==COMET else speed*0.28)
+			if n.y>0.85 and speed<1.6:
+				# Consume the tangential portion of a resting contact without
+				# repeatedly applying gravity or skipping a nearby car.
+				p += n*0.00001
+		v = v.limit_length(Profile.MAX_BALL)
+		if start>=0.99999: break
+		if attempt==5: exhausted += 1
 	spin *= exp(-0.3*dt)
 	if spin.length_squared()>0.0001:
 		frame = (Basis(spin.normalized(),spin.length()*dt)*frame).orthonormalized()
 
-# Oriented closest-point contact keeps hood carries, side cuts, roof bounces
-# and soft traps distinct. Tangential contact adds spin to later rebounds.
-func touch(car: Car,id: int) -> float:
-	var rel := p-car.p
-	if rel.length_squared()>26: return 0
-	var local := car.frame.transposed()*rel
+func touch(car: Car,id: int,t := 1.0) -> float:
+	var rot := car.previous_frame.slerp(car.frame,t)
+	var origin := car.prev.lerp(car.p,t)
+	var local := rot.transposed()*(p-origin)-car.offset
 	var nearest := local.clamp(-car.half,car.half)
-	var from_body := car.frame*(local-nearest)
+	var from_body := rot*(local-nearest)
 	var dist := from_body.length()
-	if dist>=radius: return 0
-	var n := from_body/dist if dist>0.0001 else Vector3.UP
-	p += n*(radius-dist)
-	var hit := car.v+(car.frame*car.spin).cross(car.frame*nearest)-v
-	var closing := hit.dot(n)
-	if closing<=0: return 0
-	# A square four-wheel touch earns a new dodge, even after the first
-	# flip window expired. A grazing bumper or side panel cannot grant it.
-	if not car.grounded and car.air>0.14 and car.reset_lock<=0 and car.flip<=0 and p.y>radius+0.35:
-		if local.y < -car.half.y and absf(local.x)<car.half.x*0.49 and absf(local.z)<car.half.z*0.53:
-			car.dodge = 1.65
-			car.reset_lock = 0.55
-			car.reset_touch = true
-	if cooldown[id]>0:
-		v += n*closing
+	if dist>radius+0.001:
+		if dist>radius+0.04: contacts &= ~(1<<id)
 		return 0
-	var strength: float = closing*(1.0+POWER[kind]*0.49)
-	var aim := (n*0.78+rel.normalized()*0.22).normalized()
-	if car.kick>0: strength += 7.8
-	if car.boosting: strength += 1.5
-	if car.body==2: strength *= 1.06
-	var tangent := hit.slide(n)
-	v += aim*strength + tangent*0.105
-	spin = (spin*0.54 + tangent.cross(n)*0.52).limit_length(17)
-	v = v.limit_length(64)
-	car.v -= n*strength*(0.10 if kind==CORE else 0.052)
-	cooldown[id] = 0.093
+	var n := from_body/dist if dist>0.0001 else Vector3.UP
+	var fresh := not (contacts & (1<<id))
+	contacts |= 1<<id
+	if fresh and not car.grounded and car.air>0.14 and car.flip<=0 and p.y>radius+0.35:
+		if local.y< -car.half.y and car.wheels.on_ball(car,p,radius):
+			car.dodge = 1.25
+			car.release_charge = true
+			car.reset_touch = true
+	p += n*maxf(0,radius-dist)
+	var arm := rot*(nearest+car.offset)
+	var angular := rot*(car.spin+car.axis*TAU/Car.FLIP_TIME if car.flip>0 else car.spin)
+	var rel := car.v+angular.cross(arm)-v-spin.cross(-n*radius)
+	var closing := rel.dot(n)
+	if closing<=0: return 0
+	var inv := 1.0/Profile.BALL+1.0/Profile.MASS
+	var cross := rot.transposed()*arm.cross(n)
+	if not car.grounded: inv += cross.dot(cross*car.inverse_inertia)
+	var restitution: float = BOUNCE[kind]*smoothstep(1.0,7.0,closing) if fresh else 0.0
+	var impulse := closing*(1+restitution)/inv
+	var tangent := (rel.slide(n)*Profile.BALL*0.19).limit_length(impulse*0.23)
+	base_impulse += impulse
+	var extra := 0.0
+	if fresh and closing>3:
+		var nose := maxf(0,car.face().dot(n))
+		var lever := clampf(1-absf(nearest.x)/car.half.x,0,1)
+		extra = minf(9.0,closing*(0.05+0.10*nose*lever)+minf(car.kick*14,5))
+		if car.body==2: extra += minf(2,closing*0.07)
+		extra *= POWER[kind]
+		correction += extra*Profile.BALL
+	var force := n*impulse+tangent
+	v = (v+force/Profile.BALL+n*extra).limit_length(Profile.MAX_BALL)
+	spin = (spin-n.cross(tangent)*2.5/(radius*Profile.BALL)).limit_length(17)
+	car.v = (car.v-force/Profile.MASS).limit_length(Profile.MAX_SPEED)
+	if not car.grounded:
+		car.spin = (car.spin-(rot.transposed()*arm.cross(force))*car.inverse_inertia).limit_length(Profile.MAX_SPIN)
 	last = id
-	return strength
+	return impulse/Profile.BALL+extra if fresh else 0
 
 func bump(other: RefCounted) -> void:
 	var delta: Vector3 = other.p-p

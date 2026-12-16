@@ -10,6 +10,18 @@ var last_board_time := -1000
 var device := -1
 var active := false
 var held := {}
+var muted := {}
+var returning := false
+
+func quarantine() -> void:
+	held.clear()
+	muted.clear()
+	for i in axes:
+		if absf(axes[i])>0.07: muted[i] = true
+	axes.clear()
+	returning = true
+	repeat_key = KEY_NONE
+
 var axes := {}
 var cursor := Vector2(276,153)
 var repeat_key := KEY_NONE
@@ -21,6 +33,7 @@ var sampled := {}
 var last_axes := {}
 
 func reset(g: Node,switching := false) -> void:
+	if switching and g.arcade.active and active: g.arcade.controls.clear()
 	if wheel: g.combat.wheel = false
 	wheel = false
 	active = false
@@ -31,6 +44,8 @@ func reset(g: Node,switching := false) -> void:
 		last_axes.clear()
 	grace = 0
 	raw_axes.clear()
+	muted.clear()
+	returning = false
 	axes.clear()
 	block_rt = false
 	repeat_key = KEY_NONE
@@ -89,6 +104,7 @@ func handle(g: Node,event: InputEvent) -> void:
 	if layout.configuring() and layout.source>=0 and event.device!=layout.source: return
 	if motion:
 		var dead := 0.07 if id in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT] else ZONE
+		if g.arcade.active: dead = g.arcade.controls.options.dead
 		if absf(value)<=dead and (not active or event.device!=device): return
 	elif not event.pressed and event.device!=device:
 		sampled.erase(Vector2i(event.device,id))
@@ -110,6 +126,14 @@ func handle(g: Node,event: InputEvent) -> void:
 		return
 	if motion:
 		layout.motion(id,value,axes)
+		if g.arcade.state==g.arcade.PLAY and not g.arcade.training.playing:
+			g.arcade.controls.motion(g.arcade.tick_index,id,value)
+		if returning:
+			for i in muted.keys():
+				if not axes.has(i): continue
+				if absf(axes[i])<=0.07: muted.erase(i)
+				else: axes[i] = 0.0
+			returning = not muted.is_empty()
 		if axes.get(JOY_AXIS_TRIGGER_RIGHT,0.0)<=0.07: block_rt = false
 		return
 	id = layout.logical_button(id,axes,event.pressed)
@@ -118,6 +142,7 @@ func handle(g: Node,event: InputEvent) -> void:
 		return
 	if not event.pressed:
 		held.erase(id)
+		if g.arcade.active: g.arcade.button(g,id,false)
 		if id==JOY_BUTTON_LEFT_SHOULDER and wheel:
 			_send(g,KEY_TAB,false)
 			g.combat.wheel = false
@@ -262,6 +287,7 @@ func tick(g: Node,dt: float) -> void:
 		if grace>=0.18: block_rt = false
 	else: grace = 0
 	var v := stick()
+	if g.arcade.active and g.arcade.controls.waiting: return
 	if _menu(g):
 		var key := KEY_NONE
 		if v.length()>0.5:

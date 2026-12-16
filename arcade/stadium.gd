@@ -21,15 +21,14 @@ var streaks: Array[MeshInstance3D] = []
 var history: Array[PackedVector3Array] = []
 var counter := 0
 var scene_time := 0.0
-var smooth_yaw := 0.0
-var pan := Vector2.ZERO
+var rig := preload("res://simulation/afterburn/camera.gd").new()
+var alpha := 1.0
 var snap := true
-var forward := Vector3.FORWARD
 var tag: MeshInstance3D
 var target: MeshInstance3D
 var ball_mesh := {}
 var match_data: Match
-var focus := Vector3.ZERO
+var poses: Array[Transform3D] = [Transform3D.IDENTITY,Transform3D.IDENTITY]
 
 func piece(mesh: Mesh,parent: Node3D = self) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
@@ -40,6 +39,8 @@ func piece(mesh: Mesh,parent: Node3D = self) -> MeshInstance3D:
 
 func setup(g: Node,r: Match) -> void:
 	match_data = r
+	rig.options = g.arcade.controls.options
+	r.world.build(self,r)
 	paint.shader = preload("res://art/toon.gdshader")
 	paint.set_shader_parameter("night",0.42)
 	var env := Environment.new()
@@ -121,7 +122,7 @@ func _ball_mesh(index: int) -> Mesh:
 	return ball_mesh[index]
 
 func _car(g: Node,c: Car,enemy: bool) -> MeshInstance3D:
-	var tint := Kit.ROSE if enemy else Kit.MINT
+	var tint: Color = Kit.ROSE if enemy else [Kit.MINT,Kit.GOLD,Kit.BLUE,Color("9477ff"),Color("ff6431"),Kit.ICE][int(rig.options.paint)]
 	var body: ArrayMesh
 	if c.body==0: body = Kit.manta(paint,tint)
 	else: body = g.fleet.model(Car.NAMES[c.body].to_lower(),3)
@@ -202,10 +203,17 @@ func _streak(index: int,point: Vector3,on: bool) -> void:
 		node.transform = Transform3D(Basis(x*w,z.cross(x)*w,d),(samples[j]+samples[j+1])*0.5)
 
 func _pose(node: MeshInstance3D,c: Car,i: int) -> void:
-	node.transform = Transform3D(c.frame*Basis(Vector3.UP,PI),c.p-c.frame.y*c.half.y)
+	var pose := Transform3D(c.previous_frame.slerp(c.frame,alpha),c.prev.lerp(c.p,alpha))
+	poses[i] = pose
+	node.transform = Transform3D(pose.basis*Basis(Vector3.UP,PI),pose.origin-pose.basis.y*c.half.y)
+	node.material_override.set_shader_parameter("suspension",true)
+	node.material_override.set_shader_parameter("spin_angles",c.wheels.angles)
+	node.material_override.set_shader_parameter("compression",c.wheels.compression)
+	node.material_override.set_shader_parameter("locks",c.wheels.lock)
+	node.material_override.set_shader_parameter("braking",c.gas*c.face().dot(c.v)<-0.5 or c.slide)
 	node.material_override.set_shader_parameter("travel_steer",Vector2(c.travel,c.steer*0.49))
 	var jet := jets[i]
-	jet.visible = c.boosting or c.v.length()>46
+	jet.visible = c.boosting or c.v.length()>Car.Profile.FAST
 	jet.scale.z = (1.42+0.2*sin(39*scene_time)) if c.boosting else 0.41
 	shade[i].visible = absf(c.p.x)<match_data.width-Car.CURVE
 	shade[i].position = Vector3(c.p.x,0.062,c.p.z)
@@ -223,7 +231,7 @@ func update_scene(dt: float,lock: bool,look: Vector2,celebrate: float) -> void:
 		var b := r.balls[i]
 		orbs[i].visible = b.live
 		orbs[i].mesh = _ball_mesh(b.kind)
-		orbs[i].transform = Transform3D(b.frame.scaled(Vector3.ONE*b.radius),b.p)
+		orbs[i].transform = Transform3D(b.previous_frame.slerp(b.frame,alpha).scaled(Vector3.ONE*b.radius),b.prev.lerp(b.p,alpha))
 		spots[i].visible = b.live and absf(b.p.x)<r.width-Car.CURVE
 		spots[i].position = Vector3(b.p.x,0.11,b.p.z)
 		spots[i].scale = Vector3.ONE*b.radius
@@ -258,55 +266,11 @@ func update_scene(dt: float,lock: bool,look: Vector2,celebrate: float) -> void:
 	target.scale = Vector3.ONE*(6.09 if racing else 2.45)
 	tag.visible = r.mode!=Match.LAB
 	tag.position = point+Vector3.UP*((7.25 if racing else 4.65)+0.43*sin(scene_time*4))
-	_camera(r,dt,lock,look,celebrate)
+	var goal := orbs[r.selected].position if r.ball() else r.target()
+	rig.update(cam,r.player,poses[0],goal,lock,look,dt,snap,celebrate)
+	snap = false
 	target.rotation = Vector3(cam.rotation.x,cam.rotation.y,scene_time)
 	tag.rotation.y = cam.rotation.y
-
-func _camera(r: Match,dt: float,lock: bool,look: Vector2,celebrate: float) -> void:
-	var c := r.player
-	var origin := c.p
-	var follow := c.face()
-	if not c.grounded and c.v.length()>2.9: follow = c.v.normalized()
-	if c.flip>0: follow = forward
-	var point := r.ball().p if r.ball() else r.target()
-	var delta := point-origin
-	var dist := delta.slide(Vector3.UP).length()
-	if lock and dist>1.3: follow = delta.normalized()
-	elif lock: follow = forward
-	if follow.slide(Vector3.UP).length()>0.11: forward = follow.slide(Vector3.UP).normalized()
-	var angle := atan2(-forward.x,-forward.z)
-	if snap: smooth_yaw = angle
-	smooth_yaw = lerp_angle(smooth_yaw,angle,1.0-exp(-dt*(9.6 if lock else 13.0)))
-	pan = pan.lerp(look,1.0-exp(-dt*11))
-	var yaw := smooth_yaw-pan.x*2.85
-	var distance := 6.5 + 0.038*c.v.length() + 0.46*c.body
-	if celebrate>0:
-		yaw += 1.4*celebrate
-		distance += 2
-	var pitch := 0.26
-	if lock:
-		pitch = clampf(0.31-atan2(delta.y-0.8,dist+6.0)*0.89,-0.83,0.65)
-	elif not c.grounded:
-		pitch -= clampf(follow.y*0.49,-0.32,0.43)
-	pitch = clampf(pitch+pan.y*0.80,-0.85,1.2)
-	var dir := Vector3.FORWARD.rotated(Vector3.UP,yaw)
-	# Clamp the boom, never the player. Keep the horizon level through rolls.
-	var aim := origin+Vector3.UP*1.04
-	var eye := aim-dir*distance*cos(pitch)+Vector3.UP*(distance*sin(pitch)+0.91)
-	eye.y = clampf(eye.y,1.1,r.roof+2)
-	eye.x = clampf(eye.x,-r.width-2.8,r.width+2.8)
-	eye.z = clampf(eye.z,-r.depth+0.96,r.depth-0.96)
-	if eye.distance_to(origin)<3.05:
-		eye.y = maxf(eye.y,origin.y+3.45)
-	var aim_height := 0.28
-	if lock and delta.y>1.0: aim_height += minf(1.48,delta.y*0.22)
-	var look_at_point := aim+dir*2.6+Vector3.UP*aim_height
-	var blend := 1.0 if snap else 1.0-exp(-dt*21)
-	cam.position = cam.position.lerp(eye,blend)
-	focus = focus.lerp(look_at_point,blend)
-	cam.look_at(focus)
-	cam.fov = lerpf(cam.fov,65+clampf(c.v.length()/4.0,0,12),blend)
-	snap = false
 
 func dispose() -> void:
 	if DisplayServer.get_name()=="headless":

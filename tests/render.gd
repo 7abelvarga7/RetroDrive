@@ -184,15 +184,16 @@ func capture(game: Game,view: String) -> void:
 	game.focus = game.riding.position if game.race.site else game.ground(game.pos)
 	if game.layers.roof.is_finite(): game.focus.y = game.regions.TERRACE
 	if game.motor_pool.depth>0: game.focus.y = -game.motor_pool.depth
-	game.follow(0)
+	if not game.arcade.active: game.follow(0)
 	game.hud.queue_redraw()
 	for i in 5:
 		await RenderingServer.frame_post_draw
-	var img := game.pixels.get_texture().get_image()
+	var source := game.arcade.view if game.arcade.view else game.pixels
+	var img := source.get_texture().get_image()
 	if img == null or img.get_size() != game.pixels.size:
 		failed = true
 		return
-	if game.view.active: img.resize(640,360,Image.INTERPOLATE_BILINEAR)
+	if game.view.active or game.arcade.view: img.resize(640,360,Image.INTERPOLATE_BILINEAR)
 	var colors := {}
 	for x in range(80,560,4):
 		for y in range(60,310,4):

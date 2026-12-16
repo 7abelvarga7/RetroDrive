@@ -15,6 +15,8 @@ var daylight := Daylight.new()
 var wanted := Wanted.new()
 var hud := Hud.new()
 var testing := false
+var street_keys := {}
+var street_mouse := false
 var family := false
 var arcade := preload("res://arcade/session.gd").new()
 var race := preload("res://racing/series.gd").new()
@@ -355,6 +357,7 @@ func objective() -> String:
 
 func _connection_changed(id: int,connected: bool) -> void:
 	if not connected and pad.device==id:
+		arcade.pause_game()
 		pad.layout.cancel()
 		pad.reset(self)
 
@@ -363,7 +366,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		pad.handle(self,event)
 		return
-	if event is InputEventMouseMotion and view.free_look(self):
+	if not arcade.active and event is InputEventMouseMotion and view.free_look(self):
 		if view.captured: view.motion += event.screen_relative
 		return
 	if pad.layout.configuring():
@@ -375,7 +378,7 @@ func _input(event: InputEvent) -> void:
 		if not settings.active and not (life.phone or campaign.planning or sandbox.menu or motor_pool.shop or outcome!=""): settings.handle(self,KEY_ESCAPE)
 		if settings.active and settings.report.is_empty(): pad.layout.start()
 		return
-	if pad.active and (event is InputEventKey or event is InputEventMouseButton) and event.pressed and not (event is InputEventKey and event.echo):
+	if not arcade.active and pad.active and (event is InputEventKey or event is InputEventMouseButton) and event.pressed and not (event is InputEventKey and event.echo):
 		pad.reset(self)
 	route_input(event)
 
@@ -724,7 +727,16 @@ func _float_pose() -> void:
 	player.transform = Transform3D(tilt*player.basis,Vector3(pos.x,-0.79+0.038*sin(clock*4),pos.y)-ahead*0.88)
 
 func axis(positive: Key, negative: Key) -> float:
-	return float(Input.is_key_pressed(positive))-float(Input.is_key_pressed(negative))
+	return float(pressed(positive))-float(pressed(negative))
+
+func pressed(k: Key) -> bool:
+	return not street_keys.has(k) and Input.is_key_pressed(k)
+
+func guard_street_input() -> void:
+	street_keys.clear()
+	for k in [KEY_W,KEY_S,KEY_A,KEY_D,KEY_SPACE,KEY_SHIFT,KEY_CTRL,KEY_Q,KEY_E]:
+		if Input.is_key_pressed(k): street_keys[k] = true
+	street_mouse = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 
 func _motion(driving: bool) -> Vector2:
 	if testing: return Vector2.ZERO
@@ -732,12 +744,20 @@ func _motion(driving: bool) -> Vector2:
 	return Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W))
 
 func braking() -> bool:
-	return Input.is_key_pressed(KEY_SPACE) or pad.button(JOY_BUTTON_A)
+	return pressed(KEY_SPACE) or pad.button(JOY_BUTTON_A)
 
 func running() -> bool:
-	return Input.is_key_pressed(KEY_SHIFT) or pad.button(JOY_BUTTON_B) or (not riding and pad.button(JOY_BUTTON_A))
+	return pressed(KEY_SHIFT) or pad.button(JOY_BUTTON_B) or (not riding and pad.button(JOY_BUTTON_A))
+
+func _process(dt: float) -> void:
+	if arcade.state==arcade.PLAY and arcade.debug: arcade.training.stats(dt)
 
 func _physics_process(dt: float) -> void:
+	if not street_keys.is_empty():
+		for k in street_keys.keys():
+			if not Input.is_key_pressed(k): street_keys.erase(k)
+	if street_mouse:
+		street_mouse = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	if not settings.running: pad.tick(self,dt)
 	if arcade.active:
 		arcade.tick(self,dt)
@@ -787,7 +807,7 @@ func _physics_process(dt: float) -> void:
 		sandbox.update(self,dt)
 	knocked_down = maxf(0,knocked_down-dt)
 	if entry_left>0: _finish_entry(dt)
-	if not family and knocked_down <= 0 and not stream.aboard:
+	if not street_mouse and not family and knocked_down <= 0 and not stream.aboard:
 		combat.update(self,dt)
 	else:
 		combat.aiming = false
@@ -1006,7 +1026,7 @@ func _notification(what: int) -> void:
 		pad.layout.cancel()
 		pad.reset(self)
 		if arcade: arcade.pause_game()
-	if what==NOTIFICATION_WM_CLOSE_REQUEST and not race.site and progress.enabled and outcome.is_empty():
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and not arcade.active and not race.site and progress.enabled and outcome.is_empty():
 		story.save()
 
 func _exit_tree() -> void:

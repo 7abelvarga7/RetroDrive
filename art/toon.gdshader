@@ -15,6 +15,11 @@ varying flat float ortho;
 // UV.xy and UV2.x hold the local axle pivot on wheel vertices.
 // UV2.y is rolling radius. Unmarked body and textured surfaces stay rigid.
 uniform bool rolling = false;
+uniform bool suspension = false;
+uniform bool braking = false;
+uniform vec4 spin_angles;
+uniform vec4 compression;
+uniform vec4 locks;
 uniform vec2 travel_steer;
 mat2 axle_rotation(float a) {
 	float c = cos(a);
@@ -25,11 +30,13 @@ void vertex() {
 	if (rolling && UV2.y > 0.01) {
 		vec3 hub = vec3(UV,UV2.x);
 		vec3 offset = VERTEX - hub;
-		mat2 roll = axle_rotation(travel_steer.x / UV2.y);
+		int wheel = (hub.z > 0.0 ? 0 : 2) + (hub.x > 0.0 ? 1 : 0);
+		if (suspension) hub.y += clamp(compression[wheel],-0.075,0.09);
+		mat2 roll = axle_rotation(suspension ? spin_angles[wheel] : travel_steer.x / UV2.y);
 		offset.yz = roll * offset.yz;
 		NORMAL.yz = roll * NORMAL.yz;
 		if (hub.z > 0.0) {
-			mat2 turn = axle_rotation(travel_steer.y);
+			mat2 turn = axle_rotation(suspension ? locks[wheel] : travel_steer.y);
 			offset.xz = turn * offset.xz;
 			NORMAL.xz = turn * NORMAL.xz;
 		}
@@ -37,6 +44,7 @@ void vertex() {
 	}
 	ortho = PROJECTION_MATRIX[3].w;
 	emissive = 1.0 - COLOR.a;
+	if (braking && VERTEX.z < -0.8 && COLOR.r > 0.8 && COLOR.g < 0.37) emissive += 0.92;
 	vec3 world_pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	world_height = world_pos.y;
 	grid = world_pos.xz;

@@ -35,6 +35,18 @@ func make(r: Match,mat: Material) -> ArrayMesh:
 			var col := paint if j in [2,17] else base.darkened(0.014*j)
 			g.face(last-Z*d*side,last+Z*d*side,pt+Z*d*side,pt-Z*d*side,col)
 			last = pt
+		# Top bank repeats the physics radius. Open trusses keep the skyline
+		# visible through the straight stretch of wall during a ceiling run.
+		var top := Vector3(side*w,r.roof-c,0)
+		for j in range(1,17):
+			var angle := j*PI/32
+			var edge := Vector3(side*(lane+c*cos(angle)),r.roof-c+c*sin(angle),0)
+			g.face(top-Z*d*side,top+Z*d*side,edge+Z*d*side,edge-Z*d*side,paint if j in [2,15] else base.darkened(0.37))
+			top = edge
+		for j in 17:
+			var z := j*step-d
+			g.box(Vector3(side*w,r.roof*0.5,z),Vector3(0.08,r.roof-2*c,0.12),INK)
+			g.box(Vector3(side*lane*0.5,r.roof+0.07,z),Vector3(lane,0.14,0.15),paint if j%4==0 else INK)
 		# One-sided side panels allow the camera to follow a wall ride.
 		for j in 16:
 			var a := last+Z*(j*step-d)*side
@@ -83,6 +95,14 @@ func make(r: Match,mat: Material) -> ArrayMesh:
 			g.box(p+UP*24,Vector3(0.9,3,9),INK)
 			for k in 7:
 				g.box(p+Vector3(-0.49*side,24,(k-3)*1.2),Vector3(0.12,2.07,0.90),Kit.lit(Kit.ICE))
+	if r.mode==Match.LAB:
+		# The Hangar's runway ticks are one reference metre apart.
+		for j in range(-int(d/Match.Car.Profile.S)+2,int(d/Match.Car.Profile.S)-1):
+			for side in [-1,1]:
+				var p := Vector3(side*3.4,0.02,j*Match.Car.Profile.S)
+				g.box(p,Vector3(1.05 if j%5==0 else 0.41,0.027,0.095),accent if j%5==0 else base.lightened(0.15))
+		Kit.ring(g,r.start+UP*0.036,X,Z,1.88,0.10,Kit.lit(Kit.MINT),28,true)
+		Kit.ring(g,r.start-Z*12+UP*0.036,X,Z,2.52,0.10,Kit.lit(Kit.GOLD),36,true)
 	var line := base.lerp(Kit.ICE,0.52)
 	Kit.ring(g,UP*0.022,X,Z,9,0.16,line,48)
 	Kit.ring(g,UP*0.02,X,Z,8.35,0.12,accent,48,true)

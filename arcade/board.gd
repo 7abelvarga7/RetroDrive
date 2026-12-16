@@ -107,15 +107,19 @@ func _hub(h: Control,a: RefCounted,pad: bool) -> void:
 	_controls(h,pad,259)
 	rect(h,261,291,334,17,accent)
 	h.font.text(h,Vector2(428,296),("A" if pad else "ENTER")+"    "+t("PLAY","INDÍTÁS"),INK,1,true)
-	var instructions := "DPAD" if pad else t("ARROWS","NYILAK")
+	var instructions := ("X" if pad else "F3")+t("   SETUP     ","   BEÁLLÍTÁSOK     ")+("DPAD" if pad else t("ARROWS","NYILAK"))
 	instructions += t("   EVENT / LEVEL     ","   ESEMÉNY / SZINT     ")+("B" if pad else "ESC")+t("   LEAVE","   KILÉPÉS")
 	label(h,320,323,instructions if not a.save_error else t("COULD NOT SAVE RECORD","SIKERTELEN MENTÉS"),PAPER,1,true)
 
+var tools := preload("res://ui/afterburn.gd").new()
+
 func _controls(h: Control,pad: bool,y: int,x := 428) -> void:
-	var row1 := t("RT/LT  DRIVE     A  JUMP     B  BOOST     Y  CAM","RT/LT  GÁZ/FÉK    A  UGRÁS    B  TURBÓ    Y  KAMERA") if pad else t("WASD  DRIVE   RMB/J  JUMP   LMB/K  BOOST   SPACE  CAM","WASD  VEZETÉS   J  UGRÁS   K  TURBÓ   SZÓKÖZ  KAMERA")
-	var row2 := t("LS  PITCH/YAW     X  SLIDE/ROLL     LB/RB  ROLL","LS  DŐLÉS    X  CSÚSZÁS/ORSÓ    LB/RB  ORSÓ") if pad else t("S  NOSE UP   W  DOWN   SHIFT  SLIDE/ROLL   Q/E  ROLL","S  FEL   W  LE   SHIFT  CSÚSZÁS/ORSÓ   Q/E  ORSÓ")
-	label(h,x,y,row1,PAPER,1,true)
-	label(h,x,y+15,row2,SOFT,1,true)
+	var c = h.game.arcade.controls
+	var drive := "RT/LT" if pad else tools.shortcut(c,c.FORWARD,false)+"/"+tools.shortcut(c,c.REVERSE,false)
+	var row1 := drive+t(" DRIVE   "," GÁZ/FÉK   ")+tools.shortcut(c,c.JUMP,pad)+t(" JUMP   "," UGRÁS   ")+tools.shortcut(c,c.BOOST,pad)+t(" BOOST   "," TURBÓ   ")+tools.shortcut(c,c.CAM,pad)+" CAM"
+	var row2 := tools.shortcut(c,c.SLIDE,pad)+t(" SLIDE/ROLL   "," CSÚSZÁS/ORSÓ   ")+tools.shortcut(c,c.LEFT_ROLL,pad)+"/"+tools.shortcut(c,c.RIGHT_ROLL,pad)+t(" ROLL   "," ORSÓ   ")+tools.shortcut(c,c.REAR,pad)+t(" REAR"," HÁTRA")
+	label(h,x,y,row1.left(55),PAPER,1,true)
+	label(h,x,y+15,row2.left(55),SOFT,1,true)
 
 func _radar(h: Control,r: Match) -> void:
 	var center := Vector2(53,293)
@@ -162,6 +166,12 @@ func _pointer(h: Control,a: RefCounted,point: Vector3,tint: Color,title: String)
 func draw(h: Control,a: RefCounted) -> void:
 	hu = int(Lang.selected==1)
 	var pad: bool = h.game.pad.active
+	if h.game.pad.layout.configuring():
+		h.game.pad.layout.draw(h)
+		return
+	if a.state==a.SETUP:
+		tools.settings(h,self,a.controls,pad)
+		return
 	if a.state==a.HUB:
 		_hub(h,a,pad)
 		return
@@ -187,7 +197,7 @@ func draw(h: Control,a: RefCounted) -> void:
 	label(h,320,19,t("OVERTIME","RÁADÁS") if r.sudden else stamp(roundi(elapsed*1000)),ROSE if elapsed<10 and Match.TIMES[id] else GOLD,2,true)
 	rect(h,485,12,143,28,Color("14142be8"))
 	var tracking := t("BALL CAM","LABDAKAMERA") if r.ball() else t("GATE CAM","KAPUKAMERA")
-	label(h,556,22,("Y   " if pad else "SPACE   ")+(tracking if a.lock else t("CAR CAM","AUTÓKAMERA")),PAPER,1,true)
+	label(h,556,22,tools.shortcut(a.controls,a.controls.CAM,pad)+"  "+(tracking if a.lock else t("CAR CAM","AUTÓKAMERA")),PAPER,1,true)
 	_radar(h,r)
 	var center := Vector2(576,295)
 	h.draw_circle(center,40,Color("14142be6"))
@@ -205,11 +215,11 @@ func draw(h: Control,a: RefCounted) -> void:
 	if id!=Match.LAB: _pointer(h,a,r.target(),GOLD,t("TARGET","CÉL"))
 	var prompt: String = GOALS[id][hu]
 	if id==Match.LAB:
-		prompt = Match.Orb.NAMES[r.ball().kind]+"   "+("DPAD UP / LEFT" if pad else "F / TAB")+t("   LOB / BALL","   EMELÉS / LABDA")
+		prompt = Match.Orb.NAMES[r.ball().kind]+"   "+tools.shortcut(a.controls,a.controls.LOB,pad)+" / "+tools.shortcut(a.controls,a.controls.CYCLE,pad)+t("   LOB / BALL","   EMELÉS / LABDA")
 	elif id==Match.POOL:
-		prompt = Match.Orb.NAMES[r.ball().kind]+"    "+("DPAD LEFT" if pad else "TAB")+t("   SWITCH BALL","   LABDAVÁLTÁS")
+		prompt = Match.Orb.NAMES[r.ball().kind]+"    "+tools.shortcut(a.controls,a.controls.CYCLE,pad)+t("   SWITCH BALL","   LABDAVÁLTÁS")
 	elif r.time>8 and id not in [Match.DUEL,Match.SAVE]:
-		prompt = ("VIEW" if pad else "R")+t("  RECOVER +2 S    ","  VISSZA +2 S    ")+("START" if pad else "ESC")+t("  PAUSE","  SZÜNET")
+		prompt = ("START" if pad else "ESC")+t("  PAUSE","  SZÜNET")
 	rect(h,312-3*prompt.length(),328,16+6*prompt.length(),18,Color("14142bda"))
 	label(h,320,334,prompt,PAPER,1,true)
 	if r.countdown>0:
@@ -222,6 +232,11 @@ func draw(h: Control,a: RefCounted) -> void:
 			var diff: float = r.splits[r.score-1]-a.best_splits[r.score-1]
 			msg += "  %+.2f S"%diff
 		label(h,320,69+pow(1-r.notice_time/1.1,3)*7,msg,r.notice_color,2,true)
+	if a.debug:
+		tools.inspect(h,self,a)
+		if a.state==a.PAUSED:
+			label(h,320,201,t("PAUSED  /  F8 STEP   ESC RESUME","SZÜNET  /  F8 LÉPTETÉS   ESC TOVÁBB"),GOLD,1,true)
+			return
 	if a.state==a.PAUSED:
 		rect(h,0,0,640,360,Color("121128bc"))
 		rect(h,132,79,376,207,INK)
@@ -231,7 +246,9 @@ func draw(h: Control,a: RefCounted) -> void:
 		label(h,320,139,TIPS[id][hu],SOFT,1,true)
 		_controls(h,pad,164,320)
 		label(h,320,199,t("JUMP AGAIN WITH A DIRECTION TO FLIP. NEUTRAL TO DOUBLE.","UGORJ MÉG EGYSZER IRÁNNYAL A SZALTÓHOZ. ÜRESEN DUPLA."),GOLD,1,true)
-		if id not in [1,5]: label(h,320,216,("VIEW" if pad else "R")+t("  RECOVER","  VISSZAÁLLÍTÁS"),SOFT,1,true)
+		var hint := "F5  "+t("TELEMETRY","TELEMETRIA")
+		if id==0: hint += "    "+tools.shortcut(a.controls,a.controls.CAR_RESET,pad)+" / "+tools.shortcut(a.controls,a.controls.BALL_RESET,pad)+t("  CAR / BALL RESET","  AUTÓ / LABDA VISSZA")
+		label(h,320,216,hint,SOFT,1,true)
 		label(h,320,250,t("A  RESUME   X  RETRY   B  EVENT LIST","A  TOVÁBB   X  ÚJRA   B  ESEMÉNYEK") if pad else t("ENTER  RESUME   R  RETRY   BACKSPACE  EVENT LIST","ENTER  TOVÁBB   R  ÚJRA   BACKSPACE  ESEMÉNYEK"),PAPER,1,true)
 
 func _results(h: Control,a: RefCounted,r: Match,pad: bool) -> void:

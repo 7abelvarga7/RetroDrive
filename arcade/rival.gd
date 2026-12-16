@@ -107,7 +107,7 @@ func circuit(c: Car,target: Vector3,next: Vector3,dt: float) -> void:
 	var turn := to.normalized().dot(target.direction_to(next))
 	var corner := lerpf(12.0,33.0,smoothstep(0.03,0.98,turn))
 	aim = target
-	pace = minf(9.5+21.0*skill,sqrt(corner*corner+maxf(to.length()-7,0)*63))
+	pace = minf(9.5+15.9*skill,sqrt(corner*corner+maxf(to.length()-7,0)*63))
 	drive(c,dt)
 	if c.grounded and target.y>4.5 and to.length()<maxf(10,c.v.length()*0.79) and locked<=0:
 		locked = 1.12

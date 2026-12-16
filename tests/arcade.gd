@@ -105,7 +105,7 @@ func chassis() -> void:
 	c.jump_tap()
 	c.stick = Vector2.DOWN
 	c.roll = 1
-	for i in 20: c.step(Match.STEP,40,55,31)
+	for i in 36: c.step(Match.STEP,40,55,31)
 	check(c.frame.x.y< -0.25 and c.face().y>0.35,"air roll and pitch")
 	var b := Orb.new(0,Vector3(0,1.92,-2.62))
 	c.spawn(Vector3.ZERO)
@@ -153,7 +153,10 @@ func simulations() -> void:
 	r.time = 150
 	r.step()
 	check(r.sudden and not r.finished,"tie enters overtime")
-	r.ball().p = Vector3(0,3,-r.depth+1.89)
+	r.ball().reset(Vector3(0,3,-r.depth),Vector3.FORWARD*12)
+	r.step()
+	check(not r.won,"partial crossing does not score")
+	r.ball().reset(Vector3(0,3,-r.depth-r.ball().radius+0.03),Vector3.FORWARD*12)
 	r.step()
 	check(r.won,"overtime ends at next point")
 	var practice := Match.new(0,1,0)
@@ -188,7 +191,9 @@ func complete(r: Match) -> void:
 		r.countdown = 0
 		r.delay = 0
 		match r.mode:
-			Match.DUEL: r.ball().reset(Vector3(0,3,-r.depth+1.92))
+			Match.DUEL:
+				r.reset_serve()
+				r.ball().reset(Vector3(0,3,-r.depth-r.ball().radius+0.03),Vector3.FORWARD*12)
 			Match.SAVE:
 				r.ball().last = 0
 				r.ball().v.z = -15
@@ -234,7 +239,59 @@ func wheels() -> void:
 	test.mesh = null
 	test.free()
 
+func camera_checks() -> void:
+	var a := g.arcade
+	var r := a.run
+	var cam := a.arena.cam
+	var c := r.player
+	var start := c.p
+	for p in [start,Vector3(0,8,2),Vector3(r.width-c.half.y,14,0),Vector3(0,r.roof-c.half.y,1),Vector3(0,6,r.depth-1)]:
+		c.p = p
+		c.frame = Basis.IDENTITY
+		if p.y>25: c.frame = Basis(Vector3.FORWARD,PI)
+		elif p.x>20: c.frame = Basis(Vector3.BACK,PI/2)
+		elif p.y==8: c.frame = Basis(Vector3.RIGHT,PI/2)
+		c.snap_pose()
+		r.ball().reset(c.p+Vector3.UP*5)
+		for j in 35:
+			a.arena.rig.rear = j<9
+			a.arena.update_scene(1.0/60,j<18,Vector2.ZERO,0)
+		var clip := Car.Surface.sample(cam.position,r.width,r.roof)
+		check(clip.w>=0.43 and absf(cam.position.z)<r.depth and cam.transform.is_finite(),"lens stays inside arena")
+		check(not cam.is_position_behind(c.p),"car stays in front of lens")
+	check(cam.keep_aspect==Camera3D.KEEP_WIDTH and absf(cam.fov-110)<0.01,"horizontal camera FOV")
+	check(r.world.count>0,"camera casts against dedicated physics space")
+	r.reset_serve()
+	a.arena.snap = true
+
+func busy_run() -> void:
+	var a := g.arcade
+	var timing := PackedInt32Array()
+	var physics := 0
+	var visual := 0
+	var casts := 0
+	axis(JOY_AXIS_TRIGGER_RIGHT,1)
+	button(JOY_BUTTON_B)
+	for frame in 900:
+		axis(JOY_AXIS_LEFT_X,sin(frame*0.025)*0.77)
+		if frame%124==0: tap(JOY_BUTTON_A)
+		var stamp := Time.get_ticks_usec()
+		g._physics_process(1.0/60)
+		timing.append(Time.get_ticks_usec()-stamp)
+		physics += a.training.solver_us
+		visual += a.training.render_us
+		casts += a.run.world.elapsed
+	button(JOY_BUTTON_B,false)
+	axis(JOY_AXIS_LEFT_X,0)
+	axis(JOY_AXIS_TRIGGER_RIGHT,0)
+	timing.sort()
+	print("Headless duel 900 frames CPU us p50/p95/p99 %d/%d/%d mean solver/presentation/queries %d/%d/%d"%[timing[450],timing[855],timing[891],physics/900,visual/900,casts/900])
+	check(a.training.dropped==0 and a.run.ball().exhausted==0,"busy simulation budgets")
+	key(KEY_ESCAPE)
+	key(KEY_R)
+
 func verify() -> void:
+	preload("res://tests/afterburn_precision.gd").new().run(check)
 	chassis()
 	simulations()
 	g = preload("res://main.tscn").instantiate()
@@ -251,9 +308,21 @@ func verify() -> void:
 	tap(JOY_BUTTON_BACK)
 	check(a.active and a.menu() and not g.settings.active,"pause shortcut")
 	await render("AFTERBURN")
+	tap(JOY_BUTTON_X)
+	await render("PIT SETUP")
+	tap(JOY_BUTTON_RIGHT_SHOULDER)
+	tap(JOY_BUTTON_A)
+	tap(JOY_BUTTON_X)
+	check(a.controls.pad[0]==JOY_BUTTON_X and not a.controls.waiting,"capture pad binding")
+	tap(JOY_BUTTON_A)
+	tap(JOY_BUTTON_A)
+	g.Language.selected = 1
+	await render("BEÁLLÍTÁSOK")
+	g.Language.selected = 0
+	tap(JOY_BUTTON_B)
 	tap(JOY_BUTTON_A)
 	var c := a.run.player
-	check(a.arena.cam.current and not g.scene.visible,"isolated scene")
+	check(a.arena.cam.current and not g.scene.visible and a.view.find_world_3d()!=g.pixels.find_world_3d(),"isolated scene")
 	axis(JOY_AXIS_TRIGGER_RIGHT,1)
 	button(JOY_BUTTON_B)
 	for i in 24: g._physics_process(1.0/60)
@@ -269,9 +338,11 @@ func verify() -> void:
 	check(c.flip>0,"A forward dodge")
 	axis(JOY_AXIS_LEFT_Y,0)
 	tap(JOY_BUTTON_Y)
+	g._physics_process(Match.STEP)
 	check(not a.lock,"Y camera")
 	tap(JOY_BUTTON_DPAD_LEFT)
-	tap(JOY_BUTTON_DPAD_UP)
+	tap(JOY_BUTTON_DPAD_RIGHT)
+	g._physics_process(Match.STEP)
 	check(a.run.ball().kind==1 and a.run.ball().v.y>5,"free play serves")
 	tap(JOY_BUTTON_START)
 	var clock := a.run.time
@@ -280,10 +351,47 @@ func verify() -> void:
 	await render("THE HANGAR")
 	tap(JOY_BUTTON_X)
 	check(a.state==a.PLAY and a.run.time==0,"fast restart")
+	key(KEY_F6)
+	axis(JOY_AXIS_TRIGGER_RIGHT,1)
+	for i in 128:
+		if i==36: button(JOY_BUTTON_A)
+		if i==46: button(JOY_BUTTON_A,false)
+		if i==53: tap(JOY_BUTTON_Y)
+		g._physics_process(1.0/60)
+	axis(JOY_AXIS_TRIGGER_RIGHT,0)
+	key(KEY_F6)
+	check(a.training.samples.size()==256,"record practice ticks")
+	await render("F6 REC   F7 PLAY   F8 STEP")
+	# Read back the serialized tape in an isolated file, including the recorded controls.
+	a.training.path = "user://test-afterburn-%d.dat"%OS.get_process_id()
+	a.training.save(false)
+	a.training.samples.clear()
+	check(a.training.load_tape(false),"serialized practice tape")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(a.training.path))
+	key(KEY_F7)
+	for i in 64: g._physics_process(1.0/30)
+	check(a.state==a.PAUSED and a.training.cursor==256 and a.training.error<0.0001 and a.training.mismatch==0,"60 to 30 FPS playback")
+	key(KEY_F8)
+	g._physics_process(1.0/60)
+	check(a.tick_index==257 and a.state==a.PAUSED,"advance one tick")
+	key(KEY_ESCAPE)
+	g._physics_process(0.204)
+	check(a.training.dropped==12 and a.accumulator<Match.STEP and a.accumulator>0,"bounded catch-up with remainder")
+	key(KEY_F5)
+	tap(JOY_BUTTON_DPAD_UP)
+	tap(JOY_BUTTON_DPAD_DOWN)
+	g._physics_process(Match.STEP)
+	check(a.run.player.v.is_zero_approx() and a.run.ball().v.is_zero_approx(),"car and ball reset")
+	camera_checks()
+	g._connection_changed(6,false)
+	check(a.state==a.PAUSED and a.controls.held==0,"disconnect clears actions")
+	tap(JOY_BUTTON_A)
 	tap(JOY_BUTTON_START)
 	tap(JOY_BUTTON_B)
 	tap(JOY_BUTTON_B)
 	check(not a.active and g.scene.visible and g.camera.current and g.pos==old and g.view.factor==1,"controller return")
+	check(g.settings.active,"pause restored")
+	g.settings.active = false
 	g.view._select(g,2)
 	key(KEY_F10)
 	for id in 10:
@@ -300,6 +408,7 @@ func verify() -> void:
 			key(KEY_ESCAPE)
 			key(KEY_BACKSPACE)
 			continue
+		if id==Match.DUEL: busy_run()
 		complete(a.run)
 		g._physics_process(1.0/60)
 		check(a.state==a.RESULT and a.best>0,"result and record "+str(id))

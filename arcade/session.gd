@@ -3,7 +3,22 @@ const Match := preload("res://arcade/round.gd")
 const Stadium := preload("res://arcade/stadium.gd")
 const Board := preload("res://arcade/board.gd")
 const FILE := "user://afterburn.cfg"
-enum {OFF,HUB,PLAY,PAUSED,RESULT}
+enum {OFF,HUB,PLAY,PAUSED,RESULT,SETUP}
+const Controls := preload("res://simulation/afterburn/controls.gd")
+var controls := Controls.new()
+var training := preload("res://simulation/afterburn/training.gd").new()
+var tick_index := 0
+var debug := false
+var view: SubViewport
+var previous_filter: CanvasItem.TextureFilter
+var was_paused := false
+var was_muted := false
+var mouse_captured := false
+var was_map := false
+var step_once := false
+var look := Vector2.ZERO
+var vibration_device := -1
+var playback_controls := Controls.new()
 var state := OFF
 var active: bool:
 	get: return state!=OFF
@@ -20,7 +35,6 @@ var arena: Stadium
 var run: Match
 var lock := true
 var save_error := false
-var mouse_down := false
 var boost_on := false
 var skid := 0.0
 var audio: Node
@@ -29,17 +43,28 @@ var badge := 0
 var best_splits := PackedFloat32Array()
 
 func menu() -> bool:
-	return state in [HUB,PAUSED,RESULT]
+	return state in [HUB,PAUSED,RESULT,SETUP]
+
+func _mouse(capture: bool) -> void:
+	if DisplayServer.get_name()=="headless" or capture==mouse_captured: return
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
+	mouse_captured = capture
 
 func open(g: Node) -> void:
+	if active: return
+	was_paused = g.settings.active
+	was_map = g.hud.map.large
 	g.settings.active = false
 	g.hud.map.resize_map(false)
 	g.combat.wheel = false
 	g._cancel_entry()
 	g.view.release()
 	audio = g.audio
+	was_muted = audio.radio.stream_paused
+	audio.radio.stream_paused = true
 	audio.motor(false,0)
 	if not g.testing and FileAccess.file_exists(FILE): config.load(FILE)
+	controls.load_prefs(config)
 	level = clampi(int(config.get_value("setup","skill",level)),1,25)
 	body = clampi(int(config.get_value("setup","body",body)),0,2)
 	choice = clampi(int(config.get_value("setup","event",choice)),0,9)
@@ -59,7 +84,7 @@ func _save(g: Node) -> void:
 	if not g.testing: save_error = config.save(FILE)!=OK
 
 func _record(g: Node,value: int,medal: int) -> void:
-	if value==0 or (best>0 and (value<=best if choice in [Match.LAB,Match.SAVE] else value>=best)): return
+	if training.playing or value==0 or (best>0 and (value<=best if choice in [Match.LAB,Match.SAVE] else value>=best)): return
 	run.fresh = true
 	best = value
 	badge = medal
@@ -71,75 +96,120 @@ func _record(g: Node,value: int,medal: int) -> void:
 func _feedback(sound: String,volume: float,pitch: float,at: Vector3,tint: Color) -> void:
 	audio.play(sound,volume,pitch)
 	if tint.a>0: arena.flash(at)
+	if sound in ["impact","hydraulic"]:
+		arena.rig.shake = 0.045
+		if vibration_device>=0 and controls.options.vibrate and state==PLAY:
+			Input.start_joy_vibration(vibration_device,0.18,0.26,0.06)
 
 func start(g: Node) -> void:
+	if choice not in range(10) or body not in range(3) or kind not in range(5): return
+	var next := Match.new(choice,level,body,kind)
+	if not next.player.p.is_finite() or (next.bot and not next.bot.p.is_finite()): return
+	for b in next.balls:
+		if not b.p.is_finite(): return
 	if arena: close_round(g)
 	preview()
 	config.set_value("setup","skill",level)
 	config.set_value("setup","body",body)
 	config.set_value("setup","event",choice)
 	_save(g)
-	run = Match.new(choice,level,body,kind)
+	run = next
 	g.scene.hide()
+	previous_filter = g.texture_filter
 	g.view._resolution(g,true)
+	g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	arena = Stadium.new()
-	g.pixels.add_child(arena)
+	view = SubViewport.new()
+	view.own_world_3d = true
+	view.size = g.pixels.size
+	view.msaa_3d = g.pixels.msaa_3d
+	g.add_child(view)
+	view.canvas_transform = g.pixels.canvas_transform
+	view.add_child(arena)
+	g.hud.reparent(view,false)
 	arena.setup(g,run)
 	run.feedback.connect(_feedback)
 	accumulator = 0
 	result_time = 0
 	lock = choice in [Match.LAB,Match.DUEL,Match.SAVE,Match.DUNK,Match.BANK,Match.SMASH,Match.POOL]
 	state = PLAY
+	_mouse(not g.testing)
 	boost_on = false
-	mouse_down = false
+	tick_index = 0
+	look = Vector2.ZERO
+	step_once = false
+	training.dropped = 0
+	training.status = ""
+	training.frames.clear()
+	controls.clear(g.pad.axes)
 	arena.update_scene(0,lock,Vector2.ZERO,0)
 	audio.play("ring",-17,0.87)
 
 func close_round(g: Node) -> void:
 	if not arena: return
+	_mouse(false)
+	if training.recording: training.save(g.testing)
 	if run.mode==Match.LAB: _record(g,run.best_chain,0)
+	training.playing = false
+	controls.clear(g.pad.axes)
+	g.hud.reparent(g.pixels,false)
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	audio.motor(false,0)
 	g.scene.show()
 	g.camera.current = true
 	arena.dispose()
 	arena = null
+	g.remove_child(view)
+	view.queue_free()
+	view = null
 	run = null
 	state = HUB
 	preview()
 	g.view._resolution(g,g.view.active)
+	g.texture_filter = previous_filter
 
 func leave(g: Node) -> void:
 	close_round(g)
 	state = OFF
+	audio.radio.stream_paused = was_muted
+	g.settings.active = was_paused
+	if was_map: g.hud.map.resize_map(true)
+	g.pad.quarantine()
+	g.guard_street_input()
 	g.view.sync_mouse(g)
 	audio = null
 	g.pad.block_rt = g.pad.trigger(true)>0
 
 func pause_game() -> void:
 	if state!=PLAY: return
-	mouse_down = false
+	controls.clear()
+	accumulator = 0
+	step_once = false
 	state = PAUSED
+	_mouse(false)
 	audio.motor(false,0)
 
-func button(g: Node,id: int) -> void:
-	if g.pad.ARROWS.has(id):
-		if state==PLAY:
-			if id==JOY_BUTTON_DPAD_UP: key(g,KEY_F)
-			elif id==JOY_BUTTON_DPAD_LEFT: key(g,KEY_TAB)
-		else: key(g,g.pad.ARROWS[id])
+
+func button(g: Node,id: int,down := true) -> void:
+	if controls.waiting:
+		if down and id==JOY_BUTTON_START: controls.waiting = false
+		elif down: controls.bind(controls.row-Controls.PREFS.size(),id,true)
 		return
-	if state==HUB:
+	if state==PLAY:
+		if down and id==JOY_BUTTON_START: pause_game()
+		elif down and id==JOY_BUTTON_BACK: key(g,KEY_BACKSPACE)
+		else: controls.enqueue(controls.pad.find(id),down,tick_index,g.pad.axes)
+		return
+	if not down: return
+	if g.pad.ARROWS.has(id): key(g,g.pad.ARROWS[id])
+	elif state in [HUB,SETUP]:
 		match id:
 			JOY_BUTTON_A: key(g,KEY_ENTER)
 			JOY_BUTTON_B,JOY_BUTTON_START: key(g,KEY_ESCAPE)
+			JOY_BUTTON_X: key(g,KEY_F3)
+			JOY_BUTTON_Y: key(g,KEY_F2)
 			JOY_BUTTON_LEFT_SHOULDER: key(g,KEY_Q)
 			JOY_BUTTON_RIGHT_SHOULDER: key(g,KEY_E)
-	elif state==PLAY:
-		match id:
-			JOY_BUTTON_START: pause_game()
-			JOY_BUTTON_A: key(g,KEY_J)
-			JOY_BUTTON_Y: key(g,KEY_SPACE)
-			JOY_BUTTON_BACK: key(g,KEY_R)
 	else:
 		match id:
 			JOY_BUTTON_A,JOY_BUTTON_START: key(g,KEY_ENTER)
@@ -147,8 +217,19 @@ func button(g: Node,id: int) -> void:
 			JOY_BUTTON_X: key(g,KEY_R)
 
 func input(g: Node,event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		key(g,event.keycode)
+	if event is InputEventKey and not event.echo:
+		if controls.waiting:
+			if event.pressed:
+				if event.keycode==KEY_ESCAPE: controls.waiting = false
+				else: controls.bind(controls.row-Controls.PREFS.size(),event.keycode,false)
+			return
+		var action := controls.keys.find(event.keycode)
+		if state==PLAY and action>=0:
+			controls.enqueue(action,event.pressed,tick_index,g.pad.axes)
+		elif event.pressed: key(g,event.keycode)
+	elif event is InputEventMouseMotion and state==PLAY:
+		controls.orbit = (controls.orbit+event.relative*0.004).limit_length(1)
+		controls.mouse_time = 0.26
 	elif event is InputEventMouseButton:
 		if state==HUB and event.pressed:
 			var p: Vector2 = g.pixels.get_mouse_position()/g.view.factor
@@ -158,19 +239,46 @@ func input(g: Node,event: InputEvent) -> void:
 				if p.x<252 and p.y>=62 and p.y<312:
 					choice = int((p.y-62)/25)
 					preview()
+				elif p.y>=315: key(g,KEY_F3)
 				elif p.y>=294: key(g,KEY_ENTER)
 				elif p.y>=166 and p.y<190: key(g,KEY_LEFT if p.x<434 else KEY_RIGHT)
 				elif p.y>=190 and p.y<=222: key(g,KEY_Q if p.x<434 else KEY_E)
-		elif state==PLAY:
-			if event.button_index==MOUSE_BUTTON_RIGHT:
-				mouse_down = event.pressed
-				if mouse_down: key(g,KEY_J)
+		elif state==PLAY and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+			controls.enqueue(Controls.JUMP if event.button_index==MOUSE_BUTTON_RIGHT else Controls.BOOST,event.pressed,tick_index,g.pad.axes)
+
+func _settings(g: Node,k: Key) -> void:
+	var n := Controls.PREFS.size()
+	var count := n+controls.keys.size()
+	var row := controls.row
+	match k:
+		KEY_ESCAPE,KEY_BACKSPACE,KEY_F3:
+			controls.save(config)
+			_save(g)
+			state = HUB
+		KEY_UP: controls.row = posmod(row-1,count)
+		KEY_DOWN: controls.row = (row+1)%count
+		KEY_Q,KEY_E: controls.row = 0 if row>=n else n
+		KEY_F2: g.pad.layout.start()
+		KEY_LEFT,KEY_RIGHT,KEY_ENTER:
+			if row>=n:
+				controls.waiting = k==KEY_ENTER
+				return
+			var name: String = Controls.PREFS.keys()[row]
+			var spec: Array = Controls.PREFS[name]
+			var value: float = controls.options[name]
+			var shift := -1 if k==KEY_LEFT else 1
+			if spec[2]==1 and spec[1]==0: value = 1-value
+			else: value = clampf(snappedf(value+shift*float(spec[3]),spec[3]),spec[1],spec[2])
+			controls.options[name] = value
 
 func key(g: Node,k: Key) -> void:
 	match state:
+		SETUP: _settings(g,k)
 		HUB:
 			match k:
 				KEY_ESCAPE,KEY_BACKSPACE,KEY_F10: leave(g); return
+				KEY_F3: state = SETUP; return
+				KEY_F2: g.pad.layout.start(); return
 				KEY_ENTER,KEY_KP_ENTER: start(g); return
 				KEY_UP,KEY_W: choice = posmod(choice-1,10)
 				KEY_DOWN,KEY_S: choice = (choice+1)%10
@@ -185,56 +293,129 @@ func key(g: Node,k: Key) -> void:
 		PLAY:
 			match k:
 				KEY_ESCAPE,KEY_P: pause_game()
-				KEY_J:
-					if run.countdown<0.11 and run.delay<=0: run.player.jump_tap()
-				KEY_R:
-					run.recover()
+				KEY_F5: debug = not debug
+				KEY_BACKSPACE:
+					if choice==Match.LAB: start(g)
+				KEY_F6:
+					if choice!=Match.LAB: return
+					if training.recording: training.save(g.testing)
+					else:
+						start(g)
+						training.begin(run,controls.options)
+					debug = true
+				KEY_F7:
+					if choice!=Match.LAB or training.recording: return
+					debug = true
+					if not training.load_tape(g.testing): return
+					body = training.header.body
+					kind = training.header.ball
+					start(g)
+					var prefs := ConfigFile.new()
+					for name: String in training.header.options: prefs.set_value("precision",name,training.header.options[name])
+					playback_controls.load_prefs(prefs)
+					run.player.frame = training.header.start.basis
+					run.player.p = training.header.start.origin
+					run.player.snap_pose()
+					run.ball().reset(training.header.serve)
+					arena.rig.options = playback_controls.options
 					arena.snap = true
-				KEY_SPACE,KEY_C: lock = not lock
-				KEY_F: run.serve_lab()
-				KEY_TAB:
-					run.switch_ball()
-					if choice==Match.LAB: kind = run.ball().kind
+					training.playing = true
+					training.status = "PLAY"
 		PAUSED:
 			match k:
-				KEY_ENTER,KEY_ESCAPE,KEY_P: state = PLAY
+				KEY_ENTER,KEY_ESCAPE,KEY_P:
+					controls.clear(g.pad.axes)
+					state = PLAY
+					_mouse(not g.testing)
+				KEY_F5: debug = not debug
+				KEY_F8: step_once = true; debug = true
 				KEY_R: start(g)
 				KEY_BACKSPACE,KEY_F10: close_round(g)
 		RESULT:
 			if k in [KEY_ESCAPE,KEY_BACKSPACE]: close_round(g)
 			elif k in [KEY_ENTER,KEY_R] and result_time>0.42: start(g)
 
-func _controls(g: Node) -> void:
-	var c := run.player
-	var pad = g.pad
-	c.stick = pad.stick() if pad.active else Vector2(g.axis(KEY_D,KEY_A),g.axis(KEY_S,KEY_W))
-	c.gas = pad.trigger(true)-pad.trigger(false) if pad.active else -c.stick.y
-	c.roll = float(pad.button(JOY_BUTTON_RIGHT_SHOULDER))-float(pad.button(JOY_BUTTON_LEFT_SHOULDER)) if pad.active else g.axis(KEY_E,KEY_Q)
-	c.jump = pad.button(JOY_BUTTON_A) if pad.active else mouse_down or Input.is_key_pressed(KEY_J)
-	c.boost = pad.button(JOY_BUTTON_B) if pad.active else Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_K)
-	c.slide = pad.button(JOY_BUTTON_X) if pad.active else Input.is_key_pressed(KEY_SHIFT)
+func _step(g: Node) -> void:
+	var replaying := training.playing
+	var data: Dictionary = training.samples[training.cursor].input if replaying else controls.consume(tick_index,g.pad.axes)
+	var action: int = data.pressed
+	if action & (1<<Controls.CAM): lock = not lock
+	arena.rig.rear = bool(data.held & (1<<Controls.REAR))
+	look = data.look
+	if action & (1<<Controls.CYCLE):
+		run.switch_ball()
+		if choice==Match.LAB:
+			kind = run.ball().kind
+			arena.snap = true
+	if choice==Match.LAB:
+		if action & (1<<Controls.LOB):
+			run.serve_lab()
+			arena.snap = true
+		if action & (1<<Controls.CAR_RESET):
+			run.player.spawn(run.start)
+			run.ball().contacts = 0
+			run.chain = 0
+			arena.snap = true
+		if action & (1<<Controls.BALL_RESET):
+			run.ball().reset(run.start+Vector3.FORWARD*12)
+			run.chain = 0
+			run.scored = false
+			arena.snap = true
+	var driver := playback_controls if replaying else controls
+	driver.apply(run.player,data,run.countdown<0.11 and run.delay<=0)
+	var was_waiting := run.delay>0
+	run.step()
+	if was_waiting and run.delay<=0: arena.snap = true
+	if training.recording or replaying:
+		training.sample(run,data,arena.cam,g.testing)
+		if replaying and not training.playing:
+			arena.rig.options = controls.options
+			controls.clear(g.pad.axes)
+			run.best_chain = 0
+			run.chain = 0
+			pause_game()
+	tick_index += 1
 
 func tick(g: Node,dt: float) -> void:
 	clock += dt
-	if state in [HUB,PAUSED]: return
+	if state in [HUB,SETUP] or (state==PAUSED and not step_once): return
 	g.view._resolution(g,true)
+	g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if view.size!=g.pixels.size:
+		view.size = g.pixels.size
+		view.canvas_transform = g.pixels.canvas_transform
+	run.world.space = arena.get_world_3d().direct_space_state
 	if state==RESULT:
 		result_time += dt
 		arena.update_scene(dt,false,Vector2.ZERO,minf(result_time,2.4))
 		return
-	_controls(g)
-	accumulator += minf(dt,0.1)
-	while accumulator+0.0000001>=Match.STEP and not run.finished:
-		run.step()
-		accumulator -= Match.STEP
+	vibration_device = g.pad.device
+	var started := Time.get_ticks_usec()
+	run.world.elapsed = 0
+	if step_once: dt = Match.STEP
+	accumulator += dt
+	var available := floori((accumulator+0.0000001)/Match.STEP)
+	if available>12:
+		training.dropped += available-12
+		accumulator -= (available-12)*Match.STEP
+	for i in mini(12,available):
+		accumulator = maxf(0,accumulator-Match.STEP)
+		_step(g)
+		if run.finished or state==PAUSED: break
+	var rendered := Time.get_ticks_usec()
+	training.solver_us = rendered-started
+	arena.alpha = 1.0 if state==PAUSED or run.finished else clampf(accumulator/Match.STEP,0,1)
+	arena.update_scene(minf(dt,0.1),lock,look,0)
+	training.render_us = Time.get_ticks_usec()-rendered
+	step_once = false
 	var c := run.player
-	var look: Vector2 = g.pad.stick(true) if g.pad.active else Vector2(g.axis(KEY_RIGHT,KEY_LEFT),g.axis(KEY_DOWN,KEY_UP))*0.52
-	arena.update_scene(dt,lock,look,0)
 	if run.finished:
 		state = RESULT
+		_mouse(false)
 		if run.won: _record(g,run.record,run.medal)
 		audio.motor(false,0)
 		return
+	if state==PAUSED: return
 	audio.motor(true,c.v.length()*0.58,"jet" if c.boosting else "motor")
 	if c.boosting and not boost_on: audio.play("spray",-17,1.56)
 	boost_on = c.boosting

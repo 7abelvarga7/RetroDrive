@@ -15,8 +15,10 @@ const GOAL_W := 12.0
 const GOAL_H := 8.5
 const HOOP := Vector3(0,6,-32)
 const RIM := 6.5
-const STEP := 1.0/120.0
+const STEP := Car.Profile.STEP
 signal feedback(sound: String,volume: float,pitch: float,at: Vector3,tint: Color)
+var world := Car.Surface.new()
+var scored := false
 var mode: int
 var level: int
 var width: float
@@ -30,7 +32,7 @@ var selected := 0
 var pads: Array[Vector3] = []
 var springs: Array[Vector3] = []
 var bumpers: Array[Vector3] = []
-const BUMPER := 2.45
+const BUMPER := Car.Surface.BUMPER
 var recharge := PackedFloat32Array()
 var marks: Array[Vector3] = []
 var cleared := PackedByteArray()
@@ -115,16 +117,23 @@ func _init(id: int,skill: int,body: int,kind := 0) -> void:
 				Vector3(28,5,-11),Vector3(24,13,18),Vector3(16,17,45),Vector3(-16,9,43),
 				Vector3(-23,6,12),Vector3(-27,16,-14),Vector3(-12,21,-40),Vector3(5,8,-53)])
 			springs.assign([Vector3(0,0,45),Vector3(26,0,-1),Vector3(-24,0,1)])
+	player.world = world
+	if bot: bot.world = world
 	recharge.resize(pads.size())
 	cleared.resize(marks.size())
 	if KINDS[id]>=0: balls.append(Orb.new(kind if id==LAB else KINDS[id],Vector3.ZERO))
 	if id==POOL:
 		balls.append(Orb.new(Orb.FOAM,Vector3.ZERO))
 		balls.append(Orb.new(Orb.CORE,Vector3.ZERO))
+	for b in balls:
+		b.world = world
+		b.goals = mode in [DUEL,SAVE,LAB]
+		b.goal_size = Vector2(GOAL_W,GOAL_H)
 	reset_serve()
 	countdown = 0.0 if mode==LAB else 2.45
 
 func reset_serve() -> void:
+	scored = false
 	player.spawn(start)
 	if bot:
 		if mode==DUEL:
@@ -160,6 +169,9 @@ func ball() -> Orb:
 func switch_ball() -> void:
 	if mode==LAB:
 		balls[0] = Orb.new((ball().kind+1)%Orb.NAMES.size(),Vector3.ZERO)
+		ball().world = world
+		ball().goals = true
+		ball().goal_size = Vector2(GOAL_W,GOAL_H)
 		reset_serve()
 		chain = 0
 	elif mode==POOL:
@@ -271,7 +283,13 @@ func _gate_pass(c: Car,index: int) -> bool:
 	return goal.distance_to(c.p)<5.4
 
 func _goal(b: Orb,dir: int) -> bool:
-	return dir*b.p.z>depth-b.radius-0.1 and b.p.y<GOAL_H-b.radius*0.55 and absf(b.p.x)<GOAL_W-b.radius*0.55
+	if scored: return false
+	if dir*b.p.z<depth+b.radius or dir*b.prev.z>=depth+b.radius: return false
+	var t := inverse_lerp(dir*b.prev.z,dir*b.p.z,depth+b.radius)
+	var point := b.prev.lerp(b.p,t)
+	if point.y+b.radius>=GOAL_H or absf(point.x)+b.radius>=GOAL_W: return false
+	scored = true
+	return true
 
 func _resolve(b: Orb) -> void:
 	match mode:
@@ -353,7 +371,7 @@ func _deflect(c: Car) -> void:
 		if speed>4: feedback.emit("impact",-16,1.45,c.p,Color("ffaa58"))
 
 func _orb(b: Orb) -> void:
-	b.step(STEP,width,depth,roof)
+	b.step(STEP,width,depth,roof,player,bot)
 	for post in bumpers:
 		var offset := _bumper(b.p,post)
 		var n := offset.normalized()
@@ -363,7 +381,7 @@ func _orb(b: Orb) -> void:
 		b.reflect(n,gap)
 		if speed>0:
 			b.v += n*(minf(8,speed*0.52) if mode==BANK else speed*0.28)
-			b.v = b.v.limit_length(64)
+			b.v = b.v.limit_length(Car.Profile.MAX_BALL)
 			feedback.emit("ring",-17,1.49,b.p,Color("e274fe"))
 	if b.pad_lock<=0 and b.p.y<=b.radius+0.35:
 		for pos in springs:
@@ -376,7 +394,7 @@ func _orb(b: Orb) -> void:
 				b.v.y += 1
 			break
 	if mode==LAB and b.floor_hit: chain = 0
-	var power := b.touch(player,0)
+	var power := b.impacts.x
 	if power>1.5:
 		touches += 1
 		chain += 1
@@ -387,7 +405,7 @@ func _orb(b: Orb) -> void:
 		elif player.air>0.29: notify("AIR",b.p,Color("59ffe1"),"ring")
 		else: feedback.emit("impact",clampf(-25+power*0.35,-24,-10),1.2,b.p,Color("fff1ba"))
 	if player.reset_touch: notify("RESET",b.p,Color("fb95ff"))
-	if bot and b.touch(bot,1)>3: feedback.emit("impact",-19,0.87,b.p,Color("ff7189"))
+	if bot and b.impacts.y>3: feedback.emit("impact",-19,0.87,b.p,Color("ff7189"))
 	if b.bounce>4 and time>noise_time:
 		noise_time = time+0.12
 		feedback.emit("pop",-22,0.82,b.p,Color.TRANSPARENT)
@@ -443,6 +461,8 @@ func step() -> void:
 		bot.step(STEP,width,depth,roof)
 		_power(bot)
 		_bump()
+		bot.v = bot.v.limit_length(Car.MAX_SPEED)
+	player.v = player.v.limit_length(Car.MAX_SPEED)
 	if mode==LAB:
 		ring_lock = maxf(0,ring_lock-STEP)
 		for p in marks:
@@ -462,6 +482,12 @@ func step() -> void:
 		_orb(balls[i])
 		for j in i:
 			if balls[j].live: balls[i].bump(balls[j])
+	for b in balls: b.v = b.v.limit_length(Car.Profile.MAX_BALL)
+	if mode==LAB and (_goal(ball(),1) or _goal(ball(),-1)):
+		notify("GOAL",ball().p)
+		ball().reset(Vector3.ZERO)
+		scored = false
+		chain = 0
 	if finished or mode==LAB: return
 	if mode not in [DUEL,SAVE] and score>=GOALS[mode]: _finish(true)
 	elif mode==SPRINT and against>=GOALS[mode]: _finish(false)

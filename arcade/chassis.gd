@@ -1,12 +1,29 @@
 extends RefCounted
 # Local -Z is the nose. Positions are hull centres, not the mesh pivot.
 # All movement, including the opponent, runs in two 120 Hz steps per frame.
+const Profile := preload("res://simulation/afterburn/profile.gd")
+const Surface := preload("res://simulation/afterburn/surface.gd")
+const Wheels := preload("res://simulation/afterburn/wheels.gd")
 const NAMES := ["MANTA","TALON","PICKUP"]
-const HALF := [Vector3(0.89,0.414,1.24),Vector3(1.04,0.59,2.27),Vector3(1.08,0.83,2.36)]
-const CURVE := 6.0
-const MAX_SPEED := 48.3
-const GRAVITY := 13.65
+const HALF := [Vector3(0.89,0.414,1.239),Vector3(1.04,0.59,2.27),Vector3(1.08,0.83,2.36)]
+const CURVE := Surface.R
+const MAX_SPEED := Profile.MAX_SPEED
+const GRAVITY := Profile.G
 const FLIP_TIME := 0.62
+var world: Surface
+var wheels := Wheels.new()
+var prev := Vector3.ZERO
+var previous_frame := Basis.IDENTITY
+var offset := Vector3.ZERO
+var inverse_inertia := Vector3.ZERO
+var detach := 0.0
+var hold_ticks := 0
+var release_charge := false
+var dodge_input := Vector2.ZERO
+var threshold := 0.70
+var drift := 0.0
+var slide_lock := false
+var impact := 0.0
 var travel := 0.0
 var body := 0
 var half: Vector3
@@ -43,6 +60,9 @@ var jump := false
 func _init(type := 0) -> void:
 	body = type
 	half = HALF[body]
+	offset = Vector3(0,0.042,-0.052) if body==0 else Vector3.ZERO
+	inverse_inertia = Profile.inertia_inv(half)
+	wheels.configure(body)
 
 func spawn(at: Vector3,heading := 0.0) -> void:
 	p = at
@@ -50,7 +70,18 @@ func spawn(at: Vector3,heading := 0.0) -> void:
 	v = Vector3.ZERO
 	frame = Basis(Vector3.UP,heading)
 	spin = Vector3.ZERO
+	prev = p
+	previous_frame = frame
 	grounded = true
+	wheels = Wheels.new()
+	wheels.configure(body)
+	wheels.mask = 15
+	travel = 0
+	drift = 0
+	detach = 0
+	release_charge = false
+	hold_ticks = 0
+	impact = 0
 	air = 0
 	grace = 0.08
 	buffer = 0
@@ -72,184 +103,220 @@ func spawn(at: Vector3,heading := 0.0) -> void:
 func face() -> Vector3:
 	return -frame.z
 
-func jump_tap() -> void:
-	buffer = 0.115
+func jump_tap(direction := Vector2.INF) -> void:
+	dodge_input = stick if direction==Vector2.INF else direction
+	buffer = Profile.STEP
+
+func box_center() -> Vector3:
+	return p+frame*offset
+
+func snap_pose() -> void:
+	prev = p
+	previous_frame = frame
 
 func launch(speed: float) -> void:
 	v.y = speed
 	grounded = false
-	dodge = 1.65
+	detach = 0.06
+	release_charge = true
+	dodge = 1.25
 	air = 0
 	grace = 0
 	hold = 0
 	pad_lock = 0.55
 
 func _jump() -> void:
-	if grounded or grace>0:
-		v = v.slide(frame.y)+frame.y*6.14
+	buffer = 0
+	if grounded or (grace>0 and not release_charge):
+		v += frame.y*Profile.JUMP
 		grounded = false
+		detach = 0.065
 		grace = 0
 		air = 0
+		hold_ticks = 24
 		hold = 0.20
-		dodge = 1.48
-	elif dodge>0 and air>0.065:
+		release_charge = false
+		dodge = 1.25
+	elif dodge>0:
+		hold_ticks = 0
 		hold = 0
+		release_charge = false
 		dodge = 0
 		spin = Vector3.ZERO
-		if stick.length()<0.34:
-			v += frame.y*6.14
+		if dodge_input.length()<threshold:
+			v += frame.y*Profile.JUMP
 		else:
-			var dir := stick.normalized()
+			var dir := dodge_input.normalized()
 			var thrust := frame*Vector3(dir.x,0,dir.y)
 			axis = Vector3(dir.y,0,-dir.x)
 			flip = FLIP_TIME
 			kick = 0.42
-			v += thrust*10.5
+			var speed := absf(v.dot(face()))/MAX_SPEED
+			var factor := lerpf(1.0,1.0+speed*0.68,dir.x*dir.x)
+			if dir.y>0: factor += dir.y*speed*0.34
+			v += thrust*5.0*Profile.S*factor
 			if v.y<0: v.y *= 0.28
 	else: return
-	buffer = 0
 	pressed = true
 
 func _road(dt: float) -> void:
-	var front := face()
-	var along := v.dot(front)
+	var along := v.dot(face())
 	var speed := absf(along)
-	var braking := gas*along < -0.1
-	var max_turn := lerpf(3.55,1.53,clampf(speed/38,0,1))
-	if body==0: max_turn *= 1.09
-	if body==2: max_turn *= 0.92
-	sliding = slide and speed>3
-	var turn := -steer*max_turn*clampf(v.length()*0.32,0.28,1.0)
-	if sliding: turn *= 1.52
-	if along < -0.4: turn = -turn
+	sliding = slide and speed>2
+	drift = move_toward(drift,float(sliding),dt*(9 if sliding else 4))
+	var turn := -steer*along*Profile.curvature(speed)*(1.0+drift*0.6)
+	if body==2: turn *= 0.91
 	frame = frame.rotated(frame.y,turn*dt).orthonormalized()
-	front = face()
+	spin = Vector3(0,turn,0)
+	# Aggregate wheel loads act at their own lever arms. Surface constraint
+	# absorbs normal support while asymmetry changes angular momentum.
+	var angular := (frame.transposed()*wheels.torque)*Profile.MASS*inverse_inertia
+	spin += angular.limit_length(22)*dt
+	var front := face()
 	var lateral := v.dot(frame.x)
-	v -= frame.x*lateral*(1.0-exp(-dt*(1.45 if sliding else 13.0)))
+	var max_grip := lerpf(105,13,drift)
+	var grip := clampf(lateral*(1.0-exp(-dt*lerpf(34,1.5,drift))),-max_grip*dt,max_grip*dt)
+	v -= frame.x*grip
 	var pedal := 1.0 if boosting else gas
-	if absf(pedal)<0.02:
-		v -= front*clampf(along,-6.8*dt,6.8*dt)
-	elif braking and not boosting:
-		v += front*pedal*73.5*dt
+	if absf(pedal)<0.01:
+		v -= front*clampf(along,-Profile.COAST*dt,Profile.COAST*dt)
+	elif pedal*along<0:
+		v -= front*signf(along)*minf(speed,Profile.BRAKE*dt)
 	else:
-		var limit := (31.5 if body==1 else 29.4) if pedal>0 else 15.0
-		if speed<limit: v += front*pedal*(33.6-29.8*speed/limit)*dt
-		elif not boosting: v -= front*signf(along)*5.5*dt
-	# Gravity on a bank or a wall still acts along its tangent.
-	v += Vector3.DOWN.slide(frame.y)*GRAVITY*dt
+		var ratio := 1.07 if body==1 else 1.0
+		var amount := absf(pedal)*Profile.drive(speed/ratio)*dt
+		v += front*signf(pedal)*clampf(Profile.CRUISE*ratio-speed,0,amount)
+	v += (Vector3.DOWN*GRAVITY+wheels.force).slide(frame.y)*dt
+	if wheels.mask!=15 and spin.length_squared()>0.0001:
+		var tilt := Vector3(spin.x,0,spin.z)
+		if tilt.length_squared()>0.00001: frame = (frame*Basis(tilt.normalized(),tilt.length()*dt)).orthonormalized()
 
 func _aerial(dt: float) -> void:
 	air += dt
 	sliding = false
-	if not jump: hold = 0
-	if hold>0:
-		v += frame.y*30.6*dt
-		hold -= dt
+	if hold_ticks>0:
+		if jump or hold_ticks>21:
+			v += frame.y*Profile.HOLD*dt
+			if hold_ticks>21: v -= frame.y*Profile.STICK*dt
+			hold_ticks -= 1
+		else: hold_ticks = 0
+		hold = hold_ticks*Profile.STEP
+	var input := Vector3(stick.y,-stick.x,-roll)
+	if slide:
+		if not slide_lock and is_zero_approx(roll): input.z = -stick.x
+		input.y = 0
 	if flip>0:
-		var step := minf(dt,flip)
-		# Counter-pitch arrests a forward/backward flip for a faster recovery.
-		if axis.x*stick.y < -0.7 and flip<0.39:
-			flip = 0
-		else:
-			frame = (frame*Basis(axis,step*TAU/FLIP_TIME)).orthonormalized()
+		# Cancel only the pitch component. Independent roll remains available.
+		if axis.x*stick.y< -0.5 and flip<FLIP_TIME-0.085:
+			axis.x = 0
+			spin.x = 0
+			if absf(axis.z)<0.05: flip = 0
+		if flip>0:
+			var step := minf(dt,flip)
+			var angle := TAU*step/FLIP_TIME
+			frame = frame*Basis(axis.normalized(),angle*axis.length())
 			flip -= step
-	else:
-		var aim := Vector3(stick.y*4.9,-stick.x*3.9,-roll*5.9)
-		if slide and is_zero_approx(roll):
-			aim.z = -stick.x*5.9
-			aim.y = 0
-		spin = spin.lerp(aim,1.0-exp(-dt*(10 if body!=2 else 8)))
-		if spin.length_squared()>0.00001:
-			frame = (frame*Basis(spin.normalized(),spin.length()*dt)).orthonormalized()
-	v += (Vector3.DOWN*GRAVITY+face()*gas*2.35)*dt
-
-# Distance to the side bank is measured along the inner quarter-circle.
-# Ball and tyres query the same surface the stadium draws.
-static func bank(pos: Vector3,width: float) -> Vector4:
-	var u := absf(pos.x)-width+CURVE
-	if u<=0: return Vector4(0,1,0,pos.y)
-	if pos.y>=CURVE: return Vector4(-signf(pos.x),0,0,width-absf(pos.x))
-	var d := Vector2(u,pos.y-CURVE)
-	var n := -d.normalized()
-	return Vector4(n.x*signf(pos.x),n.y,0,CURVE-d.length())
+			input.x = 0
+			input.y = 0
+	var damping := Profile.DAMP*Vector3(1-absf(input.x),1-absf(input.y),1)
+	spin = (spin+(Profile.TORQUE*input-damping*spin)*dt).limit_length(Profile.MAX_SPIN)
+	if spin.length_squared()>0.000001: frame = frame*Basis(spin.normalized(),spin.length()*dt)
+	frame = frame.orthonormalized()
+	var throttle := 1.0 if boosting else gas
+	v += (Vector3.DOWN*GRAVITY+face()*throttle*Profile.AIR*(0.5 if throttle<0 else 1.0))*dt
 
 func extent(n: Vector3) -> float:
-	var local := (frame.transposed()*n).abs()
-	return local.dot(half)
+	return (frame.transposed()*n).abs().dot(half)
 
 func _surface(dt: float,width: float,depth: float,ceiling: float) -> void:
-	var surface := bank(p,width)
+	var surface := Surface.sample(p,width,ceiling)
 	var n := Vector3(surface.x,surface.y,0)
-	var contact := half.y if grounded else extent(n)
-	var gap := surface.w-contact
 	var incoming := v.dot(n)
 	var was := grounded
+	var alignment := frame.y.dot(n)
+	var gap := surface.w-(half.y if was else extent(n))
+	var support := wheels.mask!=0 and (wheels.mask & (wheels.mask-1))!=0
+	# Lose adhesion progressively as the surface turns overhead.
+	if -n.y*GRAVITY>minf(GRAVITY,0.262*v.length_squared())+0.0001: support = false
+	var allowed := detach<=0 and alignment>0.61 and support
 	grounded = false
-	if gap<=0.045 and incoming<=0.45 and (air>0.065 or was or v.y<=0):
-		# Dodge into the ground just as the wheels meet it to carry the
-		# horizontal impulse without completing a full somersault.
-		if flip>FLIP_TIME-0.085 and incoming<0 and frame.y.dot(n)>0.82:
+	if gap<=0.06 and incoming<=0.42 and allowed:
+		if flip>FLIP_TIME-0.085 and incoming<0 and alignment>0.82:
 			flip = 0
-		if frame.y.dot(n)>0.50 and flip<=0:
+		if flip<=0:
 			if not was:
-				landed = -incoming
+				landed = maxf(0,-incoming)
 				v = v.slide(n)
+				# Carry the landing load into the suspension instead of
+				# overwriting the rotation of the wheel mesh.
+				wheels.rate = Vector4.ONE*minf(6,landed)
+				wheels.compression += Vector4.ONE*minf(0.13,landed*0.009)
+			if wheels.support.dot(n)>0.9: n = n.lerp(wheels.support,0.19).normalized()
 			var transport := Basis(Quaternion(frame.y,n))
 			frame = (transport*frame).orthonormalized()
-			v = (transport*v).slide(n)
+			if was and alignment>0.93: v = transport*v
+			v = v.slide(n)
 			p += n*(half.y-surface.w)
 			grounded = true
-			grace = 0.08
+			grace = 0.065
 			dodge = 0
 			hold = 0
+			hold_ticks = 0
+			release_charge = false
 			air = 0
-			reset_lock = 0
 			spin = Vector3.ZERO
 			upside = 0
-		elif gap<=0:
-			p -= n*gap
-			v -= n*minf(0,incoming)*1.17
-			upside += dt
-			if flip<=0 and (upside>0.13 or jump):
-				var side := frame.z.cross(n)
-				if side.length()<0.01: side = -frame.x
-				var right := -side.normalized()
-				frame = frame.slerp(Basis(right,n,right.cross(n)),1.0-exp(-13*dt))
-	elif gap<0: p -= n*gap
-	if was and not grounded: dodge = 1.48
+	if not grounded and gap<0:
+		p -= n*gap
+		v -= n*minf(0,incoming)*1.17
+		impact = maxf(impact,-incoming)
+		upside += dt
+		if alignment<0.6 and flip<=0 and (upside>0.13 or jump):
+			var right := n.cross(frame.z)
+			if right.length()<0.01: right = frame.x
+			right = right.normalized()
+			frame = frame.slerp(Basis(right,n,right.cross(n)),1.0-exp(-13*dt))
+	if was and not grounded:
+		dodge = 1.25
+		release_charge = true
 	var end := depth-extent(Vector3.BACK)
 	if absf(p.z)>end:
 		p.z = signf(p.z)*end
-		if v.z*p.z>0: v.z *= -0.28
-	var roof := ceiling-extent(Vector3.UP)
-	if p.y>roof:
-		p.y = roof
-		v.y = minf(0.0,-0.25*v.y)
-		grounded = false
-		dodge = 1.48
+		if v.z*p.z>0:
+			impact = maxf(impact,absf(v.z))
+			v.z *= -0.28
 
 func step(dt: float,width: float,depth: float,ceiling: float,unlimited := false) -> void:
+	snap_pose()
 	pressed = false
-	reset_lock = maxf(0,reset_lock-dt)
 	reset_touch = false
+	impact = 0
 	landed = 0
-	steer = move_toward(steer,stick.x,dt*9.5)
+	steer = stick.x
+	detach = maxf(0,detach-dt)
 	grace = maxf(0,grace-dt)
 	kick = maxf(0,kick-dt)
 	pad_lock = maxf(0,pad_lock-dt)
-	dodge = maxf(0,dodge-dt)
-	if buffer>0:
-		_jump()
-		buffer -= dt
+	wheels.probe(self,width,ceiling,dt)
+	if buffer>0: _jump()
+	if hold_ticks<=0 and not release_charge and not pressed:
+		dodge = maxf(0,dodge-dt)
+		if dodge<0.00001: dodge = 0
 	boosting = boost and (unlimited or fuel>0)
-	if grounded: _road(dt)
+	if grounded:
+		_road(dt)
+		travel += v.dot(face())*dt
 	else: _aerial(dt)
 	if boosting:
-		v += face()*dt*(20.8 if grounded else 22.2)
+		v += face()*dt*(Profile.BOOST if grounded else Profile.THRUST)
 		if not unlimited: fuel = maxf(0,fuel-33.3*dt)
-	elif grounded and not boost and fuel<30:
-		fuel = minf(30,fuel+dt*6.2)
 	v = v.limit_length(MAX_SPEED)
-	if grounded: travel += v.dot(face())*dt
-	p += v*dt
+	wheels.integrate(self,dt)
+	var move := v*dt
+	if world and world.near_fixture(p):
+		var fraction := world.sweep(box_center(),move,0,Surface.SOLID,frame,half)
+		# Continue to the contact; the analytic cap resolves its normal.
+		if fraction<1: move *= minf(1,fraction+0.012)
+	p += move
 	_surface(dt,width,depth,ceiling)
+	v = v.limit_length(MAX_SPEED)

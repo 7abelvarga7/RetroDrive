@@ -8,7 +8,9 @@ In cars, use the left stick for steering and RT / LT for acceleration and brake 
 
 ## Afterburn
 
-Open **F10**, choose **Afterburn** from Pause, or press **Start then View** on a controller. Use up/down to browse events, left/right for difficulty or the practice ball, and Q/E or LB/RB to pick a chassis. Press Enter or A to launch. Esc or Start pauses. From pause, use R or X to restart, Backspace or B to return to the event list. Leave the list with Esc or B to resume the city.
+Open **F10**, choose **Afterburn** from Pause, or press **Start then View** on a controller. Use up/down to browse events, left/right for difficulty or the practice ball, and Q/E or LB/RB to pick a chassis. Press Enter or A to launch. Esc or Start pauses. From pause, use R or X to restart, Backspace or B to return to the event list. Leave the list with Esc or B to return to the city or the pause menu you came from.
+
+Press **F3 or X** on the event list to open Pit Setup. Adjust steering, air control, stick and dodge thresholds, inversion, camera, vibration and Manta paint. Q/E or LB/RB jumps between settings and bindings. Select an action and press Enter or A, then press a key or button. A conflicting binding swaps places. Esc or B saves changes. F2 or Y opens pad calibration.
 
 Start with the **Manta**. It has a short wheelbase, a wide contact patch and exposed wheels. Try the Talon for reach and straight-line speed, or the pickup for stronger hits. The arena uses its own 120 Hz movement simulation. City handling, garage purchases and Grand Prix tuning are independent.
 
@@ -17,15 +19,18 @@ Start with the **Manta**. It has a short wheelbase, a wide contact patch and exp
 | Accelerate / brake and reverse | RT / LT | W / S |
 | Steer or yaw | Left stick horizontal | A / D |
 | Pitch nose up / down in flight | Pull back / push forward | S / W |
-| Jump, hold for height | A | Right click or J |
-| Boost | B | Left click or K |
-| Powerslide or free air roll | X and steer | Shift and steer |
+| Jump, hold for height | A | Space or right click |
+| Boost | B | Shift or left click |
+| Powerslide or free air roll | X and steer | Ctrl and steer |
 | Roll left / right | LB / RB | Q / E |
-| Switch between follow and ball or gate camera | Y | Space or C |
-| Look around | Right stick | Arrow keys |
-| Recover when available | View | R |
-| Hangar lob / change ball | D-pad up / left | F / Tab |
-| Select next live ball in Prism Pool | D-pad left | Tab |
+| Switch between follow and ball or gate camera | Y | Tab |
+| Look around / hold rear view | Right stick / click | Mouse / C |
+| Hangar car reset / ball reset | D-pad up / down | R / F |
+| Hangar full reset | View | Backspace |
+| Hangar lob / change ball | D-pad right / left | G / T |
+| Select next live ball in Prism Pool | D-pad left | T |
+
+In **The Hangar**, press F6 to start recording from the marked grid. Press it again to save, or drive for 30 seconds. F7 replays the last take and pauses at the end. F5 shows the hitbox, wheel contacts, velocity and a gravity-only flight estimate. While paused, F8 advances one simulation tick. F5 hides diagnostics. See [Afterburn calibration](AFTERBURN_CALIBRATION.md) for measurements and test coverage.
 
 For a double jump, press jump again with the stick centred. Hold a direction on the second tap to dodge. Counter-pitch during a flip to cut its rotation short. Try dodging just before touchdown to carry speed along the floor. Jump from a curved wall, roll over and catch an airborne ball squarely on all four wheels to earn another dodge. Gold pads restore boost and blue pads launch you. A dashed circle marks the ball's shadow. Four short white ticks estimate its landing before a rebound.
 
@@ -42,7 +47,7 @@ For a double jump, press jump again with the stick centred. Hold a direction on 
 | Prism Pool | Sink three balls in matching magnetic pockets, avoiding the bumpers. |
 | Cloud Run | Fly through 12 elevated rings with unlimited boost. |
 
-Duel, Circuit and Last Light use 25 levels. Timed solo events have fixed medal targets. Recovery costs two seconds outside The Hangar and is disabled in Duel and Last Light. Personal bests and race splits stay in `user://afterburn.cfg` by event, car and applicable level. Run `godot --headless --path . -s tests/arcade.gd` to test the mode.
+Duel, Circuit and Last Light use 25 levels. Timed solo events have fixed medal targets. Practice resets are disabled in scored events. Use the pause menu to restart a scored attempt. Personal bests and race splits stay in `user://afterburn.cfg` by event, car and applicable level. Run `godot --headless --path . -s tests/arcade.gd` to test the mode.
 
 ## Highlands and the ten motor parks
 
