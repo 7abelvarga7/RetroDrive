@@ -25,6 +25,11 @@ func setup(parent: Node) -> void:
 	map.setup(parent)
 
 func _draw() -> void:
+	if game.orbit.active:
+		map.visible = false
+		self_modulate.a = 1.0
+		game.orbit.board.draw(self,game.orbit)
+		return
 	if game.arcade.active:
 		map.visible = false
 		self_modulate.a = 1.0
@@ -76,6 +81,9 @@ func _draw() -> void:
 		if not game.family:
 			font.text(self,Vector2(320,342),game.objective(),CREAM,1,true)
 		return
+	if game.coast.nearby:
+		panel(Rect2(237,55,166,19),INK)
+		font.text(self,Vector2(320,61),("START + R3" if game.pad.active else "F1")+"   LEONIDA ORBIT",Color("72f7ed"),1,true)
 	var outer := preload("res://world/heartland.gd")
 	if outer.outside(game.pos) and game.life.inside=="" and game.outcome=="":
 		var park: int = game.stream.venue_id

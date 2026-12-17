@@ -97,6 +97,7 @@ func draw(hud: Control) -> void:
 		hud.font.text(hud,Vector2(195,y),names[i],tint)
 		if i > 0:
 			hud.font.text(hud,Vector2(395,y),"< %s >"%Language.get_text(values[i]),tint,1,true)
+	hud.font.text(hud,Vector2(320,305),("R3" if hud.game.pad.active else "F1")+"   LEONIDA ORBIT   /   RICK + MORTY",Color("72f7ed"),1,true,true)
 	hud.font.text(hud,Vector2(320,321),"RB  CONTROLLER SETUP     Y  PERFORMANCE TEST" if hud.game.pad.active else "F2  CONTROLLER SETUP     F7  PERFORMANCE TEST",hud.CREAM,1,true,true)
 	hud.font.text(hud,Vector2(320,289),"DPAD  ADJUST    B  RESUME" if hud.game.pad.active else "ARROWS  ADJUST     ESC  RESUME",hud.GOLD,1,true)
 

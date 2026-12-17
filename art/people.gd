@@ -106,7 +106,10 @@ static func pose(sprite: Sprite3D, pos: Vector2, direction: Vector2, speed: floa
 		if not sprite.visible: return
 		var action: String = sprite.get_meta("gesture","")
 		if fallen and action!="hit": action = "death"
-		rig_for(sprite).animate(direction,speed,clock,action,aiming and not fallen,crouching and not fallen)
+		if sprite.has_meta("tourist"):
+			sprite.get_meta("tourist").pose(direction,speed,clock,action)
+		else:
+			rig_for(sprite).animate(direction,speed,clock,action,aiming and not fallen,crouching and not fallen)
 	else:
 		sprite.position = Vector3(pos.x,0.12+Terrain.floor_level(pos),pos.y)
 

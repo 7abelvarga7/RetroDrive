@@ -136,7 +136,8 @@ func sync_mode(g: Node) -> void:
 
 func _show_actor(g: Node,show: bool) -> void:
 	var body := g.player.get_node_or_null("Civilian") as Node3D
-	if body: body.visible = show
+	if body: body.visible = show and not g.player.has_meta("tourist")
+	if g.player.has_meta("tourist"): g.player.get_meta("tourist").visible = show
 
 func _mask(mesh: VisualInstance3D) -> void:
 	hidden[mesh] = mesh.layers

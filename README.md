@@ -8,6 +8,30 @@ In cars, use the left stick for steering and RT / LT for acceleration and brake 
 
 Set a waypoint on the map for upcoming turns, distance to the junction, arrival and wrong-way guidance. The highlighted route advances along your road and recalculates after a diversion. Boats and aircraft use direct distances.
 
+## LEONIDA Orbit · Star Mail
+
+Press **F1** in the city, or **Start → click the right stick**. The street freezes while you visit the house. The ship, cleared episodes, pilot, ending and 30 survey finds use a separate `user://leonida-orbit.cfg` profile. Return via **F1**, or **Start → Y** during play. The game saves episode clears. You can retry the current leg from pause during a session.
+
+| Location | Keyboard | Controller |
+| --- | --- | --- |
+| House | WASD move, Q change pilot, E interact, B builder, M chart | Left stick, LB change pilot, A interact, X builder, Y chart |
+| Mode 2 house | Tab visits the city as this pilot | RB visits the city. Repeat with the same pilot to restore the usual driver |
+| Builder | Arrows adjust nine slots, Enter saves and shows chart, Esc saves and returns | D-pad, A or B |
+| Star chart | Arrows select, Enter starts an episode, F surveys | D-pad, A or X |
+| Dialogue | Click or Enter to advance. Arrows choose the ending | A advances, D-pad chooses |
+| Space | W/S thrust, A/D turn, E/Q climb or descend, Shift boost, Ctrl shield, F pulse | RT/LT thrust, left stick steer, A/RB climb or descend, B boost, LB shield, X pulse |
+| Surface | WASD, Space jump, E mount or walk, Tab swap, F use, Ctrl shield, Shift sprint | Left stick, RT/LT drive, A jump, Y mount, RB swap, X use, LB shield, B sprint |
+| Survey | Space/Ctrl climb or descend, E land or recall, F scan, Tab cycles local rides | A/LB climb or descend, Y land or recall, X scan, RB cycles local rides |
+| Camera and retry | Right-drag or arrows to look. Esc then Tab to retry | Right stick to look. Start then RB to retry |
+
+Rick recharges quickly, Morty jumps higher, Summer sprints faster, Jerry keeps the calf close, Beth adds health and Space Beth fires faster. Talk to the others on the lawn. The garage has a lift behind the shelf. Look for an airborne mail pickup off the western beach back in LEONIDA.
+
+All ten episodes are available for replay. Follow the big gate in space. Smaller rings restore charge and give extra health at landing. On Echo Glass the four bells run left to right from the starting view. Tap the action at each bell after the demonstration. On Frostbite, stop at each heater until the counter advances. On Fine Print, jump over the red wave or raise the shield and pulse when the core opens.
+
+Survey flights are untimed. Drop below 20 m and within 25 m of a spinning specimen to log it. Descend below 10 m above clear terrain to land. You can recall the ship anywhere. Gold ticks on the chart mark specimens, stars mark episodes.
+
+The house, garage, ship and parts system adapt Rift-Sprocket. The six playable family members use LEONIDA's PSX Creator rig. The new story, locations, equipment and scenes live in `orbit/`. Each world covers a 3.2 km square. A seeded 64 m tile grid shares terrain sampling with collision and unloads outside a 7 by 7 window. Add palette, relief, gravity and landmark geometry in `planet.gd`, habitat variants in `outpost.gd`, dialogue in `serial.gd` and objective rules in `encounter.gd`. Survey and story share the same world seed.
+
 ## Shore Drive
 
 Open **F10 → F8**, or **Start → View → click the right stick**. This garage has 27 vehicles adapted from WorldCraft alongside Manta, Talon and Pickup. Rotate the preview with the right stick. Choose a car with **Q / E** or **LB / RB**. Use arrows or the D-pad to change rows and values. Changes save per vehicle when you leave with Enter, Esc, A or B. R or X resets just the current car.
