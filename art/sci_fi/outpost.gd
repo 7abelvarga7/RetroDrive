@@ -1,8 +1,8 @@
 extends RefCounted
 # Build the local architecture once per world. Blocks share a silhouette,
 # but floor count, window spacing and roof equipment follow the terrain.
-const Art := preload("res://orbit/ink_mesh.gd")
-const Props := preload("res://orbit/props.gd")
+const Art := preload("res://art/sci_fi/ink_mesh.gd")
+const Props := preload("res://art/sci_fi/props.gd")
 var flock: MultiMeshInstance3D
 var convoy: MultiMeshInstance3D
 var blocks: Array[Mesh] = []

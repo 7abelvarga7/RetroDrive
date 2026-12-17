@@ -18,8 +18,6 @@ var testing := false
 var street_keys := {}
 var street_mouse := false
 var family := false
-var coast := preload("res://orbit/coast.gd").new()
-var orbit := preload("res://orbit/adventure.gd").new()
 var arcade := preload("res://arcade/session.gd").new()
 var race := preload("res://racing/series.gd").new()
 const PLAY_OPTIONS := "user://play.cfg"
@@ -111,7 +109,6 @@ func _ready() -> void:
 	pixels.msaa_3d = Viewport.MSAA_4X
 	pixels.add_child(scene)
 	scene.add_child(effects)
-	scene.add_child(coast)
 	add_child(audio)
 	_setup_camera()
 	atelier.setup(self)
@@ -361,7 +358,6 @@ func objective() -> String:
 
 func _connection_changed(id: int,connected: bool) -> void:
 	if not connected and pad.device==id:
-		orbit.pause_game()
 		arcade.pause_game()
 		race.pause(self)
 		pad.layout.cancel()
@@ -372,7 +368,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		pad.handle(self,event)
 		return
-	if not orbit.active and not arcade.active and event is InputEventMouseMotion and view.free_look(self):
+	if not arcade.active and event is InputEventMouseMotion and view.free_look(self):
 		if view.captured: view.motion += event.screen_relative
 		return
 	if pad.layout.configuring():
@@ -380,7 +376,7 @@ func _input(event: InputEvent) -> void:
 			if event.keycode in [KEY_ESCAPE,KEY_F2]: pad.layout.cancel()
 			elif event.keycode==KEY_F3: pad.layout.restore_default()
 		return
-	if event is InputEventKey and event.keycode==KEY_F2 and event.pressed and not event.echo and not race.active and not atelier.active and not arcade.active and not orbit.active:
+	if event is InputEventKey and event.keycode==KEY_F2 and event.pressed and not event.echo and not race.active and not atelier.active and not arcade.active:
 		if not settings.active and not (life.phone or campaign.planning or sandbox.menu or motor_pool.shop or outcome!=""): settings.handle(self,KEY_ESCAPE)
 		if settings.active and settings.report.is_empty(): pad.layout.start()
 		return
@@ -397,13 +393,6 @@ func route_input(event: InputEvent) -> void:
 				window.mode = Window.MODE_WINDOWED
 			else:
 				window.mode = Window.MODE_FULLSCREEN
-		return
-	if orbit.active:
-		orbit.input(self,event)
-		hud.queue_redraw()
-		return
-	if event is InputEventKey and event.keycode==KEY_F1 and event.pressed and not event.echo and not (race.active or arcade.active or atelier.active):
-		orbit.open(self)
 		return
 	if arcade.active:
 		arcade.input(self,event)
@@ -775,10 +764,6 @@ func _physics_process(dt: float) -> void:
 	if street_mouse:
 		street_mouse = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	if not settings.running: pad.tick(self,dt)
-	if orbit.active:
-		orbit.tick(self,dt)
-		hud.queue_redraw()
-		return
 	if arcade.active:
 		arcade.tick(self,dt)
 		hud.queue_redraw()
@@ -803,7 +788,6 @@ func _physics_process(dt: float) -> void:
 		if Time.get_ticks_msec()-life.tab>=200: combat.select(pad.pointer(self))
 		return
 	clock += dt
-	coast.update(self)
 	progress.update(self,dt)
 	audio.tune(self)
 	if view.active and view.focused: view.look(self,dt)
@@ -1047,14 +1031,12 @@ func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pad:
 		pad.layout.cancel()
 		pad.reset(self)
-		if orbit: orbit.pause_game()
 		if arcade: arcade.pause_game()
 		if race: race.pause(self)
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and not arcade.active and not race.site and progress.enabled and outcome.is_empty():
 		story.save()
 
 func _exit_tree() -> void:
-	if orbit.active: orbit.close(self)
 	view.release()
 	if arcade.garage.view: arcade.garage.close()
 	if arcade.arena: arcade.arena.dispose()

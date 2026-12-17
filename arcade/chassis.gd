@@ -14,6 +14,7 @@ const Shore := preload("res://simulation/afterburn/shore.gd")
 var setup: Shore
 var shore: Shore
 var rack := 0.0
+var steer_angle := 0.0
 var world: Surface
 var wheels := Wheels.new()
 var prev := Vector3.ZERO
@@ -71,6 +72,7 @@ func _init(type := 0) -> void:
 func install(snapshot: Array) -> void:
 	setup = Shore.new(snapshot)
 	shore = setup if setup.values[Shore.DRIVE] else null
+	threshold = sqrt(0.13) if shore else 0.70
 
 func spawn(at: Vector3,heading := 0.0) -> void:
 	p = at
@@ -100,6 +102,7 @@ func spawn(at: Vector3,heading := 0.0) -> void:
 	kick = 0
 	steer = 0
 	rack = 0
+	steer_angle = 0
 	landed = 0
 	reset_lock = 0
 	reset_touch = false
@@ -247,6 +250,9 @@ func _surface(dt: float,width: float,depth: float,ceiling: float) -> void:
 	var support := wheels.mask!=0 and (wheels.mask & (wheels.mask-1))!=0
 	# Lose adhesion progressively as the surface turns overhead.
 	if -n.y*GRAVITY>minf(GRAVITY,0.262*v.length_squared())+0.0001: support = false
+	# At walking speed a vertical wall cannot supply tyre load. Release it
+	# even with the brake held so gravity can take us down to the bank.
+	if absf(n.y)<0.18 and v.slide(n).length_squared()<9: support = false
 	var allowed := detach<=0 and alignment>0.61 and support
 	grounded = false
 	if gap<=0.06 and incoming<=0.42 and allowed:
@@ -281,11 +287,20 @@ func _surface(dt: float,width: float,depth: float,ceiling: float) -> void:
 		v -= n*minf(0,incoming)*1.17
 		impact = maxf(impact,-incoming)
 		upside += dt
-		if alignment<0.6 and flip<=0 and (upside>0.13 or jump):
-			var right := n.cross(frame.z)
-			if right.length()<0.01: right = frame.x
-			right = right.normalized()
-			frame = frame.slerp(Basis(right,n,right.cross(n)),1.0-exp(-13*dt))
+		# A tilted hull can balance on a bumper beyond the suspension travel.
+		# Rotate through the entire unsupported arc, even after the roof is
+		# upright. Never right in free flight or glue the car to the ceiling.
+		if n.y>0.15 and flip<=0 and detach<=0 and (upside>0.10 or jump):
+			var axis_world := frame.y.cross(n)
+			var angle := frame.y.angle_to(n)
+			if axis_world.length_squared()<0.000001: axis_world = frame.z
+			var settle := 1.0-exp(-14.0*dt)
+			frame = frame.rotated(axis_world.normalized(),angle*settle).orthonormalized()
+			spin.x *= 1.0-settle
+			spin.z *= 1.0-settle
+			p += n*(extent(n)-surface.w+gap)
+	elif not grounded and gap>0.025:
+		upside = 0
 	if was and not grounded:
 		dodge = 1.25
 		release_charge = true
@@ -302,7 +317,8 @@ func step(dt: float,width: float,depth: float,ceiling: float,unlimited := false)
 	reset_touch = false
 	impact = 0
 	landed = 0
-	if not shore: steer = stick.x
+	if shore: shore.steering(self,dt)
+	else: steer = stick.x
 	detach = maxf(0,detach-dt)
 	grace = maxf(0,grace-dt)
 	kick = maxf(0,kick-dt)

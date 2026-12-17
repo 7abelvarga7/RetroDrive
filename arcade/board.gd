@@ -317,6 +317,7 @@ func draw(h: Control,a: RefCounted) -> void:
 		label(h,320,199,t("JUMP AGAIN WITH A DIRECTION TO FLIP. NEUTRAL TO DOUBLE.","UGORJ MÉG EGYSZER IRÁNNYAL A SZALTÓHOZ. ÜRESEN DUPLA."),GOLD,1,true)
 		var hint := "F5  "+t("TELEMETRY","TELEMETRIA")
 		if id==0 and not r.school: hint += "    "+tools.shortcut(a.controls,a.controls.CAR_RESET,pad)+" / "+tools.shortcut(a.controls,a.controls.BALL_RESET,pad)+t("  CAR / BALL RESET","  AUTÓ / LABDA VISSZA")
+		elif not r.school: hint += "    "+tools.shortcut(a.controls,a.controls.CAR_RESET,pad)+t("  RECOVER / NO RECORD","  MENTÉS / NINCS REKORD")
 		label(h,320,216,hint,SOFT,1,true)
 		label(h,320,250,t("A  RESUME   X  RETRY   B  EVENT LIST","A  TOVÁBB   X  ÚJRA   B  ESEMÉNYEK") if pad else t("ENTER  RESUME   R  RETRY   BACKSPACE  EVENT LIST","ENTER  TOVÁBB   R  ÚJRA   BACKSPACE  ESEMÉNYEK"),PAPER,1,true)
 
@@ -342,6 +343,7 @@ func _results(h: Control,a: RefCounted,r: Match,pad: bool) -> void:
 	label(h,320,y+65,stats,PAPER,2,true)
 	if age>0.63:
 		var medal: String = ["",t("BRONZE","BRONZ"),t("SILVER","EZÜST"),t("GOLD","ARANY")][r.medal]
+		if r.assisted: medal = t("RECOVERY USED / NO RECORD","MENTÉS MIATT NINCS REKORD")
 		if r.fresh: medal += "   "+t("NEW BEST","ÚJ REKORD")
 		label(h,320,y+92,medal if r.won else (School.TIP[a.lesson][hu] if r.school else TIPS[r.mode][hu]),color,1,true)
 	if r.won:

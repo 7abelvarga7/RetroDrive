@@ -75,7 +75,7 @@ func car_title() -> String:
 func _record_key() -> String:
 	var key := str(choice) if choice<10 else str(choice)+"-"+str(hash(nodes))
 	if shore_selected():
-		return "shore-%s-%d-%d%s"%[key,shore_build.values[0],laps,shore_build.key_suffix()]
+		return "shore-%s-%d-%d%s"%[key,shore_build.values[0],laps,shore_build.key_suffix(false)]
 	return "gp2-%s-%d-%d-%s"%[key,model,laps,atelier.tag(GARAGE[model]) if atelier else "0"]
 
 func _preview() -> void:

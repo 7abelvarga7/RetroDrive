@@ -47,7 +47,7 @@ func setup(g: Node,r: Match) -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(Venue.SKY[r.mode])
 	cam.environment = env
-	cam.set_perspective(68,0.08,128)
+	cam.set_perspective(68,0.08,180)
 	add_child(cam)
 	cam.current = true
 	var light := DirectionalLight3D.new()

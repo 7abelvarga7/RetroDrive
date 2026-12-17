@@ -65,6 +65,7 @@ var fresh := false
 var noise_time := 0.0
 var highlight := Vector3.ZERO
 var recovery := 0.0
+var assisted := false
 var home := Vector3.ZERO
 
 func _init(id: int,skill: int,body: int,kind := 0) -> void:
@@ -201,16 +202,20 @@ func flat(a: Vector3,b: Vector3) -> float:
 
 func recover() -> void:
 	if finished or countdown>0 or delay>0 or recovery>0: return
-	if mode in [DUEL,SAVE]: return
-	if mode==LAB:
+	assisted = mode!=LAB
+	if mode in [DUEL,SAVE]:
+		# Recovery never rewinds the opponent, shot clock or ball.
+		var fuel := player.fuel
+		player.spawn(start)
+		player.fuel = fuel
+	elif mode==LAB:
 		reset_serve()
 		chain = 0
 	elif mode in [SPRINT,FLIGHT]:
 		var aim := gate(score)
 		var prev := start if score==0 else gate(score-1)
 		var dir := (aim-prev).slide(Vector3.UP).normalized()
-		var pos := aim-dir*minf(23,flat(aim,prev))
-		player.spawn(pos,atan2(-dir.x,-dir.z))
+		player.spawn(prev,atan2(-dir.x,-dir.z))
 		time += 2
 	elif mode==RELAY:
 		var prev := start+Vector3.FORWARD*7 if not score else gate(score-1)
@@ -371,6 +376,13 @@ func _deflect(c: Car) -> void:
 		var pen := BUMPER+c.extent(n)-offset.length()
 		if pen<=0: continue
 		c.p += n*pen
+		# There are no driven wheel contacts on a rounded post. Give a
+		# perfectly vertical landing a downhill tangent to roll off along.
+		if n.y>0.8 and c.v.slide(Vector3.UP).length_squared()<4:
+			var away := n.slide(Vector3.UP)
+			if away.length_squared()<0.0001: away = c.face().slide(Vector3.UP)
+			if away.length_squared()<0.0001: away = Vector3.RIGHT
+			c.v += away.normalized()*2.2
 		var speed := -c.v.dot(n)
 		if speed>0: c.v += n*speed*1.35
 		if speed>4: feedback.emit("impact",-16,1.45,c.p,Color("ffaa58"))
@@ -442,6 +454,14 @@ func step() -> void:
 	notice_time = maxf(0,notice_time-STEP)
 	recovery = maxf(0,recovery-STEP)
 	if delay>0:
+		# Let the cars complete their arcs during the goal banner. Ball
+		# contacts and scoring stay off until the next serve.
+		for car: Car in [player,bot]:
+			if not car: continue
+			car.buffer = 0
+			car.boost = false
+			car.step(STEP,width,depth,roof)
+			if not bumpers.is_empty(): _deflect(car)
 		delay = maxf(0,delay-STEP)
 		if delay<=0:
 			reset_serve()

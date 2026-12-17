@@ -158,7 +158,7 @@ func start(g: Node,tape := false) -> void:
 	accumulator = 0
 	result_time = 0
 	lock = choice in [Match.LAB,Match.DUEL,Match.SAVE,Match.DUNK,Match.BANK,Match.SMASH,Match.POOL]
-	if choice==Match.LAB and run.player.setup and run.player.setup.values[Shore.CAMERA]: lock = false
+	if run.player.setup and run.player.setup.values[Shore.CAMERA]: lock = false
 	if lesson: lock = run.ball().live
 	state = PLAY
 	_mouse(not g.testing)
@@ -229,7 +229,7 @@ func button(g: Node,id: int,down := true) -> void:
 		if down and id==JOY_BUTTON_START: pause_game()
 		elif down and id==JOY_BUTTON_BACK: key(g,KEY_BACKSPACE)
 		elif down and id==JOY_BUTTON_LEFT_STICK and not controls.pad.has(id): key(g,KEY_F1)
-		else: controls.enqueue(controls.pad.find(id),down,tick_index,g.pad.axes)
+		else: controls.enqueue(controls.pad.find(id),down,tick_index,g.pad.axes,-1)
 		return
 	if not down: return
 	if g.pad.ARROWS.has(id): key(g,g.pad.ARROWS[id])
@@ -254,11 +254,13 @@ func input(g: Node,event: InputEvent) -> void:
 		if controls.waiting:
 			if event.pressed:
 				if event.keycode==KEY_ESCAPE: controls.waiting = false
-				else: controls.bind(controls.row-Controls.PREFS.size(),event.keycode,false)
+				else: controls.bind(controls.row-Controls.PREFS.size(),event.physical_keycode if event.physical_keycode else event.keycode,false)
 			return
-		var action := controls.keys.find(event.keycode)
+		var code: int = event.physical_keycode if event.physical_keycode else event.keycode
+		var action := controls.key_action(code)
+		if action<0: action = controls.key_action(event.keycode)
 		if state==PLAY and action>=0:
-			controls.enqueue(action,event.pressed,tick_index,g.pad.axes)
+			controls.enqueue(action,event.pressed,tick_index,g.pad.axes,code)
 		elif event.pressed: key(g,event.keycode)
 	elif event is InputEventMouseMotion and state==PLAY:
 		controls.orbit = (controls.orbit+event.relative*0.004).limit_length(1)
@@ -284,7 +286,7 @@ func input(g: Node,event: InputEvent) -> void:
 				elif p.y>=166 and p.y<190: key(g,KEY_LEFT if p.x<434 else KEY_RIGHT)
 				elif p.y>=190 and p.y<=222: key(g,KEY_Q if p.x<434 else KEY_E)
 		elif state==PLAY and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
-			controls.enqueue(Controls.JUMP if event.button_index==MOUSE_BUTTON_RIGHT else Controls.BOOST,event.pressed,tick_index,g.pad.axes)
+			controls.enqueue(Controls.JUMP if event.button_index==MOUSE_BUTTON_RIGHT else Controls.BOOST,event.pressed,tick_index,g.pad.axes,-2)
 
 func _settings(g: Node,k: Key) -> void:
 	var n := Controls.PREFS.size()
@@ -385,7 +387,8 @@ func key(g: Node,k: Key) -> void:
 
 func _step(g: Node) -> void:
 	var replaying := training.playing
-	var data: Dictionary = training.samples[training.cursor].input if replaying else controls.consume(tick_index,g.pad.axes)
+	var chase: bool = run.player.setup!=null and run.player.setup.values[Shore.CAMERA]==1
+	var data: Dictionary = training.samples[training.cursor].input if replaying else controls.consume(tick_index,g.pad.axes,run.player.shore!=null,chase)
 	var action: int = data.pressed
 	if action & (1<<Controls.CAM): lock = not lock
 	arena.rig.rear = bool(data.held & (1<<Controls.REAR))
@@ -397,6 +400,13 @@ func _step(g: Node) -> void:
 		run.switch_ball()
 		if choice==Match.LAB:
 			kind = run.ball().kind
+			arena.snap = true
+	if lesson and action & (1<<Controls.CAR_RESET):
+		start(g)
+		return
+	if not run.park and choice!=Match.LAB and action & (1<<Controls.CAR_RESET):
+		if run.recovery<=0 and run.delay<=0 and run.countdown<=0:
+			run.recover()
 			arena.snap = true
 	if not run.park and not lesson and choice==Match.LAB:
 		if action & (1<<Controls.LOB):
@@ -469,7 +479,7 @@ func tick(g: Node,dt: float) -> void:
 	if run.finished:
 		state = RESULT
 		_mouse(false)
-		if run.won: _record(g,run.record,run.medal)
+		if run.won and not run.assisted: _record(g,run.record,run.medal)
 		audio.motor(false,0)
 		return
 	if state==PAUSED: return

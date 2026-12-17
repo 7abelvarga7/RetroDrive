@@ -1,10 +1,13 @@
 extends RefCounted
 const Profile := preload("res://simulation/afterburn/profile.gd")
-const KEYS := [KEY_SPACE,KEY_SHIFT,KEY_CTRL,KEY_Q,KEY_E,KEY_TAB,KEY_C,KEY_R,KEY_F,KEY_T,KEY_G,KEY_W,KEY_S,KEY_A,KEY_D]
-const PAD := [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_X,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_Y,JOY_BUTTON_RIGHT_STICK,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]
-enum {JUMP,BOOST,SLIDE,LEFT_ROLL,RIGHT_ROLL,CAM,REAR,CAR_RESET,BALL_RESET,CYCLE,LOB,FORWARD,REVERSE,LEFT,RIGHT}
+const KEYS := [KEY_SPACE,KEY_SHIFT,KEY_CTRL,KEY_Q,KEY_E,KEY_TAB,KEY_V,KEY_R,KEY_F,KEY_T,KEY_G,KEY_W,KEY_S,KEY_A,KEY_D]
+const PAD := [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_X,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_Y,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_RIGHT_STICK,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]
+enum {JUMP,BOOST,SLIDE,LEFT_ROLL,RIGHT_ROLL,CAM,REAR,CAR_RESET,BALL_RESET,CYCLE,LOB,FORWARD,REVERSE,LEFT,RIGHT,PEDAL_UP,PEDAL_DOWN}
+const ALIASES := {KEY_UP:PEDAL_UP,KEY_DOWN:PEDAL_DOWN,KEY_LEFT:LEFT,KEY_RIGHT:RIGHT,KEY_C:RIGHT_ROLL}
+const BINDINGS_VERSION := 3
 const PREFS := {
 	"steer":[1.4,0.5,2.5,0.05],"air":[1.4,0.5,2.5,0.05],"dead":[0.07,0.0,0.35,0.01],"dodge":[0.7,0.2,0.95,0.05],
+	"shore_dead":[0.15,0,0.35,0.01],"shore_dodge":[sqrt(0.13),0.2,0.95,0.01],
 	"fov":[110,80,120,1],"distance":[2.7,1.8,5.0,0.1],"height":[1.0,0.5,2.5,0.05],"pitch":[-4,-20,6,1],
 	"stiffness":[0.45,0.05,1,0.05],"swivel":[5,1,10,0.5],"transition":[1.3,0.5,3.0,0.1],
 	"invert":[0,0,1,1],"invert_air":[0,0,1,1],"vibrate":[0,0,1,1],"horizon":[1,0,1,1],
@@ -15,6 +18,7 @@ var pad := PAD.duplicate()
 var waiting := false
 var row := 0
 var held := 0
+var sources := {}
 var pending: Array[Dictionary] = []
 var orbit := Vector2.ZERO
 var mouse_time := 0.0
@@ -30,6 +34,8 @@ func load_prefs(config: ConfigFile) -> void:
 		var spec: Array = PREFS[name]
 		var value: Variant = config.get_value("precision",name,spec[0])
 		options[name] = clampf(value,spec[1],spec[2]) if (value is float or value is int) and is_finite(value) else float(spec[0])
+	if not config.has_section_key("precision","shore_dead") and not is_equal_approx(options.dead,0.07):
+		options.shore_dead = options.dead
 	for mapping: String in ["keys","pad"]:
 		var stored: Variant = config.get_value("precision",mapping,[])
 		var defaults := KEYS if mapping=="keys" else PAD
@@ -38,11 +44,18 @@ func load_prefs(config: ConfigFile) -> void:
 		for k in stored:
 			if not k is int or stored.count(k)!=1 or k<0 or (mapping=="pad" and not PAD.has(k)): valid = false
 		if valid:
-			if mapping=="keys": keys = stored.duplicate()
-			else: pad = stored.duplicate()
+			var copy: Array = stored.duplicate()
+			# Migrate the old defaults only. Preserve custom key swaps.
+			if config.get_value("precision","version",0)!=BINDINGS_VERSION:
+				if mapping=="keys" and copy[REAR]==KEY_C and not copy.has(KEY_V):
+					copy[REAR] = KEY_V
+				elif mapping=="pad" and copy.slice(REAR,CYCLE)==[JOY_BUTTON_RIGHT_STICK,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
+					for i in range(REAR,CYCLE): copy[i] = PAD[i]
+			if mapping=="keys": keys = copy
+			else: pad = copy
 
 func save(config: ConfigFile) -> void:
-	config.set_value("precision","version",Profile.REV)
+	config.set_value("precision","version",BINDINGS_VERSION)
 	for name: String in options: config.set_value("precision",name,options[name])
 	config.set_value("precision","keys",keys.duplicate())
 	config.set_value("precision","pad",pad.duplicate())
@@ -59,6 +72,7 @@ func bind(index: int,code: int,controller: bool) -> void:
 
 func clear(axes := {}) -> void:
 	held = 0
+	sources.clear()
 	pending.clear()
 	last_edges.clear()
 	raw_events.clear()
@@ -66,7 +80,12 @@ func clear(axes := {}) -> void:
 	orbit = Vector2.ZERO
 	disabled_axes.clear()
 	for k in axes:
-		if absf(axes[k])>options.dead: disabled_axes[k] = true
+		if absf(axes[k])>release_zone(k): disabled_axes[k] = true
+
+func release_zone(id: int) -> float:
+	if id in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]: return 0.05
+	if id in [JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y]: return 0.15
+	return maxf(0.01,minf(options.dead,options.shore_dead))
 
 func radial(raw: Vector2) -> Vector2:
 	var length := raw.length()
@@ -76,7 +95,7 @@ func radial(raw: Vector2) -> Vector2:
 func axis(axes: Dictionary,id: int) -> float:
 	var value: float = axes.get(id,0.0)
 	if disabled_axes.has(id):
-		if absf(value)>options.dead: return 0
+		if absf(value)>release_zone(id): return 0
 		disabled_axes.erase(id)
 	return value
 
@@ -86,19 +105,38 @@ func stick(axes: Dictionary) -> Vector2:
 func motion(tick: int,id: int,value: float) -> void:
 	raw_events.append({"tick":tick,"axis":id,"value":value})
 
-func enqueue(action: int,down: bool,tick: int,axes: Dictionary) -> void:
+func key_action(code: int) -> int:
+	var action := keys.find(code)
+	return ALIASES.get(code,-1) if action<0 else action
+
+func enqueue(action: int,pressed: bool,tick: int,axes: Dictionary,source := 0) -> void:
 	if action<0: return
-	var dir := stick(axes)
-	pending.append({"tick":tick,"action":action,"down":down,"dir":dir})
+	# Physical devices and keyboard aliases can hold a single action together.
+	var bit := 1<<action
+	var prior: int = sources.get(source,0)
+	if pressed==bool(prior & bit): return
+	sources[source] = (prior | bit) if pressed else (prior & ~bit)
+	for id in sources:
+		if id!=source and sources[id] & bit: return
+	var dir := Vector2(axis(axes,JOY_AXIS_LEFT_X),axis(axes,JOY_AXIS_LEFT_Y))
+	pending.append({"tick":tick,"action":action,"down":pressed,"dir":dir})
 
 func down(action: int) -> bool:
 	return (held & (1<<action))!=0
 
-func direction(raw: Vector2) -> Vector2:
-	var keyboard := Vector2(int(down(RIGHT))-int(down(LEFT)),int(down(REVERSE))-int(down(FORWARD)))
-	return keyboard.limit_length(1) if not keyboard.is_zero_approx() else raw
+func strength(value: float,dead: float) -> float:
+	if absf(value)<=dead+0.000001: return 0
+	return signf(value)*clampf((absf(value)-dead)/(1.0-dead),0,1)
 
-func consume(tick: int,axes: Dictionary) -> Dictionary:
+func direction(raw: Vector2,shore: bool) -> Vector2:
+	var keyboard := Vector2(int(down(RIGHT))-int(down(LEFT)),int(down(REVERSE))-int(down(FORWARD)))
+	if not shore: return keyboard.limit_length(1) if not keyboard.is_zero_approx() else radial(raw)
+	var dead: float = options.shore_dead
+	# Independent action strengths preserve simultaneous full steer and pitch.
+	return Vector2(keyboard.x if keyboard.x else strength(raw.x,dead),
+		keyboard.y if keyboard.y else strength(raw.y,dead))
+
+func consume(tick: int,axes: Dictionary,shore := false,chase := false) -> Dictionary:
 	last_edges = []
 	while not raw_events.is_empty() and raw_events.front().tick<=tick:
 		last_edges.append(raw_events.pop_front())
@@ -111,12 +149,19 @@ func consume(tick: int,axes: Dictionary) -> Dictionary:
 		if e.down:
 			held |= 1<<e.action
 			actions |= 1<<e.action
-			if e.action==JUMP: jumps = direction(e.dir)
+			if e.action==JUMP: jumps = direction(e.dir,shore)
 		else: held &= ~(1<<e.action)
-	var raw := direction(stick(axes))
-	var gas := axis(axes,JOY_AXIS_TRIGGER_RIGHT)-axis(axes,JOY_AXIS_TRIGGER_LEFT)
-	if down(FORWARD) or down(REVERSE): gas = float(down(FORWARD))-float(down(REVERSE))
-	var look := radial(Vector2(axis(axes,JOY_AXIS_RIGHT_X),axis(axes,JOY_AXIS_RIGHT_Y)))
+	var raw := direction(Vector2(axis(axes,JOY_AXIS_LEFT_X),axis(axes,JOY_AXIS_LEFT_Y)),shore)
+	var rt := axis(axes,JOY_AXIS_TRIGGER_RIGHT)
+	var lt := axis(axes,JOY_AXIS_TRIGGER_LEFT)
+	if shore:
+		rt = strength(maxf(0,rt),0.05)
+		lt = strength(maxf(0,lt),0.05)
+	if down(FORWARD) or down(PEDAL_UP): rt = 1.0
+	if down(REVERSE) or down(PEDAL_DOWN): lt = 1.0
+	var gas := clampf(rt-lt,-1,1)
+	var look := Vector2(axis(axes,JOY_AXIS_RIGHT_X),axis(axes,JOY_AXIS_RIGHT_Y))
+	if not chase: look = radial(look)
 	if mouse_time>0:
 		look = orbit
 		mouse_time -= Profile.STEP
@@ -129,7 +174,7 @@ func apply(c: RefCounted,data: Dictionary,allow_jump: bool) -> void:
 	c.stick = (data.raw*float(options.steer if c.grounded else options.air)).limit_length(1)
 	if c.shore:
 		var sensitivity := float(options.steer if c.grounded else options.air)/1.4
-		c.stick = (data.raw*sensitivity).limit_length(1)
+		c.stick = (data.raw*sensitivity).clamp(Vector2(-1,-1),Vector2.ONE)
 	if not c.grounded and options.invert_air: c.stick.y *= -1
 	c.gas = data.gas
 	c.roll = int(bool(mask & (1<<RIGHT_ROLL)))-int(bool(mask & (1<<LEFT_ROLL)))
@@ -137,5 +182,8 @@ func apply(c: RefCounted,data: Dictionary,allow_jump: bool) -> void:
 	c.jump = bool(mask & (1<<JUMP))
 	c.boost = bool(mask & (1<<BOOST))
 	c.slide = bool(mask & (1<<SLIDE))
-	c.threshold = options.dodge
-	if allow_jump and data.jump!=Vector2.INF: c.jump_tap(data.jump)
+	c.threshold = options.shore_dodge if c.shore else options.dodge
+	if allow_jump and data.jump!=Vector2.INF:
+		var dir: Vector2 = data.jump
+		if c.shore and options.invert_air and not c.grounded: dir.y *= -1
+		c.jump_tap(dir)

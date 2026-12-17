@@ -8,9 +8,6 @@ uniform float dive = 0.0;
 uniform bool monochrome = false;
 uniform bool perspective = false;
 uniform vec3 haze;
-// The city has a fixed driving frustum and its own weather. Orbit has
-// separate atmospheric fog and a much longer line of sight in space.
-uniform vec2 orbit_clip = vec2(0.0);
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1., 1.);
 }
@@ -30,10 +27,8 @@ void fragment() {
 	float unit = pixel_world;
 	if (perspective) {
 		// Reconstruct view-space depth from reverse-Z in the driving camera.
-		float front = orbit_clip.x>0.0 ? orbit_clip.x : 0.08;
-		float back = orbit_clip.x>0.0 ? orbit_clip.y : 128.0;
-		meters = front*back/(front+(back-front)*z);
-		gap = front*back/(vec4(front)+(back-front)*samples)-meters;
+		meters = 10.24/(0.08+127.92*z);
+		gap = 10.24/(vec4(0.08)+127.92*samples)-meters;
 		unit = max(0.002,meters*1.33/VIEWPORT_SIZE.y);
 	}
 	float edge = max(max(gap.x, gap.y),max(gap.z, gap.w));
@@ -66,7 +61,7 @@ void fragment() {
 		color = mix(color,avg,0.22+0.42*smoothstep(8.,42.,meters));
 	}
 	color = mix(color,vec3(0.085,0.065,0.153),max(0.92*rim,0.62*crease));
-	if (perspective && orbit_clip.x==0.0) {
+	if (perspective) {
 		vec3 mist = mix(vec3(0.66,0.81,0.90),vec3(1.,0.59,0.51),haze.y);
 		mist = mix(mist,vec3(0.10,0.09,0.22),haze.x);
 		mist = mix(mist,vec3(0.47,0.51,0.61)*(1.0-haze.x*0.70),haze.z*0.7);

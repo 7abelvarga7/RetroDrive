@@ -176,22 +176,6 @@ func grand_prix_views() -> void:
 	g.arcade.tick(g,1.0/60)
 	await capture(g,"drift_gates")
 	g.arcade.leave(g)
-	var orbit := g.orbit
-	orbit.open(g)
-	orbit.tick(g,1.0/60)
-	await capture(g,"orbit_yard")
-	orbit.episode = 0
-	orbit._talk(false)
-	for j in 18: orbit.tick(g,1.0/60)
-	await capture(g,"orbit_family")
-	orbit._launch()
-	orbit.tick(g,1.0/60)
-	await capture(g,"orbit_space")
-	orbit.episode = 4
-	orbit._arrive()
-	for j in 84: orbit.tick(g,0.04)
-	await capture(g,"orbit_planet")
-	orbit.close(g)
 	g.free()
 
 func first_person_views() -> void:
@@ -237,7 +221,7 @@ func capture(game: Game,view: String) -> void:
 	game.focus = game.riding.position if game.race.site else game.ground(game.pos)
 	if game.layers.roof.is_finite(): game.focus.y = game.regions.TERRACE
 	if game.motor_pool.depth>0: game.focus.y = -game.motor_pool.depth
-	if not game.orbit.active and not game.arcade.active: game.follow(0)
+	if not game.arcade.active: game.follow(0)
 	game.hud.queue_redraw()
 	for i in 5:
 		await RenderingServer.frame_post_draw
@@ -246,7 +230,7 @@ func capture(game: Game,view: String) -> void:
 	if img == null or img.get_size() != game.pixels.size:
 		failed = true
 		return
-	if game.orbit.active or game.view.active or game.arcade.view: img.resize(640,360,Image.INTERPOLATE_BILINEAR)
+	if game.view.active or game.arcade.view: img.resize(640,360,Image.INTERPOLATE_BILINEAR)
 	var colors := {}
 	for x in range(80,560,4):
 		for y in range(60,310,4):

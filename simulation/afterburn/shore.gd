@@ -26,13 +26,13 @@ static func valid(data: Variant) -> bool:
 func _init(data: Array = INITIAL) -> void:
 	values = (data if valid(data) else INITIAL).duplicate()
 	spec = Catalog.CARS[values[CAR]]
-	# Compress the road speed range into the stadium's 48.3 m/s safety cap.
-	# Keep the lighter karts responsive without giving them a 3x launch.
+	# Preserve the road loan and Grand Prix conversions. The stadium uses
+	# the raw engine, gearing and mass below, with the arena speed cap.
 	acceleration = clampf(float(spec[Catalog.ENGINE])/maxf(0.68*spec[Catalog.MASS]+320,600),13,40)*factor(POWER)
 	cruise = clampf((17+0.29*spec[Catalog.LIMIT])*factor(GEARS),15,46)
 	brake = clampf(float(spec[Catalog.BRAKE])/maxf(730,spec[Catalog.MASS]),14,32)*factor(BRAKES)*1.6
 	grip = float(spec[Catalog.GRIP])*factor(TRACTION)
-	agility = clampf(1.0+(1000-spec[Catalog.MASS])*0.00027,0.8,1.22)*factor(AIR)
+	agility = (0.73 if spec[Catalog.ID]=="muscle" else 1.0)*factor(AIR)
 	low = deg_to_rad(spec[Catalog.LOCK])*factor(STEER)
 	high = deg_to_rad(spec[Catalog.FAST])*factor(STEER)
 	response = float(spec[Catalog.RESPONSE])*factor(RESPONSE)
@@ -45,70 +45,85 @@ func color(which: int,base: Color) -> Color:
 func factor(which: int) -> float:
 	return 1.0+0.05*values[which]
 
-func key_suffix() -> String:
+func key_suffix(arena := true) -> String:
 	# Presentation-only edits never invalidate a lap time.
 	if not values[DRIVE]: return ""
-	return "-sd%d-"%values[CAR]+"".join(values.slice(POWER).map(func(v: int) -> String: return "%02d"%(v+5)))
+	return ("-sd2-%d-" if arena else "-sd%d-")%values[CAR]+"".join(values.slice(POWER).map(func(v: int) -> String: return "%02d"%(v+5)))
+
+# WorldCraft uses a positive left steering input. LEONIDA stores right
+# positive and converts when applying yaw, roll and directional impulses.
+const GRAVITY := 9.8
+const SIDE_TIME := {"sprint":0.095,"rally":0.14,"drifter":0.15}
 
 func angle(speed: float) -> float:
-	return lerpf(low,high,clampf(absf(speed)/31.0,0,1))
+	var reverse := speed< -0.5
+	var assist := 24.0 if spec[Catalog.ID]=="muscle" else 32.0
+	var slow := deg_to_rad(25)*factor(STEER) if reverse else low
+	var fast := deg_to_rad(7)*factor(STEER) if spec[Catalog.ID]=="muscle" else high
+	return lerpf(slow,fast,minf(1,absf(speed)/(9.0 if reverse else assist)))
+
+func steering(c: RefCounted,dt: float) -> void:
+	var target := signf(c.stick.x)*pow(absf(c.stick.x),1.24)
+	c.rack = move_toward(c.rack,target,dt*(17.5 if absf(target)<0.04 else 13.0))
+	var lock := angle(c.v.dot(c.face()))
+	var centre := 2.2 if spec[Catalog.ID]=="drifter" else 1.5
+	c.steer_angle = move_toward(c.steer_angle,c.rack*lock,response*dt*(centre if absf(c.rack)<0.05 else 1.0))
+	c.steer = clampf(c.steer_angle/lock,-1,1)
+	c.v *= maxf(0,1.0-dt*(0.02+0.5*c.v.length()/spec[Catalog.MASS]))
 
 func drive(c: RefCounted,dt: float) -> void:
 	var along: float = c.v.dot(c.face())
 	var speed := absf(along)
-	c.sliding = c.slide and speed>1.5
+	c.sliding = c.slide and speed>2.5
 	c.drift = move_toward(c.drift,float(c.sliding),7.5*dt)
-	var target := signf(c.stick.x)*pow(absf(c.stick.x),1.24)
-	c.rack = move_toward(c.rack,target,dt*(13.0 if absf(target)>absf(c.rack) else 17.5))
-	c.steer = lerpf(c.steer,c.rack,1.0-exp(-dt*response*2.15))
-	var angle_now: float = angle(speed)*c.steer
-	var turn := -clampf(along,-28,28)*tan(angle_now)/maxf(2.26,c.half.z*1.17)
+	var turn := -along*tan(c.steer_angle)/maxf(2.26,c.half.z*1.17)
 	turn = clampf(turn,-2.45,2.45)*(1.0+c.drift*0.52)
 	c.frame = c.frame.rotated(c.frame.y,turn*dt).orthonormalized()
 	c.spin = Vector3(0,turn,0)
 	var front: Vector3 = c.face()
 	var side: float = c.v.dot(c.frame.x)
-	var load := 1.0+downforce*minf(1,speed*speed/1600)*0.065
-	var strength := grip*load*lerpf(13.0,1.02,c.drift)
-	var limit := grip*load*lerpf(49,6,c.drift)*dt
-	c.v -= c.frame.x*clampf(side*(1.0-exp(-dt*strength)),-limit,limit)
-	var pedal: float = 1.0 if c.boosting else c.gas
-	if absf(pedal)<0.012 or along*pedal<0:
-		var decel := brake*absf(pedal) if along*pedal<0 else lerpf(3.9,brake*0.68,c.drift)
-		c.v -= front*signf(along)*minf(speed,decel*dt)
+	var load := GRAVITY+downforce*speed*speed/float(spec[Catalog.MASS])
+	var rear := 0.12 if spec[Catalog.ID]=="drifter" else 0.22
+	var lateral := -side*lerpf(1,rear,c.drift)/float(SIDE_TIME.get(spec[Catalog.ID],0.12))
+	var pedal: float = c.gas
+	var braking: bool = (c.slide and absf(pedal)<0.05) or along*pedal< -0.5
+	var longitudinal := -along*0.22
+	if braking:
+		longitudinal -= signf(along)*float(spec[Catalog.BRAKE])*factor(BRAKES)/spec[Catalog.MASS]
+		longitudinal = clampf(longitudinal,-speed/dt,speed/dt)
 	else:
-		var cap := cruise*(0.43 if pedal<0 else 1.0)
-		var force := acceleration*absf(pedal)*lerpf(1,0.56,clampf(speed/cap,0,1))
-		c.v += front*signf(pedal)*clampf(cap-speed,0,force*dt)
-		if speed>cap and not c.boosting:
-			c.v -= front*signf(along)*minf(speed-cap,4.2*dt)
-	c.v += (Vector3.DOWN*c.GRAVITY+c.wheels.force).slide(c.frame.y)*dt
+		var cap := (9.0 if pedal<0 else float(spec[Catalog.LIMIT]))*factor(GEARS)
+		var engine: float = float(spec[Catalog.ENGINE])*factor(POWER)/spec[Catalog.MASS]
+		longitudinal += engine*pedal*(0.55 if pedal<0 else 1.0)*clampf((cap-speed)/4,0,1)
+	# Combined tyre force on the contact plane, including banked walls.
+	var force := Vector2(lateral,longitudinal).limit_length(grip*load)
+	c.v += (c.frame.x*force.x+front*force.y)*dt
+	c.v += (Vector3.DOWN*GRAVITY+c.wheels.force).slide(c.frame.y)*dt
 
 func fly(c: RefCounted,dt: float) -> void:
 	c.air += dt
 	c.sliding = false
 	if c.hold>0 and c.jump:
-		c.v += c.frame.y*12.0*minf(dt,c.hold)
+		c.v += Vector3.UP*12.0*minf(dt,c.hold)
 		c.hold = maxf(0,c.hold-dt)
 	else: c.hold = 0
-	var input := Vector3(c.stick.y,-c.stick.x,-c.roll)
+	var input := Vector3(c.stick.y,-c.rack,-c.roll)
 	if c.slide:
-		if not c.slide_lock and is_zero_approx(c.roll): input.z = -c.stick.x
+		input.z = clampf(c.rack-c.roll,-1,1)
 		input.y = 0
-	# Angular inertia allows a player to catch or cancel the dodge by hand.
 	c.flip = maxf(0,c.flip-dt)
-	var drag := 0.88 if input.length_squared()>0.01 else 1.6
-	c.spin = (c.spin*exp(-drag*dt)+input.limit_length(1)*11.0*agility*dt).limit_length(6.5)
+	var drag := 1.6 if absf(input.x)+absf(input.y)+absf(input.z)<0.18 else 0.88
+	c.spin = (c.spin*exp(-(drag+0.8)*dt)+input*11.0*agility*dt).limit_length(6.5)
 	if c.spin.length_squared()>0.000001:
 		c.frame = (c.frame*Basis(c.spin.normalized(),c.spin.length()*dt)).orthonormalized()
-	c.v += (Vector3.DOWN*c.GRAVITY+c.face()*c.gas*1.4)*dt
+	c.v += Vector3.DOWN*GRAVITY*dt
 
 func launch(c: RefCounted) -> void:
+	var up: Vector3 = c.frame.y
+	var lift := (0.83*Vector3.UP+0.17*up).normalized()
 	if c.grounded or c.grace>0:
-		# Use the local normal on sidewalls to launch back into the field.
-		var up: Vector3 = c.frame.y
-		var lift := (0.83*Vector3.UP+0.17*up).normalized() if up.y>0.65 else up
-		c.v += lift*6.2
+		# Wall jumps need a normal impulse to clear the arena's curve.
+		c.v += (lift if up.y>0.65 else up)*6.2
 		c.detach = 0.075
 		c.grounded = false
 		c.grace = 0
@@ -119,13 +134,13 @@ func launch(c: RefCounted) -> void:
 	elif c.dodge>0:
 		c.hold = 0
 		c.dodge = 0
-		c.v.y += 3.6
-		if c.dodge_input.length_squared()>=0.13 or absf(c.roll)>0.2:
-			var dir: Vector2 = c.dodge_input.normalized()
-			if dir.is_zero_approx(): dir.x = signf(c.roll)
-			c.v += c.frame*Vector3(dir.x,0,dir.y)*4.6
-			c.spin = (c.spin+Vector3(dir.y,0,-dir.x)*6.25*agility).limit_length(6.5)
-			c.flip = 0.34
+		c.v += lift*3.6
+		var dir := Vector2(-c.rack,c.dodge_input.y)
+		if dir.length_squared()>c.threshold*c.threshold or absf(c.roll)>0.2:
+			var thrust := dir.limit_length(1)
+			c.v += c.frame*Vector3(thrust.x,0,thrust.y)*4.6
+			c.spin = (c.spin+Vector3(dir.y,0,-dir.x-c.roll)*2.35*agility).limit_length(6.5)
+			c.flip = 0.30
 			c.kick = 0.42
 	else: return
 	c.buffer = 0

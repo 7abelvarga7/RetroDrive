@@ -1,6 +1,6 @@
 extends Node3D
-const Art = preload("res://orbit/ink_mesh.gd")
-const Parts = preload("res://orbit/parts.gd")
+const Art = preload("res://art/sci_fi/ink_mesh.gd")
+const Parts = preload("res://art/sci_fi/parts.gd")
 var parts := Parts.new()
 const AQUA := Color("62f3ff")
 var jets: Array[Node3D] = []

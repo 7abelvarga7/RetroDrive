@@ -1,5 +1,5 @@
 extends RefCounted
-const Art := preload("res://orbit/ink_mesh.gd")
+const Art := preload("res://art/sci_fi/ink_mesh.gd")
 const DARK := Color("242035")
 const GOLD := Color("ffbf43",0.26)
 const MINT := Color("56fdef",0.14)

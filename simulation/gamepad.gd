@@ -95,7 +95,6 @@ func _send(g: Node,key: Key,down := true) -> void:
 		block_rt = axes.get(JOY_AXIS_TRIGGER_RIGHT,0.0)>0.07
 
 func _menu(g: Node) -> bool:
-	if g.orbit.active: return g.orbit.menu()
 	return g.arcade.menu() or g.atelier.active or g.race.menu() or g.settings.active or g.life.phone or g.campaign.planning or g.sandbox.menu or g.motor_pool.shop
 
 func handle(g: Node,event: InputEvent) -> void:
@@ -151,14 +150,6 @@ func handle(g: Node,event: InputEvent) -> void:
 			wheel = false
 		return
 	if held.has(id): return
-	if g.orbit.active:
-		held[id] = true
-		g.orbit.button(g,id)
-		return
-	if g.settings.active and id==JOY_BUTTON_RIGHT_STICK and g.settings.report.is_empty():
-		held[id] = true
-		_send(g,KEY_F1)
-		return
 	if g.arcade.active:
 		held[id] = true
 		g.arcade.button(g,id)
@@ -293,7 +284,7 @@ func tick(g: Node,dt: float) -> void:
 	if not active or layout.configuring(): return
 	# Briefly debounce a held trigger on entry. On foot keep the release
 	# requirement so exiting a car cannot trigger an unintended action.
-	if (g.riding or g.arcade.active or g.orbit.active) and block_rt and not (_menu(g) or g.hud.map.large or g.missions.message!=""):
+	if (g.riding or g.arcade.active) and block_rt and not (_menu(g) or g.hud.map.large or g.missions.message!=""):
 		grace += dt
 		if grace>=0.18: block_rt = false
 	else: grace = 0

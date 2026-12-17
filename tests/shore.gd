@@ -83,7 +83,7 @@ func _physics(t: SceneTree) -> void:
 	c.stick = Vector2.RIGHT
 	c.slide = true
 	for i in 10: c.step(DT,60,90,30)
-	t.check(c.spin.z< -0.5 and absf(c.spin.y)<0.01,"air roll replaces yaw")
+	t.check(c.spin.z>0.4 and absf(c.spin.y)<0.01,"air roll replaces yaw")
 	c.spawn(Vector3.ZERO)
 	c.stick = Vector2.ZERO
 	c.slide = false
@@ -176,12 +176,12 @@ func playground(t: SceneTree,g: Node) -> void:
 	t.tap(JOY_BUTTON_DPAD_LEFT)
 	g._physics_process(DT)
 	t.check(course.editing and course.points.is_empty(),"enter drive editor")
-	t.tap(JOY_BUTTON_DPAD_DOWN)
+	t.tap(JOY_BUTTON_DPAD_UP)
 	g._physics_process(DT)
 	t.check(course.points.is_empty(),"reject spawn gate")
 	for i in 4:
 		c.p = Vector3(0,c.half.y,18-12*i)
-		t.tap(JOY_BUTTON_DPAD_DOWN)
+		t.tap(JOY_BUTTON_DPAD_UP)
 		g._physics_process(DT)
 	t.tap(JOY_BUTTON_DPAD_RIGHT)
 	g._physics_process(DT)

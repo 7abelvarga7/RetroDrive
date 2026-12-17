@@ -297,6 +297,7 @@ func busy_run() -> void:
 	key(KEY_R)
 
 func verify() -> void:
+	preload("res://tests/shore_flight.gd").new().run(self)
 	preload("res://tests/afterburn_precision.gd").new().run(check)
 	chassis()
 	simulations()
@@ -345,6 +346,12 @@ func verify() -> void:
 	check(c.flip>0,"A forward dodge")
 	axis(JOY_AXIS_LEFT_Y,0)
 	check(not a.lock,"Hangar starts with chase view")
+	button(JOY_BUTTON_DPAD_DOWN)
+	g._physics_process(Match.STEP)
+	check(a.arena.rig.rear and a.arena.rig.reverse_mix>0,"D-pad down rear view")
+	button(JOY_BUTTON_DPAD_DOWN,false)
+	g._physics_process(Match.STEP)
+	check(not a.arena.rig.rear and a.arena.rig.reverse_mix==0,"rear view release")
 	tap(JOY_BUTTON_Y)
 	g._physics_process(Match.STEP)
 	check(a.lock,"Y ball camera")
@@ -389,8 +396,8 @@ func verify() -> void:
 	g._physics_process(0.204)
 	check(a.training.dropped==12 and a.accumulator<Match.STEP and a.accumulator>0,"bounded catch-up with remainder")
 	key(KEY_F5)
+	tap(JOY_BUTTON_RIGHT_STICK)
 	tap(JOY_BUTTON_DPAD_UP)
-	tap(JOY_BUTTON_DPAD_DOWN)
 	g._physics_process(Match.STEP)
 	check(a.run.player.v.is_zero_approx() and a.run.ball().v.is_zero_approx(),"car and ball reset")
 	camera_checks()
@@ -413,6 +420,7 @@ func verify() -> void:
 		await render(Match.TITLES[id])
 		key(KEY_ENTER)
 		check(a.state==a.PLAY and a.choice==id,"start "+str(id))
+		check(not a.lock,"Shore chase start "+str(id))
 		g._physics_process(1.0/60)
 		await render("TURBÓ" if id%2 else "BOOST")
 		if id==Match.LAB:
@@ -431,7 +439,6 @@ func verify() -> void:
 	check(not a.active and g.view.mode==2 and g.scene.visible and g.camera.current and g.pos==old,"return to chase")
 	await preload("res://tests/apex.gd").new().verify(self,g)
 	preload("res://tests/shore.gd").new().roads(self,g)
-	await preload("res://tests/orbit.gd").new().verify(self,g)
 	check(font.overflow.is_empty(),"HUD overflow "+str(font.overflow).left(300))
 	# Closing the window during a run must also dispose the separate venue.
 	a.open(g)

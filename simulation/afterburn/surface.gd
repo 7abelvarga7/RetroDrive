@@ -9,6 +9,7 @@ var width := 0.0
 var depth := 0.0
 var roof := 0.0
 var space: PhysicsDirectSpaceState3D
+var lens := PhysicsRayQueryParameters3D.new()
 var query := PhysicsShapeQueryParameters3D.new()
 var sphere := SphereShape3D.new()
 var box := BoxShape3D.new()
@@ -82,3 +83,22 @@ func sweep(p: Vector3,delta: Vector3,r: float,mask := SOLID,basis := Basis.IDENT
 	count += 1
 	elapsed += Time.get_ticks_usec()-before
 	return fractions[0] if not fractions.is_empty() else 1.0
+
+# Five parallel probes, matching the WorldCraft chase camera. The arena's
+# analytic bank and ceiling clamps still run even without a physics space.
+func chase_clearance(pivot: Vector3,offset: Vector3,right: Vector3) -> float:
+	var allowed := offset.length()
+	if not space: return allowed
+	var before := Time.get_ticks_usec()
+	lens.collision_mask = CAMERA
+	var side := right*0.22
+	var up := Vector3.UP*0.22
+	for probe: Vector3 in [Vector3.ZERO,side,-side,up,-up]:
+		lens.from = pivot+probe
+		lens.to = lens.from+offset
+		var hit := space.intersect_ray(lens)
+		if not hit.is_empty():
+			allowed = minf(allowed,maxf(0.3,lens.from.distance_to(hit.position)-0.35))
+	count += 5
+	elapsed += Time.get_ticks_usec()-before
+	return allowed

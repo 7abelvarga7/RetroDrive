@@ -1,5 +1,5 @@
 extends Node3D
-const Art = preload("res://orbit/ink_mesh.gd")
+const Art = preload("res://art/sci_fi/ink_mesh.gd")
 const CREAM := Color("fff0cc")
 const WOOD := Color("955040")
 const ROOF := Color("ad5242")

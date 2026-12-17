@@ -1,7 +1,7 @@
 extends Node3D
 # Each planet owns a height function, a road, a palette and five instanced
 # families of scenery. Only the local tiles live in the scene tree.
-const Art := preload("res://orbit/ink_mesh.gd")
+const Art := preload("res://art/sci_fi/ink_mesh.gd")
 const SPAN := 64
 const GRID := 8
 const RADIUS := 3
@@ -35,7 +35,7 @@ var templates: Array[Mesh] = []
 var keep_clear := PackedVector2Array()
 var noise := FastNoiseLite.new()
 var moon: MeshInstance3D
-var settlement := preload("res://orbit/outpost.gd").new()
+var settlement := preload("res://art/sci_fi/outpost.gd").new()
 var motes: MultiMeshInstance3D
 var built := 0
 

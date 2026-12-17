@@ -8,7 +8,7 @@ Open F10 and choose The Hangar with the Manta and Pulse ball. F6 starts at the m
 
 F5 displays the chassis box, center of mass, supported wheel normals, velocity, gravity-only ball path and timing. W is a bit mask, with 15 indicating four contacts. The replay line gives the cursor, length, maximum positional divergence in reference metres and number of ticks with differing drive or ball state. Camera pose is recorded for inspection at the last displayed frame. It has no influence on the physics comparison. The camera may sample different presentation times at different frame rates.
 
-The local tape in `user://afterburn-replay-v2.dat` holds up to 3,600 ticks. Recording another take replaces it. The data includes the profile revision, scale, fixed step, venue seed, spawn, input edges, analog samples, transforms, velocities, angular motion, boost, support, jump and flip state and both parts of the contact impulse. Tapes with an incompatible profile are rejected. Practice resets are disabled in scored challenges.
+The local tape in `user://afterburn-replay-v2.dat` holds up to 3,600 ticks. Recording another take replaces it. The data includes the profile revision, scale, fixed step, venue seed, spawn, input edges, analog samples, transforms, velocities, angular motion, boost, support, jump and flip state and both parts of the contact impulse. Tapes with an incompatible profile or solver are rejected. Solver 3 adds continuous bumper recovery and updates Shore input and flight. Scored events completed with a manual recovery do not post new records.
 
 ## What was measured
 

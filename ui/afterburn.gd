@@ -2,7 +2,8 @@ extends RefCounted
 const Controls := preload("res://simulation/afterburn/controls.gd")
 const Profile := preload("res://simulation/afterburn/profile.gd")
 const LABELS := [
-	["STEERING","KORMÁNYZÁS"],["AIR CONTROL","LÉGI IRÁNYÍTÁS"],["STICK DEADZONE","HOLTZÓNA"],["DODGE THRESHOLD","SZALTÓKÜSZÖB"],
+	["STEERING","KORMÁNYZÁS"],["AIR CONTROL","LÉGI IRÁNYÍTÁS"],["PRECISION DEADZONE","PRECISION HOLTZÓNA"],["PRECISION DODGE","PRECISION SZALTÓ"],
+	["SHORE DEADZONE","SHORE HOLTZÓNA"],["SHORE DODGE","SHORE SZALTÓ"],
 	["FIELD OF VIEW","LÁTÓSZÖG"],["DISTANCE","TÁVOLSÁG"],["HEIGHT","MAGASSÁG"],["PITCH","DŐLÉSSZÖG"],
 	["STIFFNESS","MEREVSÉG"],["ORBIT SPEED","FORGÁSI SEBESSÉG"],["TRANSITION","ÁTMENET"],
 	["INVERT CAMERA Y","KAMERA Y MEGFORDÍTÁSA"],["INVERT AIR PITCH","LÉGI DŐLÉS MEGFORDÍTÁSA"],["VIBRATION","REZGÉS"],
@@ -10,7 +11,7 @@ const LABELS := [
 	["JUMP / DODGE","UGRÁS / SZALTÓ"],["BOOST","TURBÓ"],["SLIDE / AIR ROLL","CSÚSZÁS / ORSÓ"],["ROLL LEFT","ORSÓ BALRA"],["ROLL RIGHT","ORSÓ JOBBRA"],
 	["BALL CAMERA","LABDAKAMERA"],["REAR VIEW","HÁTRANÉZÉS"],["RESET CAR","AUTÓ VISSZA"],["RESET BALL","LABDA VISSZA"],
 	["NEXT BALL","KÖVETKEZŐ LABDA"],["LOB","EMELÉS"],["GAS / NOSE DOWN","GÁZ / ORR LE"],["BRAKE / NOSE UP","FÉK / ORR FEL"],["LEFT","BALRA"],["RIGHT","JOBBRA"]]
-const PAD := ["A","B","X","LB","RB","Y","R3","UP","DOWN","LEFT","RIGHT"]
+const PAD := ["A","B","X","LB","RB","Y","DOWN","R3","UP","LEFT","RIGHT"]
 const PAINT := ["58f7da","ffcf60","498aff","9477ff","ff6431","dfedff"]
 
 func shortcut(c: Controls,action: int,pad: bool) -> String:

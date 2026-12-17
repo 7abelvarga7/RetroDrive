@@ -1,7 +1,7 @@
 extends Node3D
 # The existing civilian skeleton supplies the body, shoes, garments and clips.
 # The sculpted heads use local coordinates on the animated head joint.
-const Art := preload("res://orbit/ink_mesh.gd")
+const Art := preload("res://art/sci_fi/ink_mesh.gd")
 const Rig := preload("res://art/civilian.gd")
 const NAMES := ["RICK","MORTY","SUMMER","JERRY","BETH","SPACE BETH"]
 const TOP := ["86e5e9","ffdd33","ed64ae","526532","ee4562","39384e"]

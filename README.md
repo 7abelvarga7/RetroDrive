@@ -8,30 +8,6 @@ In cars, use the left stick for steering and RT / LT for acceleration and brake 
 
 Set a waypoint on the map for upcoming turns, distance to the junction, arrival and wrong-way guidance. The highlighted route advances along your road and recalculates after a diversion. Boats and aircraft use direct distances.
 
-## LEONIDA Orbit · Star Mail
-
-Press **F1** in the city, or **Start → click the right stick**. The street freezes while you visit the house. The ship, cleared episodes, pilot, ending and 30 survey finds use a separate `user://leonida-orbit.cfg` profile. Return via **F1**, or **Start → Y** during play. The game saves episode clears. You can retry the current leg from pause during a session.
-
-| Location | Keyboard | Controller |
-| --- | --- | --- |
-| House | WASD move, Q change pilot, E interact, B builder, M chart | Left stick, LB change pilot, A interact, X builder, Y chart |
-| Mode 2 house | Tab visits the city as this pilot | RB visits the city. Repeat with the same pilot to restore the usual driver |
-| Builder | Arrows adjust nine slots, Enter saves and shows chart, Esc saves and returns | D-pad, A or B |
-| Star chart | Arrows select, Enter starts an episode, F surveys | D-pad, A or X |
-| Dialogue | Click or Enter to advance. Arrows choose the ending | A advances, D-pad chooses |
-| Space | W/S thrust, A/D turn, E/Q climb or descend, Shift boost, Ctrl shield, F pulse | RT/LT thrust, left stick steer, A/RB climb or descend, B boost, LB shield, X pulse |
-| Surface | WASD, Space jump, E mount or walk, Tab swap, F use, Ctrl shield, Shift sprint | Left stick, RT/LT drive, A jump, Y mount, RB swap, X use, LB shield, B sprint |
-| Survey | Space/Ctrl climb or descend, E land or recall, F scan, Tab cycles local rides | A/LB climb or descend, Y land or recall, X scan, RB cycles local rides |
-| Camera and retry | Right-drag or arrows to look. Esc then Tab to retry | Right stick to look. Start then RB to retry |
-
-Rick recharges quickly, Morty jumps higher, Summer sprints faster, Jerry keeps the calf close, Beth adds health and Space Beth fires faster. Talk to the others on the lawn. The garage has a lift behind the shelf. Look for an airborne mail pickup off the western beach back in LEONIDA.
-
-All ten episodes are available for replay. Follow the big gate in space. Tap **Tab / Y** for course hold, then apply thrust. Manually steering or changing height cancels the assist. Smaller rings restore charge and give extra health at landing. On Echo Glass the four bells run left to right from the starting view. Tap the action at each bell after the demonstration. On Frostbite, stop at each heater until the counter advances. On Fine Print, jump over the red wave or raise the shield and pulse when the core opens.
-
-Survey flights are untimed. Drop below 20 m and within 25 m of a spinning specimen to log it. Descend below 10 m above clear terrain to land. You can recall the ship anywhere. Gold ticks on the chart mark specimens, stars mark episodes.
-
-The house, garage, ship and parts system adapt Rift-Sprocket. The six playable family members use LEONIDA's PSX Creator rig. The new story, locations, equipment and scenes live in `orbit/`. Each world covers a 3.2 km square. A seeded 64 m tile grid shares terrain sampling with collision and unloads outside a 7 by 7 window. Add palette, relief, gravity and landmark geometry in `planet.gd`, habitat variants in `outpost.gd`, dialogue in `serial.gd` and objective rules in `encounter.gd`. Survey and story share the same world seed.
-
 ## Shore Drive
 
 Open **F10 → F8**, or **Start → View → click the right stick**. This garage has 27 vehicles adapted from WorldCraft alongside Manta, Talon and Pickup. Rotate the preview with the right stick. Choose a car with **Q / E** or **LB / RB**. Use arrows or the D-pad to change rows and values. Changes save per vehicle when you leave with Enter, Esc, A or B. R or X resets just the current car.
@@ -40,13 +16,13 @@ Open **F10 → F8**, or **Start → View → click the right stick**. This garag
 - Tune engine, gearing, brakes, steering lock and response, grip, downforce and aerial agility. The eight sliders apply to Shore handling. Paint, accent and rim options depend on the model. The board and eleven small vehicles also take any of twelve riders with independent fur colours.
 - **Grand Prix** has a ninth vehicle slot for the current Shore garage build. Go left from Rally to find it. Press F8 or X on that slot to change cars and tune the build. Its lap records and ghosts are separate. Cosmetic changes keep existing times.
 - **Mode 2** lets you take a loan car onto the street. Open the Shore garage while on foot outdoors and press **F4 / Y**. This reuses one loan car and checks for space around the player. The original street controls apply. Stop to tune the loan car with F8.
-- **The Hangar** starts in chase view. Tap **Tab / Y** for ball tracking, hold **C / right stick click** to look behind. RT and LT drive, A jumps, B boosts, X slides or rolls in the air. Use the left stick for pitch and yaw. Tapes preserve the handling and vehicle used at recording time.
+- **Shore camera** starts in chase view in all ten events. Tap **Tab / Y** for ball or gate tracking. Hold **V / D-pad down** to look behind. RT and LT drive, A jumps, B boosts, X slides or rolls in the air. Use the left stick for pitch and yaw. Tapes preserve the handling and vehicle used at recording time.
 
 ### Shore Run
 
-While driving in the Hangar, press **F1 / left stick click** for a ten-gate course. The clock starts on movement. Use the blue launch pad before the high ring. Drums, cones and tyre stacks move when hit. Press **R / D-pad up** to restart or **F1 / left stick click** to return to the ball.
+While driving in the Hangar, press **F1 / left stick click** for a ten-gate course. The clock starts on movement. Use the blue launch pad before the high ring. Drums, cones and tyre stacks move when hit. Press **R / right stick click** to restart or **F1 / left stick click** to return to the ball.
 
-Press **T / D-pad left** on the standard course to build a route. Drive or fly to a location and use **F / D-pad down** to place a gate, **G / D-pad right** to undo and **T / D-pad left** to save and race. Place 3–24 gates at least 8 metres apart, away from the boundary. The last saved course loads first. On that course, T or D-pad left switches back to the standard course. Each route and handling setup has its own best time.
+Press **T / D-pad left** on the standard course to build a route. Drive or fly to a location and use **F / D-pad up** to place a gate, **G / D-pad right** to undo and **T / D-pad left** to save and race. Place 3–24 gates at least 8 metres apart, away from the boundary. The last saved course loads first. On that course, T or D-pad left switches back to the standard course. Each route and handling setup has its own best time.
 
 ## Afterburn
 
@@ -70,19 +46,23 @@ For a short competition car, choose **Manta**. It has a short wheelbase, a wide 
 
 | Action | Controller | Keyboard or mouse |
 | --- | --- | --- |
-| Accelerate / brake and reverse | RT / LT | W / S |
-| Steer or yaw | Left stick horizontal | A / D |
+| Accelerate / brake and reverse | RT / LT | W / S or ↑ / ↓ |
+| Steer or yaw | Left stick horizontal | A / D or ← / → |
 | Pitch nose up / down in flight | Pull back / push forward | S / W |
 | Jump, hold for height | A | Space or right click |
 | Boost | B | Shift or left click |
 | Powerslide or free air roll | X and steer | Ctrl and steer |
-| Roll left / right | LB / RB | Q / E |
+| Roll left / right | LB / RB | Q / E or C |
 | Switch between follow and ball or gate camera | Y | Tab |
-| Look around / hold rear view | Right stick / click | Mouse / C |
-| Hangar car reset / ball reset | D-pad up / down | R / F |
+| Look around / hold rear view | Right stick / D-pad down | Mouse / V |
+| Car recovery / Hangar ball reset | Right stick click / D-pad up | R / F |
 | Hangar full reset | View | Backspace |
 | Hangar lob / change ball | D-pad right / left | G / T |
 | Select next live ball in Prism Pool | D-pad left | T |
+
+**Recovery** resets your car in the Hangar, restarts a drill or Shore Run, or recovers you during an event. Using recovery in a scored event lets you finish without posting a record. In a duel or save challenge the ball stays live. Existing custom bindings take precedence over defaults.
+
+Shore uses separate axes for steering and pitch, with 15% dead zones on each and 5% on the triggers. The right stick orbits the last upright heading during a flip. The arrow keys let you accelerate without pitching. In the air only boost adds forward thrust. Pit Setup has separate dead zone and dodge controls for Shore and Precision.
 
 In **The Hangar**, press F6 to start recording from the marked grid. Press it again to save, or drive for 30 seconds. F7 replays the last take and pauses at the end. F5 shows the hitbox, wheel contacts, velocity and a gravity-only flight estimate. While paused, F8 advances one simulation tick. F5 hides diagnostics. See [Afterburn calibration](AFTERBURN_CALIBRATION.md) for measurements and test coverage.
 

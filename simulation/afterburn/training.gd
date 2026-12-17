@@ -2,6 +2,7 @@ extends RefCounted
 # Compact local input and telemetry tape. Never deserialize engine objects.
 const Profile := preload("res://simulation/afterburn/profile.gd")
 var path := "user://afterburn-replay-v2.dat"
+const SOLVER := 3
 const LIMIT := 3600
 var recording := false
 var playing := false
@@ -19,7 +20,7 @@ var frames := PackedFloat32Array()
 
 func begin(r: RefCounted,options: Dictionary) -> void:
 	samples.clear()
-	header = {"revision":Profile.REV,"step":Profile.STEP,"scale":Profile.S,"seed":88421+r.mode,
+	header = {"solver":SOLVER,"revision":Profile.REV,"step":Profile.STEP,"scale":Profile.S,"seed":88421+r.mode,
 		"body":r.player.body,"ball":r.ball().kind,"options":options.duplicate(),
 		"start":Transform3D(r.player.frame,r.player.p),"serve":r.ball().p}
 	if r.player.setup: header.shore = r.player.setup.values.duplicate()
@@ -51,6 +52,7 @@ func load_tape(testing: bool) -> bool:
 		header = h
 		samples = frames_in
 	if samples.is_empty() or samples.size()>LIMIT or header.get("revision")!=Profile.REV: return false
+	if header.get("solver")!=SOLVER: return false
 	if header.get("step")!=Profile.STEP or header.get("scale")!=Profile.S: return false
 	if not header.get("start") is Transform3D or not header.get("serve") is Vector3: return false
 	if header.get("body") not in [0,1,2] or header.get("ball") not in [0,1,2,3,4]: return false

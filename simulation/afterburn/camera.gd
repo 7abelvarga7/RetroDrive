@@ -15,11 +15,13 @@ var spin_time := 0.0
 var options: Dictionary
 var pace := 0.0
 var reverse_mix := 0.0
+var vertical_fov := 65.0
 const Shore := preload("res://simulation/afterburn/shore.gd")
 
 func update(cam: Camera3D,c: RefCounted,pose: Transform3D,target: Vector3,lock: bool,look: Vector2,dt: float,snap: bool,celebrate: float) -> void:
 	var o := options
 	var chase: bool = c.setup!=null and c.setup.values[Shore.CAMERA]==1
+	if snap: cam.near = 0.20 if chase else 0.08
 	var model: int = c.setup.values[Shore.CAR] if chase else 0
 	var board := model==8
 	var kart := Shore.Catalog.small(model) and not board
@@ -28,9 +30,12 @@ func update(cam: Camera3D,c: RefCounted,pose: Transform3D,target: Vector3,lock: 
 	var velocity: Vector3 = c.v.slide(Vector3.UP)
 	var travel := velocity.normalized()
 	if chase:
-		if flat.length()>0.17 and (pose.basis.y.y>=0.25 or snap):
+		if snap:
+			reverse_mix = 0
+			pace = 0
+		if flat.length_squared()>0.001 and (pose.basis.y.y>=0.25 or snap):
 			heading = flat.normalized()
-		pace = lerpf(pace,minf(velocity.length()/50,1),1.0 if snap else 1.0-exp(-4.0*dt))
+		pace = lerpf(pace,minf(velocity.length()/50,1),1.0-exp(-4.0*dt))
 	elif flat.length()>0.17 and (c.grounded or (c.flip<=0 and velocity.length()>1.1) or snap):
 		heading = flat.normalized()
 		if velocity.length()>1.1 and travel.dot(heading)>0.1:
@@ -59,16 +64,19 @@ func update(cam: Camera3D,c: RefCounted,pose: Transform3D,target: Vector3,lock: 
 		orbit = orbit.lerp(Vector2(PI,0) if rear else look*Vector2(2.84,1.02),1-exp(-dt*float(o.swivel)*2.6))
 	var desired := atan2(-heading.x,-heading.z)
 	desired = lerp_angle(desired,atan2(-bearing.x,-bearing.z),mix)
+	# Keep the last upright car bearing independent of player orbit.
+	# Both orbit and rear view enter the same damped yaw as steering.
+	if chase: desired += orbit.x+PI*reverse_mix
 	var tilt := clampf(atan2(delta.y-0.8,d+3.1),-0.54,1.04)
 	var desired_pitch := deg_to_rad(o.pitch)+tilt*mix
 	if snap:
 		yaw = desired
 		pitch = desired_pitch
 	else:
-		yaw = lerp_angle(yaw,desired,response)
+		yaw = wrapf(yaw+wrapf(desired-yaw,-PI,PI)*response,-PI,PI)
 		pitch = lerpf(pitch,desired_pitch,response)
-	var look_back := PI*smoothstep(0,1,reverse_mix) if chase else 0.0
-	var forward := Vector3.FORWARD.rotated(Vector3.UP,yaw-orbit.x+look_back+1.18*minf(celebrate,2.1))
+	var view_yaw := yaw if chase else yaw-orbit.x
+	var forward := Vector3.FORWARD.rotated(Vector3.UP,view_yaw+1.18*minf(celebrate,2.1))
 	var right := forward.cross(Vector3.UP)
 	var angle := clampf(pitch-(0.0 if chase else orbit.y),-1.23,1.18)
 	var dir := forward.rotated(right,angle)
@@ -95,8 +103,13 @@ func update(cam: Camera3D,c: RefCounted,pose: Transform3D,target: Vector3,lock: 
 		aim_offset = forward.rotated(right,clampf(tilt*mix,-0.5,1.1))*(2.0+1.55*pace)
 		length = Vector2(distance,height).length()+minf(celebrate,1.5)
 	var offset := -dir*length
-	var clip: float = c.world.sweep(pivot,offset,0.26,Surface.CAMERA) if c.world else 1.0
-	var allowed := maxf(0.7,length*clip-(0.35 if chase else 0.12) if clip<1 else length)
+	var allowed := length
+	if c.world:
+		if chase:
+			allowed = c.world.chase_clearance(pivot,offset,right)
+		else:
+			var clip: float = c.world.sweep(pivot,offset,0.26,Surface.CAMERA)
+			if clip<1: allowed = maxf(0.7,length*clip-0.12)
 	if snap or allowed<boom: boom = allowed
 	else: boom = lerpf(boom,allowed,1-exp(-dt*(7.0 if chase else 5.5)))
 	var eye := pivot-dir*boom
@@ -127,6 +140,7 @@ func update(cam: Camera3D,c: RefCounted,pose: Transform3D,target: Vector3,lock: 
 	if chase:
 		# Shore Drive specified vertical FOV. LEONIDA holds horizontal FOV.
 		var vertical := lerpf(65,73,pace)+(4 if c.boosting else 0)
-		fov = clampf(rad_to_deg(2*atan(tan(deg_to_rad(vertical)*0.5)*16/9))+float(o.fov)-110,70,121)
-		response = 1 if snap else 1.0-exp(-dt*5)
-	cam.fov = lerpf(cam.fov,fov,response)
+		vertical_fov = vertical if snap else lerpf(vertical_fov,vertical,1.0-exp(-dt*5))
+		cam.fov = clampf(rad_to_deg(2*atan(tan(deg_to_rad(vertical_fov)*0.5)*16/9))+float(o.fov)-110,70,121)
+	else:
+		cam.fov = lerpf(cam.fov,fov,response)
