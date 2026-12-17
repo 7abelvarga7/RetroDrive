@@ -188,6 +188,8 @@ func draw(h: Control,a: RefCounted) -> void:
 			else:
 				var dv: Vector3 = f.target-a.ship.position
 				_arrow(h,Vector2(dv.x,dv.z).rotated(a.ship.heading-f.look.x),("  %+d M"%roundi(dv.y)) if absf(dv.y)>8 else "")
+				var head := t("COURSE HOLD","IRÁNYTARTÁS") if f.assist else t("ALIGN","IRÁNYBA")
+				h.font.text(h,Vector2(24,60),("Y  " if pad else "TAB  ")+head,MINT if f.assist else PAPER,1,false,true)
 				if f.warning>0: h.font.text(h,Vector2(320,269),t("INCOMING / SHIELD","VESZÉLY / PAJZS"),CORAL,1,true,true)
 				bar(h,("RT LT " if pad else "W S ")+t("DRIVE","GÁZ")+("   LS " if pad else "   A D ")+t("TURN","FORDUL")+("   A RB " if pad else "   E Q ")+t("UP DOWN","FEL LE")+("   B " if pad else "   SHIFT ")+t("BOOST","TURBÓ")+("   X " if pad else "   F ")+t("PULSE","IMPULZUS")+("   LB " if pad else "   CTRL ")+t("SHIELD","PAJZS"))
 		a.LAND: bar(h,Story.PLANETS[a.episode]+"   /   %.2f G"%a.world.gravity)

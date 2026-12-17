@@ -54,6 +54,10 @@ func verify(t: SceneTree,g: Node) -> void:
 			await t.render("ORBIT")
 			t.key(KEY_ENTER)
 			await t.render(Story.t("FLY THROUGH THE BIG PORTAL","REPÜLJ ÁT A NAGY KAPUN"))
+			a.ship.position = Vector3(27,31,-12)
+			a.ship.heading = 1.77
+			t.tap(JOY_BUTTON_Y)
+			t.check(a.flight.assist,"course hold from controller")
 		a.held[KEY_W] = true
 		a.held[KEY_F] = true
 		for j in 470:

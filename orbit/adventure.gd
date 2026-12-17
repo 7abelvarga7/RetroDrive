@@ -65,6 +65,7 @@ var field_shield: Node3D
 var halo: MeshInstance3D
 var hp := 100.0
 var charge := 100.0
+var depleted := false
 var flash := 0.0
 var held := {}
 var pulse := false
@@ -150,6 +151,8 @@ func close(g: Node) -> void:
 	audio.motor(false,0)
 	audio.radio.stream_paused = muted_before
 	audio = null
+	# On window close the viewport has already released its canvas.
+	if not g.pixels.is_inside_tree(): return
 	g.scene.show()
 	g.camera.current = true
 	g.view._resolution(g,g.view.active)
@@ -335,6 +338,7 @@ func _arrive(explore := false) -> void:
 	halo.hide()
 	hp = 100+rings*6+(20 if chosen==4 else 0)
 	charge = 100
+	depleted = false
 	if explore:
 		state = FIELD
 		survey = Survey.new()
@@ -477,6 +481,9 @@ func _field_step(dt: float,move: Vector2,fast: bool,fire: bool) -> void:
 	halo.position = world.at(p,0.11)
 	halo.scale = Vector3.ONE*(1.9 if ride else 0.89)
 	pilot.position = at
+	if charge<=0: depleted = true
+	if charge>=20: depleted = false
+	guard = guard and not depleted
 	var action := "cower" if guard else ""
 	if flash>0.22: action = "hit"
 	if ride:
@@ -494,7 +501,6 @@ func _field_step(dt: float,move: Vector2,fast: bool,fire: bool) -> void:
 	if survey:
 		_follow(at+Vector3.UP*1.32,8.35 if ride else 5.3)
 		return
-	guard = guard and charge>0.5
 	charge = clampf(charge+dt*(-27+parts.items[6]*9 if guard else (23 if chosen==0 else 14)),0,100)
 	field_shield.visible = guard
 	field_shield.position = at
@@ -614,6 +620,7 @@ func button(g: Node,id: int) -> void:
 		keys[JOY_BUTTON_Y] = KEY_M
 		keys[JOY_BUTTON_LEFT_SHOULDER] = KEY_Q
 	if state==FIELD: keys[JOY_BUTTON_A] = KEY_SPACE
+	if state==FLY: keys[JOY_BUTTON_Y] = KEY_TAB
 	if not menu() and id==JOY_BUTTON_B: return
 	if keys.has(id): key(g,keys[id])
 
@@ -695,6 +702,7 @@ func key(g: Node,k: Key) -> void:
 					_home()
 		FLY,LAND,FIELD:
 			if back: pause_game()
+			elif state==FLY and k==KEY_TAB: flight.assist = not flight.assist
 			elif survey and k==KEY_E: survey.toggle(self)
 			elif survey and k==KEY_F: survey.scan(self)
 			elif survey and survey.flying: return

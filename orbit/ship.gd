@@ -11,6 +11,7 @@ var tilt := 0.0
 var energy := 100.0
 var hull := 100.0
 var guarded := false
+var exhausted := false
 var cooldown := 0.0
 var hit_time := 0.0
 var top_speed := 28.0
@@ -92,8 +93,11 @@ static func shield(parent: Node3D, radius: float, height: float) -> MeshInstance
 	return hex.make(parent)
 
 func step(dt: float, throttle: float, steer: float, lift: float, boost: bool, guard: bool) -> Vector3:
-	guarded = guard and energy>0.0
-	var fast := boost and energy>0.0
+	# Require enough charge for a useful burst before engaging again.
+	if exhausted and energy>=24: exhausted = false
+	if energy<=0: exhausted = true
+	guarded = guard and not exhausted
+	var fast := boost and not exhausted
 	energy = clampf(energy+dt*((-25.0+parts.items[6]*10) if guarded else (-16.0 if fast else 13.0)),0,100)
 	var desired := throttle*top_speed*(2.2 if fast else 1.0)
 	speed = move_toward(speed,desired,dt*(36 if fast else 23))

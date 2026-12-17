@@ -13,6 +13,8 @@ var age := 0.0
 var warning := 0.0
 var warp := 0.0
 var salvaged := 0
+var assist := false
+var stream: MeshInstance3D
 var look := Vector2.ZERO
 
 func build(id: int,craft: Ship) -> void:
@@ -43,6 +45,14 @@ func build(id: int,craft: Ship) -> void:
 			var end := rot*Vector3.RIGHT.rotated(Vector3.UP,(j+1)*TAU/64)
 			sky.beam(centre+start*(207+i*13),centre+end*(207+i*13),4.6,Color(spec[4],0.25))
 	sky.make(self)
+	var tunnel := Art.new()
+	for i in 106:
+		var theta := TAU*i/106
+		var point := Vector3.RIGHT.rotated(Vector3.BACK,theta)*rng.randf_range(7.7,17)
+		point.z = rng.randf_range(-74,7)
+		tunnel.beam(point,point+Vector3.BACK*rng.randf_range(3,14),0.076,Props.MINT if i%2 else Color(spec[4],0.07))
+	stream = tunnel.make(self)
+	stream.hide()
 	var rock := Art.new()
 	rock.ball(Vector3.ZERO,Vector3.ONE*3.1,Color(spec[3]).lightened(0.23),7,5)
 	rock.ball(Vector3(-2,1.4,1),Vector3.ONE*1.52,Color(spec[2]),5,4)
@@ -70,10 +80,24 @@ func tick(a: RefCounted,dt: float,move: Vector2,lift: float,boost: bool,fire: bo
 		ship.position = ship.position.lerp(target+Vector3.FORWARD*(k*k*136),minf(1,dt*4))
 		ship.rotation.y = lerp_angle(ship.rotation.y,0,dt*6)
 		ship.rotation.z = TAU*smoothstep(0.12,0.8,k)
+		stream.visible = true
+		stream.position = ship.position+Vector3.BACK*fposmod(warp*36,9.5)
+		stream.rotation.z = warp*0.68
+		stream.scale = Vector3.ONE*(1.0+1.6*pow(1.0-sin(k*PI),2))
 		cam.fov = 69+34*sin(k*PI)
 		cam.position = ship.position+Vector3(0,3.8,14+5*sin(k*PI))
 		cam.look_at(ship.position)
 		return
+	# Course hold turns back toward a missed gate, including vertical
+	# alignment. The pilot still handles energy, speed and the swarm.
+	if absf(move.x)>0.26 or absf(lift)>0.2: assist = false
+	if assist:
+		var delta := target-ship.position
+		var goal := atan2(-delta.x,-delta.z)
+		var error := angle_difference(ship.heading,goal)
+		move.x = clampf(-error*2.15,-1,1)
+		lift = clampf(delta.y*0.21,-1,1)
+		if absf(error)>0.58 or absf(delta.y)>delta.length()*0.43: move.y = 0
 	ship.position += ship.step(dt,-move.y,move.x,lift,boost,a.guard)*dt
 	ship.position = ship.position.clamp(Vector3(-135,-76,target.z-74),Vector3(135,76,80))
 	if ship.position.distance_to(target)<13:

@@ -26,7 +26,7 @@ Press **F1** in the city, or **Start → click the right stick**. The street fre
 
 Rick recharges quickly, Morty jumps higher, Summer sprints faster, Jerry keeps the calf close, Beth adds health and Space Beth fires faster. Talk to the others on the lawn. The garage has a lift behind the shelf. Look for an airborne mail pickup off the western beach back in LEONIDA.
 
-All ten episodes are available for replay. Follow the big gate in space. Smaller rings restore charge and give extra health at landing. On Echo Glass the four bells run left to right from the starting view. Tap the action at each bell after the demonstration. On Frostbite, stop at each heater until the counter advances. On Fine Print, jump over the red wave or raise the shield and pulse when the core opens.
+All ten episodes are available for replay. Follow the big gate in space. Tap **Tab / Y** for course hold, then apply thrust. Manually steering or changing height cancels the assist. Smaller rings restore charge and give extra health at landing. On Echo Glass the four bells run left to right from the starting view. Tap the action at each bell after the demonstration. On Frostbite, stop at each heater until the counter advances. On Fine Print, jump over the red wave or raise the shield and pulse when the core opens.
 
 Survey flights are untimed. Drop below 20 m and within 25 m of a spinning specimen to log it. Descend below 10 m above clear terrain to land. You can recall the ship anywhere. Gold ticks on the chart mark specimens, stars mark episodes.
 
