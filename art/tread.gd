@@ -40,7 +40,7 @@ func track(car: Car,dt: float,brake: bool,wet := 0.0) -> void:
 		vehicle = 0
 		return
 	var slip := absf(car.velocity.cross(car.forward()))
-	if not brake and slip<3.4:
+	if (car.dynamics and not car.dynamics.contact) or (not brake and slip<3.4):
 		vehicle = 0
 		return
 	var strength := clampf((slip-2)/6,0.18,0.62)
@@ -50,10 +50,14 @@ func track(car: Car,dt: float,brake: bool,wet := 0.0) -> void:
 	var axle := car.pos-direction*car.half_axis
 	var bike := car.category=="bike"
 	var span := 0.0 if bike else car.radius*0.78
+	if car.dynamics:
+		axle = car.pos-direction*car.dynamics.axle
+		span = car.dynamics.half_track
 	var id := car.get_instance_id()
 	for i in (1 if bike else 2):
 		var p := axle+direction.orthogonal()*(2*i-1)*span
 		var height := 0.116 if car.circuit else car._surface(p)+0.031
+		if car.dynamics: height = car.dynamics.heights[2+i]+0.017
 		var tip := Vector3(p.x,height,p.y)
 		var prev: Vector3 = previous[i]
 		var step := tip-prev

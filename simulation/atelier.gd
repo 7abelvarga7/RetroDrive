@@ -84,7 +84,7 @@ func _trim(d: PackedInt32Array,id: String,mat: Material) -> ArrayMesh:
 	return g.build(mat)
 
 func equip(vehicle: Car) -> void:
-	if not accepts(vehicle) or vehicle.shore_setup: return
+	if (not accepts(vehicle) and not (vehicle.circuit and vehicle.kind=="buggy")) or vehicle.shore_setup: return
 	var d := profile(vehicle.kind)
 	if not config.has_section_key("cars",vehicle.kind) and vehicle.finish<0 and not vehicle.trim: return
 	vehicle.tune = _stats(d)
@@ -231,7 +231,8 @@ func draw(h: Control) -> void:
 	if screen: h.draw_texture_rect(screen.get_texture(),Rect2(313,72,292,152),false)
 	h.font.text(h,Vector2(459,82),kind.to_upper().replace("_"," "),Board.GOLD,1,true)
 	var stats := _stats(draft)
-	var max_speed := float(Fleet.SPECS[kind][3])*float(stats.gears)*3.6
+	var max_speed := float(Fleet.SPECS[kind][3])*float(stats.gears)*3.6*(1.46 if g.race.active else 1.0)
+	if g.race.active and g.race.choice==17 and kind=="muscle": max_speed *= 1.65
 	var values := [Board.words("ROAD","KÖZÚT"),"GRAND PRIX",Board.words("TORQUE","NYOMATÉK")]
 	for i in 3:
 		var x := 352+i*106

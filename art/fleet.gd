@@ -65,6 +65,10 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 	var c := paint(kind,index)
 	var alloy := Color.TRANSPARENT
 	if index>=128: alloy = Color(FINISH[((index-128)/64)%8])
+	if kind=="formula":
+		preload("res://art/vortex.gd").build(m,c,alloy)
+		cache[key] = m.build(material)
+		return cache[key]
 	if kind=="metro" and single<0:
 		_coach(m,w,l,lost)
 		cache[key] = m.build(material)
@@ -325,6 +329,7 @@ func _plane(m: Geometry) -> void:
 # Half spacing, height and longitudinal lens face, measured after
 # normalization. The bumpers, wing and rear spare are not lamp positions.
 const LIGHTS := {
+	"formula":[Vector3(0.60,0.22,2.553),Vector3(0.71,0.93,-2.523)],
 	"interceptor":[Vector3(0.61,0.58,1.888),Vector3(0.61,0.69,-2.045)],
 	"patrol4":[Vector3(0.75,0.84,2.219),Vector3(0.88,0.95,-2.389)],
 	"medic":[Vector3(0.79,1.14,3.11),Vector3(0.92,0.85,-3.018)],

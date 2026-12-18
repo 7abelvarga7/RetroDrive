@@ -50,13 +50,14 @@ func time_trials(g: Game) -> void:
 	r.amount = 5
 	r.laps = 1
 	var completed := 0
-	for id in 13:
+	var count := Route.NAMES.size()+Route.CITIES.size()
+	for id in count:
 		r.choice = id
 		r._preview()
-		if id>=10:
-			var n := Route.cols(id-10)
+		if id>=Route.NAMES.size():
+			var n := Route.cols(id-Route.NAMES.size())
 			r.nodes = PackedInt32Array([0,1,2,2+n,2+2*n,1+2*n,2*n,n])
-			check(r.route.streets(id-10,r.nodes),"test loop")
+			check(r.route.streets(id-Route.NAMES.size(),r.nodes),"test loop")
 		r.start(g)
 		var first := PackedFloat32Array()
 		for level in r.Pilot.LEVELS:
@@ -66,7 +67,7 @@ func time_trials(g: Game) -> void:
 			var finished := 0
 			var best := INF
 			# Leave the player's car parked at the start to exercise passing.
-			for i in 14500:
+			for i in maxi(14500,ceili(r.route.total/(9*DT))):
 				for row in r.racers:
 					if not row.id or row.finish>0: continue
 					r._rival(row,DT)
@@ -80,9 +81,9 @@ func time_trials(g: Game) -> void:
 			check(finished==5,"unfinished rivals on course %d tier %d"%[id,level])
 		for k in range(1,first.size()):
 			check(first[k]<first[k-1],"tier order on course %d at level %d"%[id,k+1])
-		print(Route.NAMES[id] if id<10 else Route.CITIES[id-10]," first lap seconds ",first)
+		print(Route.NAMES[id] if id<Route.NAMES.size() else Route.CITIES[id-Route.NAMES.size()]," first lap seconds ",first)
 		r.leave(g)
-	print("Rivals finished ",completed," / ",13*5*r.Pilot.LEVELS)
+	print("Rivals finished ",completed," / ",count*5*r.Pilot.LEVELS)
 
 func run() -> void:
 	var game: Game = preload("res://main.tscn").instantiate()

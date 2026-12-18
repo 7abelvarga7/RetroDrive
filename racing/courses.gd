@@ -1,10 +1,13 @@
 extends RefCounted
 # Each venue has its own racing line, environment, race hour, verge and kerbs.
+const Book := preload("res://racing/roadbook.gd")
 const NAMES := ["CORAL PROMENADE","MANGO ESTATE","RED MESA","AERO CLUB","PALAZZO VECCHIO",
-	"PINE RIDGE","PORT MERIDIAN","CARNIVAL BAY","LAGUNA PALMS","SOLAR VALLEY"]
-const HOURS := [1040,540,970,730,870,490,1010,1110,630,925]
-const GROUND := ["d8b27f","8eb65b","ce835f","86a67a","caaa87","689668","98919a","647967","f0cf93","c7b068"]
-const ACCENT := ["24dfd3","ffc353","ff664c","3988df","ee826c","85d563","ef9d39","fa599b","5acafa","ffc43c"]
+	"PINE RIDGE","PORT MERIDIAN","CARNIVAL BAY","LAGUNA PALMS","SOLAR VALLEY",
+	"APEX INTERNATIONAL","COPPER BAJA","FROSTLINE","SUNSEA DUNES","NEON QUAYS",
+	"SUMMIT PASS","CYPRESS CROSS","MARLIN SPEEDWAY","IRON PIT","CROWN ENDURANCE"]
+const HOURS := [1040,540,970,730,870,490,1010,1110,630,925,805,945,545,1020,1140,960,748,1070,906,1027]
+const GROUND := ["d8b27f","8eb65b","ce835f","86a67a","caaa87","689668","98919a","647967","f0cf93","c7b068","769850","b48052","c1d5e0","e1b671","62617b","50745c","7c9344","729556","a2735c","778352"]
+const ACCENT := ["24dfd3","ffc353","ff664c","3988df","ee826c","85d563","ef9d39","fa599b","5acafa","ffc43c","ef414a","ffbd43","62baff","e25b3c","ff52bc","a6e057","53ebc5","e64040","ffc14c","bd85ff"]
 const LINES := [
 	[0,0, 130,0, 205,50, 205,133, 140,190, -65,190, -142,120, -142,44, -90,0],
 	[0,0, 95,0, 196,75, 196,155, 124,204, 65,175, 65,88, -12,88, -12,210, -114,210, -175,111, -115,0],
@@ -18,6 +21,14 @@ const LINES := [
 	[0,0, 230,0, 319,66, 206,156, 335,242, 208,338, 42,338, -35,254, 117,211, 95,113, -22,113, -145,270, -230,186, -230,52, -155,0]]
 const CITIES := ["KEY LENTO","PORT LEONIDA","GLADES"]
 const CENTERS := [Vector2.ZERO,Vector2(50,-512),Vector2(-576,0)]
+var competition := false
+var levels := PackedFloat32Array()
+var banks := PackedFloat32Array()
+var surfaces := PackedByteArray()
+var tunnels := PackedByteArray()
+var climb := 0.0
+var low := 0.0
+var high := 0.0
 var points := PackedVector2Array()
 # Distance to apex, signed bend angle and peak curvature.
 var corners := PackedVector3Array()
@@ -44,7 +55,8 @@ static func valid(town: int,ids: PackedInt32Array) -> bool:
 		if ids[i]<0 or ids[i]>=cols(town)*3 or ids.find(ids[i])!=i or not adjacent(town,ids[i-1],ids[i]): return false
 	return true
 
-func venue(id: int) -> void:
+func practice(id: int) -> void:
+	competition = false
 	index = id
 	city = -1
 	width = 7.4
@@ -52,9 +64,30 @@ func venue(id: int) -> void:
 	for i in range(0,LINES[id].size(),2): plan.append(Vector2(LINES[id][i],LINES[id][i+1]))
 	_bake(plan,37.0)
 
+func venue(id: int) -> void:
+	competition = true
+	index = id
+	city = -1
+	width = Book.WIDTH[id]
+	var plan := PackedVector2Array()
+	if id<LINES.size():
+		plan.append(Vector2.ZERO)
+		var extension: Array = Book.EXT[id]
+		for j in range(0,extension.size(),2):
+			plan.append(Vector2(extension[j],extension[j+1]))
+		for j in range(2,LINES[id].size(),2):
+			plan.append(Vector2(LINES[id][j],LINES[id][j+1])*float(Book.SCALE[id]))
+	else:
+		var plan_data: Array = Book.EXTRA[id-LINES.size()]
+		for j in range(0,plan_data.size(),2):
+			plan.append(Vector2(plan_data[j],plan_data[j+1]))
+	_bake(plan,Book.TURN[id])
+	_profile()
+
 func streets(town: int,ids: PackedInt32Array) -> bool:
 	if not valid(town,ids): return false
-	index = 10+town
+	competition = false
+	index = NAMES.size()+town
 	city = town
 	width = 3.65
 	var plan := PackedVector2Array()
@@ -79,6 +112,21 @@ func _bake(plan: PackedVector2Array,radius: float) -> void:
 		var a := plan[i-1]
 		var b := plan[(i+1)%plan.size()]
 		var r := minf(radius,minf(p.distance_to(a),p.distance_to(b))*0.43)
+		if competition:
+			# A constant-radius circular fillet between tangent straights.
+			# Keep some straight at the join even on a switchback.
+			var dir_in := a.direction_to(p)
+			var dir_out := p.direction_to(b)
+			var bend := dir_in.angle_to(dir_out)
+			if absf(bend)<0.02: continue
+			var tangent := tan(absf(bend)*0.5)
+			r = minf(radius,minf(p.distance_to(a),p.distance_to(b))*0.46/tangent)
+			var start := p-dir_in*r*tangent
+			var arc := dir_in.orthogonal()*signf(bend)*r
+			var steps := ceili(r*absf(bend)/2.0)
+			for k in steps+1:
+				path.add_point(start-arc+arc.rotated(bend*k/steps))
+			continue
 		# Quadratic corner, with tangent straights at both joins.
 		var u := p.direction_to(a)*r
 		var v := p.direction_to(b)*r
@@ -86,7 +134,7 @@ func _bake(plan: PackedVector2Array,radius: float) -> void:
 		path.add_point(p+v,-v*2/3)
 	path.add_point(plan[0])
 	total = path.get_baked_length()
-	points.resize(ceili(total/1.6))
+	points.resize(ceili(total/(2.0 if competition else 1.6)))
 	step = total/points.size()
 	bounds = Rect2(plan[0],Vector2.ZERO)
 	for i in points.size():
@@ -154,3 +202,60 @@ func clear_of_road(p: Vector2,r: float) -> bool:
 	for i in range(0,points.size(),4):
 		if p.distance_squared_to(points[i])<distance: return false
 	return true
+
+func _profile() -> void:
+	var count := points.size()
+	levels.resize(count)
+	banks.resize(count)
+	surfaces.resize(count)
+	tunnels.resize(count)
+	climb = 0
+	low = 0
+	high = 0
+	var stations: Array = Book.HEIGHTS[index]
+	for i in count:
+		var s := i*step
+		var u := s/total
+		var t := u*(stations.size()-1)
+		var j := floori(t)
+		var fade := smoothstep(56,158,minf(s,total-s))
+		var y := cubic_interpolate(stations[j],stations[j+1],stations[maxi(0,j-1)],stations[mini(j+2,stations.size()-1)],t-j)
+		var surface := Book.surface(index,u)
+		var rough := surface in [Book.GRAVEL,Book.SAND,Book.CLAY]
+		if rough: y += (sin(s*0.134)*0.115+sin(s*0.323)*0.019)*smoothstep(0,0.12,minf(t-j,1+j-t))
+		levels[i] = y*fade
+		surfaces[i] = surface
+		tunnels[i] = int(Book.covered(index,u))
+		low = minf(low,levels[i])
+		high = maxf(high,levels[i])
+		if i: climb += maxf(0,levels[i]-levels[i-1])
+		var sweep := dir(s-25).angle_to(dir(s+25))/50.0
+		var bank := clampf(-sweep*(54 if index==17 else 5.3),-0.31 if index==17 else -0.082,0.31 if index==17 else 0.082)
+		banks[i] = bank*fade*(0.62 if rough else 1.0)
+	climb += maxf(0,-levels[-1])
+
+func station(s: float) -> int:
+	return posmod(floori(s/step),points.size())
+
+func elevation(s: float,x := 0.0) -> float:
+	if not competition: return 0
+	var t := s/step
+	var i := posmod(floori(t),points.size())
+	var j := (i+1)%points.size()
+	return lerpf(levels[i]+x*banks[i],levels[j]+x*banks[j],t-floorf(t))
+
+func kerb(s: float,x: float) -> float:
+	if not competition or absf(x)<width-1.6: return 0
+	var i := station(s)
+	if surfaces[i] in [Book.SAND,Book.CLAY,Book.GRAVEL]: return 0.012
+	return smoothstep(width-1.6,width-0.85,absf(x))*(0.054+0.013*cos(PI*s/step))
+
+func road(s: float,x: float) -> float:
+	return elevation(s,x)+kerb(s,x)+0.026
+
+func grade(s: float) -> float:
+	return (elevation(s+3)-elevation(s-3))/6.0
+
+func sample(s: float,x: float,h: float) -> Vector3:
+	var p := at(s)+side(s)*x
+	return Vector3(p.x,elevation(s,x)+h,p.y)

@@ -137,7 +137,7 @@ func _difficulty(h: Control,level: int,sel: bool) -> void:
 		if i==level: h.draw_rect(Rect2(x,182,5,9),WHITE)
 
 func _hub(h: Control,r: RefCounted,pad: bool) -> void:
-	var street: bool = r.choice>=10
+	var street: bool = r.choice>=Route.NAMES.size()
 	var title: String = Route.CITIES[r.town] if street else Route.NAMES[r.choice]
 	var rows := [words("CIRCUIT","PÁLYA"),words("VEHICLE","JÁRMŰ"),words("RIVALS","ELLENFELEK"),
 		words("DIFFICULTY","NEHÉZSÉG"),words("LAPS","KÖRÖK"),words("ROUTE EDITOR","ÚTVONALTERV"),words("START RACE","VERSENY INDÍTÁSA")]
@@ -153,10 +153,19 @@ func _hub(h: Control,r: RefCounted,pad: bool) -> void:
 			continue
 		_text(h,229,y+12,("< %s >"%settings[i]) if i<6 else settings[i],DARK if sel else GOLD,1,true)
 	h.draw_rect(Rect2(338,60,283,240),PANEL)
-	_text(h,480,76,words("STREET RACE","UTCAI VERSENY") if street else "%02d / 10   %s"%[r.choice+1,title],WHITE,1,true)
+	_text(h,480,76,words("STREET RACE","UTCAI VERSENY") if street else "%02d / %d   %s"%[r.choice+1,Route.NAMES.size(),title],WHITE,1,true)
 	var tint := MINT if street else Color(Route.ACCENT[r.choice])
 	_grid(h,Rect2(346,93,267,154),tint)
-	_chart(h,r,Rect2(366,107,225,129),true)
+	_chart(h,r,Rect2(366,107,225,129) if street else Rect2(366,98,225,94),true)
+	if not street:
+		var track: Route = r.route
+		for k in 124:
+			var index := k*track.levels.size()/124
+			var rise := 3+roundi(19*(track.levels[index]-track.low)/maxf(1,track.high-track.low))
+			var shade := Color(Route.Book.ROAD[track.surfaces[index]]).lightened(0.35)
+			h.draw_rect(Rect2(355+k*2,226-rise,2,rise),shade)
+			h.draw_rect(Rect2(355+k*2,226-rise,2,2),GOLD if track.tunnels[index] else tint)
+		_text(h,480,233,"%s   /   +%d M"%[Route.Book.CLASS[r.choice][Language.selected],track.climb],WHITE,1,true)
 	if r.route.total<=0:
 		_text(h,480,164,words("DRAW YOUR FIRST ROUTE","TERVEZD MEG AZ ÚTVONALAT"),MINT,1,true)
 	else:
@@ -175,6 +184,11 @@ func _engine(h: Control) -> void:
 	var gear := "R" if reverse else (str(road.gear) if road.cylinders else "D")
 	h.draw_rect(Rect2(525,39,105,14),DARK)
 	_text(h,531,41,gear,GOLD)
+	if car.dynamics:
+		var d: RefCounted = car.dynamics
+		h.draw_rect(Rect2(525,53,105,14),DARK)
+		var name: String = Route.Book.SURFACE[d.surface][Language.selected]
+		_text(h,577,55,"%s  %+.0f%%"%[name,d.grade*100],MINT if d.contact else GOLD,1,true)
 	var fill := clampi(roundi((road.RPM-780)/460),0,12)
 	for i in 12:
 		var color := MINT if i<8 else (GOLD if i<10 else PINK)
@@ -184,9 +198,18 @@ func _corner(h: Control,r: RefCounted,s: float) -> void:
 	var car: Node = h.game.riding
 	var speed: float = car.velocity.length()
 	var bend: Vector3 = r.route.next_bend(s)
-	if bend.x>clampf(speed*2.15,31,135) or bend.x>r.route.total*r.laps-s: return
+	if bend.x>clampf(speed*4.05,31,288) or bend.x>r.route.total*r.laps-s: return
 	var target := sqrt(23.0*float(car.tune.get("grip",1.0))/maxf(bend.z,0.001))
 	var stop := maxf(0,speed*speed-target*target)/(38.0*float(car.tune.get("brakes",1.0)))
+	if car.dynamics:
+		var track: Route = r.route
+		var k := track.station(s+bend.x)
+		var mu: float = car.dynamics.coefficient(track.surfaces[k])
+		var lat := maxf(1.0,9.81*(mu*0.84-track.banks[k]*signf(bend.y)))
+		target = sqrt(lat/maxf(bend.z-0.8*mu*car.dynamics.aero,0.001))
+		var grip: float = car.dynamics.coefficient(car.dynamics.surface)
+		var brake := minf(0.81*grip*9.81,car.dynamics.max_brake)+track.grade(s)*9.81
+		stop = maxf(0,speed*speed-target*target)/(2*maxf(1.0,brake))
 	var warning := speed>target+2 and bend.x<stop+speed*0.42
 	var tint := PINK if warning else (GOLD if absf(bend.y)>1.24 else MINT)
 	h.draw_rect(Rect2(263,48,114,27),DARK)
@@ -217,6 +240,8 @@ func draw(h: Control,r: RefCounted) -> void:
 	var order: Array = r.standings()
 	var place := order.find(r.racers[0])+1
 	var lap := mini(r.laps,r.laps_done+1)
+	if r.route.competition and not r.route.tunnels[r.route.station(r.racers[0].s)]:
+		h.game.weather.draw(h,h.game.clock)
 	if r.state==r.FINISH:
 		r.ceremony.draw(h,r,order,pad)
 		return

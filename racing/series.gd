@@ -3,7 +3,7 @@ const Route := preload("res://racing/courses.gd")
 const Festival := preload("res://racing/festival.gd")
 const Car := preload("res://simulation/car.gd")
 const Board := preload("res://racing/board.gd")
-const GARAGE := ["rally","supercar","muscle","talon","pickup","drift","coupe","hatchback"]
+const GARAGE := ["rally","supercar","muscle","talon","pickup","drift","coupe","hatchback","offroad","buggy","formula"]
 const DRIVERS := ["","LUNA","MATEO","SAMI","VERA","NOEL"]
 const FILE := "user://grandprix.cfg"
 enum {OFF,HUB,EDIT,GRID,RUN,PAUSE,FINISH}
@@ -60,7 +60,9 @@ func open(g: Node) -> void:
 	if previous is int: level = clampi(previous-1,0,Pilot.LEVELS-1)
 	dragging_skill = false
 	state = HUB
-	if g.stream.venue_id>=0: choice = g.stream.venue_id
+	if g.stream.venue_id>=0 and choice!=g.stream.venue_id:
+		choice = g.stream.venue_id
+		model = GARAGE.find(Route.Book.GRID[choice])
 	shore_build = g.arcade.garage.live
 	_preview()
 
@@ -73,7 +75,7 @@ func car_title() -> String:
 	return shore_build.spec[1].to_upper() if shore_selected() else Board.Language.get_text(GARAGE[model])
 
 func _record_key() -> String:
-	var key := str(choice) if choice<10 else str(choice)+"-"+str(hash(nodes))
+	var key := "v3-"+str(choice) if choice<Route.NAMES.size() else str(10+choice-Route.NAMES.size())+"-"+str(hash(nodes))
 	if shore_selected():
 		return "shore-%s-%d-%d%s"%[key,shore_build.values[0],laps,shore_build.key_suffix(false)]
 	return "gp2-%s-%d-%d-%s"%[key,model,laps,atelier.tag(GARAGE[model]) if atelier else "0"]
@@ -81,9 +83,9 @@ func _record_key() -> String:
 func _preview() -> void:
 	invalid = false
 	route = Route.new()
-	if choice<10: route.venue(choice)
+	if choice<Route.NAMES.size(): route.venue(choice)
 	else:
-		town = choice-10
+		town = choice-Route.NAMES.size()
 		var pins = config.get_value("streets",str(town),PackedInt32Array())
 		nodes = pins if pins is PackedInt32Array else PackedInt32Array()
 		if not route.streets(town,nodes): nodes.clear()
@@ -163,7 +165,9 @@ func input(g: Node,event: InputEvent) -> void:
 		elif key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D,KEY_ENTER]:
 			var by := -1 if key in [KEY_LEFT,KEY_A] else 1
 			match selection:
-				0: choice = posmod(choice+by,13)
+				0:
+					choice = posmod(choice+by,Route.NAMES.size()+Route.CITIES.size())
+					if choice<Route.NAMES.size(): model = GARAGE.find(Route.Book.GRID[choice])
 				1: model = posmod(model+by,GARAGE.size()+1)
 				2: amount = posmod(amount+by,6)
 				3:
@@ -172,8 +176,8 @@ func input(g: Node,event: InputEvent) -> void:
 				4: laps = 1+posmod(laps+by-1,5)
 				5:
 					if key!=KEY_ENTER: town = posmod(town+by,3)
-					choice = 10+town
-			_preview()
+					choice = Route.NAMES.size()+town
+			if selection!=6: _preview()
 			if key==KEY_ENTER and (selection==5 or (selection==6 and route.total<=0)):
 				state = EDIT
 				cursor = nodes[-1] if nodes.size() else 0
@@ -240,19 +244,26 @@ func start(g: Node) -> void:
 	g.layers.zoom = 8.5
 	g.layers.project(g)
 	g.shake = 0
-	g.daylight.seconds = Route.HOURS[choice] if choice<10 else 936
+	g.daylight.seconds = Route.HOURS[choice] if choice<Route.NAMES.size() else 936
 	g.daylight.rate = 0
-	g.weather.rain = 0
+	g.weather.rain = 0.76 if choice==14 else 0.0
 	g.weather.flash = 0
 	site = Festival.new()
 	g.scene.add_child(site)
 	site.build(g,route)
+	g.view.sight_range(g)
 	tracks = Tread.new()
 	site.add_child(tracks)
 	var cars: Array[Car] = []
 	g.cars = cars
 	for i in amount+1:
-		var car: Car = g.spawn(GARAGE[(model+i)%GARAGE.size()],route.at(0),0.0,i+1)
+		var kind: String = GARAGE[model%GARAGE.size()]
+		if i:
+			if choice==10: kind = "formula"
+			elif choice==17: kind = "muscle"
+			elif choice in [11,12,13,16,18]: kind = ["rally","offroad","pickup","buggy"][i%4]
+			else: kind = GARAGE[(model+i)%8]
+		var car: Car = g.spawn(kind,route.at(0),0.0,i+1)
 		car.circuit = true
 		car.protected_ride = true
 		car.pilot = "traffic" if i else "player"
@@ -296,8 +307,11 @@ func _grid(g: Node) -> void:
 		row.car.tilt = 0
 		row.car.brakes = false
 		row.car.travel = 0
-		_pose(row)
 		if i: pilot.start(row)
+		if route.competition:
+			row.car.dynamics = Car.Dynamics.new()
+			row.car.dynamics.setup(row.car,route)
+		_pose(row)
 		row.car.sync()
 	ghost.reset(self)
 	g.pos = g.riding.pos
@@ -343,6 +357,7 @@ func leave(g: Node) -> void:
 	ghost.paint = null
 	_dispose(site)
 	site = null
+	g.view.sight_range(g)
 
 func _dispose(root: Node3D) -> void:
 	if DisplayServer.get_name()=="headless":
@@ -358,6 +373,7 @@ func _pose(row: Dictionary) -> void:
 	row.car.pos = route.at(row.s)-f.orthogonal()*row.lane
 	row.car.heading = atan2(f.x,f.y)
 	row.car.velocity = f*row.speed
+	if row.car.dynamics: row.car.dynamics.seat(row.car,row.s,row.lane,0)
 
 func recover() -> void:
 	ghost.valid = false
@@ -367,7 +383,14 @@ func recover() -> void:
 	player.lane = 0
 	for rival in racers:
 		if rival.id and absf(rival.s-player.s)<5: player.lane = 1.65 if rival.lane<0 else -1.65
+	player.car.steering_input = 0
+	player.car.slide_weight = 0
+	player.car.lock_angle = 0
+	if route.competition:
+		player.car.dynamics = Car.Dynamics.new()
+		player.car.dynamics.setup(player.car,route)
 	_pose(player)
+	player.car.sync()
 	timer += 2.0
 
 func gap(a: float,b: float) -> float:
@@ -378,6 +401,10 @@ func _rival(row: Dictionary,dt: float) -> void:
 	for i in count: pilot.step(row,racers,dt/count)
 
 func _drive(g: Node,dt: float,pad: Vector2) -> void:
+	var count := maxi(1,ceili(dt*60.0)) if route.competition else 1
+	for i in count: _integrate(g,dt/count,pad)
+
+func _integrate(g: Node,dt: float,pad: Vector2) -> void:
 	var player := racers[0]
 	var car: Car = player.car
 	car.drive(dt,-pad.y,pad.x,g.braking())
@@ -387,29 +414,39 @@ func _drive(g: Node,dt: float,pad: Vector2) -> void:
 	var side := route.side(s)
 	var lateral := side.dot(car.pos-route.at(s))
 	var edge := route.width-1.1-absf(side.dot(car.forward()))*car.half_axis
+	if car.dynamics: edge = route.width-Car.Dynamics.extent(car,side)
 	var lane := clampf(lateral,-edge,edge)
 	if lane!=lateral:
 		var impact := signf(lateral)*side.dot(car.velocity)
 		if impact>4: g.audio.collision(impact)
-		if impact>0: car.velocity = car.velocity.slide(side)*0.95
+		if car.dynamics: car.dynamics.wall(car,side,impact)
+		elif impact>0: car.velocity = car.velocity.slide(side)*0.95
 	for row in racers:
 		if not row.id or row.finish>0: continue
 		var ahead := gap(row.s,s)
 		var delta: float = lane-row.lane
-		if absf(ahead)>=4.75 or absf(delta)>2.1: continue
-		if absf(delta)>1.55 and absf(row.lane+signf(delta)*2.11)<=edge:
-			lane = row.lane+signf(delta)*2.11
+		if absf(ahead)>7.0: continue
+		var length := 4.75
+		var breadth := 2.11
+		if car.dynamics:
+			length = Car.Dynamics.extent(car,side.orthogonal())+Car.Dynamics.extent(row.car,side.orthogonal())
+			breadth = Car.Dynamics.extent(car,side)+Car.Dynamics.extent(row.car,side)
+		if absf(ahead)>=length or absf(delta)>=breadth: continue
+		if absf(delta)>breadth*0.73 and absf(row.lane+signf(delta)*breadth)<=edge:
+			lane = row.lane+signf(delta)*breadth
+			if car.dynamics and side.dot(car.velocity)*delta<0: car.velocity = car.velocity.slide(side)
 		elif ahead<=0:
 			# A reversing player cannot drive through the trailing car.
-			s += 4.75+ahead
+			s += length+ahead
 			if car.velocity.dot(route.dir(s))<0: car.velocity = Vector2.ZERO
 		else:
-			s -= 4.75-ahead
+			s -= length-ahead
 			car.velocity = car.velocity.limit_length(row.speed)
 	player.lane = lane
 	player.s = s
 	player.speed = car.velocity.length()
 	car.pos += side*(lane-lateral)+route.at(s)-route.at(projected)
+	if car.dynamics: car.dynamics.seat(car,s,lane,dt)
 
 func standings() -> Array[Dictionary]:
 	var order := racers.duplicate()
@@ -423,6 +460,7 @@ func tick(g: Node,dt: float) -> void:
 		ceremony.tick(g,self,dt)
 		return
 	if menu(): return
+	if site.roofs: site.roofs.visible = g.view.active
 	g.clock += dt
 	if g.view.active and g.view.focused: g.view.look(g,dt)
 	var motion: Vector2 = g._motion(true)
@@ -466,7 +504,12 @@ func tick(g: Node,dt: float) -> void:
 				config.set_value("records",_record_key(),timer)
 				_persist(g)
 	for row in racers: row.car.sync()
-	tracks.track(g.riding,dt,g.braking())
+	if route.competition:
+		var d: Car.Dynamics = g.riding.dynamics
+		var rain := 0.76 if d.surface==Route.Book.WET and not route.tunnels[route.station(d.progress)] else 0.0
+		g.weather.rain = move_toward(g.weather.rain,rain,dt*0.75)
+		g.street_material.set_shader_parameter("storm",g.weather.rain)
+	tracks.track(g.riding,dt,g.braking(),g.weather.rain)
 	g.pos = g.riding.pos
 	g.daylight.update(g,dt)
 	g.weather.lamps(g,g.clock)

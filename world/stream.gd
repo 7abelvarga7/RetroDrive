@@ -393,7 +393,7 @@ func _motorpark(g: Node) -> void:
 	venue_id = at
 	if at<0: return
 	var course := Course.new()
-	course.venue(at)
+	course.practice(at)
 	var arena := Festival.new()
 	arena.permanent = true
 	var origin := Outer.gate(at)

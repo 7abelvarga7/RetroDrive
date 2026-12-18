@@ -31,7 +31,7 @@ void vertex() {
 		vec3 hub = vec3(UV,UV2.x);
 		vec3 offset = VERTEX - hub;
 		int wheel = (hub.z > 0.0 ? 0 : 2) + (hub.x > 0.0 ? 1 : 0);
-		if (suspension) hub.y += clamp(compression[wheel],-0.075,0.09);
+		if (suspension) hub.y += clamp(compression[wheel],-0.145,0.145);
 		mat2 roll = axle_rotation(suspension ? spin_angles[wheel] : travel_steer.x / UV2.y);
 		offset.yz = roll * offset.yz;
 		NORMAL.yz = roll * NORMAL.yz;

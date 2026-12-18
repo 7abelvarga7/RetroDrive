@@ -7,6 +7,7 @@ uniform float pixel_world = 0.0666667;
 uniform float dive = 0.0;
 uniform bool monochrome = false;
 uniform bool perspective = false;
+uniform float far_plane = 128.0;
 uniform vec3 haze;
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1., 1.);
@@ -27,8 +28,8 @@ void fragment() {
 	float unit = pixel_world;
 	if (perspective) {
 		// Reconstruct view-space depth from reverse-Z in the driving camera.
-		meters = 10.24/(0.08+127.92*z);
-		gap = 10.24/(vec4(0.08)+127.92*samples)-meters;
+		meters = (0.08*far_plane)/(0.08+(far_plane-0.08)*z);
+		gap = (0.08*far_plane)/(vec4(0.08)+(far_plane-0.08)*samples)-meters;
 		unit = max(0.002,meters*1.33/VIEWPORT_SIZE.y);
 	}
 	float edge = max(max(gap.x, gap.y),max(gap.z, gap.w));
@@ -65,7 +66,7 @@ void fragment() {
 		vec3 mist = mix(vec3(0.66,0.81,0.90),vec3(1.,0.59,0.51),haze.y);
 		mist = mix(mist,vec3(0.10,0.09,0.22),haze.x);
 		mist = mix(mist,vec3(0.47,0.51,0.61)*(1.0-haze.x*0.70),haze.z*0.7);
-		float density = smoothstep(27.0-haze.z*12.,119.0-haze.z*28.,meters);
+		float density = smoothstep(27.0-haze.z*12.,119.0-haze.z*28.,meters*128.0/far_plane);
 		if (z < 0.000001) {
 			float horizon = abs((INV_VIEW_MATRIX*vec4(normalize((INV_PROJECTION_MATRIX*vec4(uv*2.0-1.0,1.0,1.0)).xyz),0.0)).y);
 			density = 1.0-smoothstep(0.015,0.34,horizon);

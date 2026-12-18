@@ -25,6 +25,8 @@ var lost := 0
 var fuse := -1.0
 var wreck := false
 var altitude := 0.0
+const Dynamics := preload("res://racing/dynamics.gd")
+var dynamics: Dynamics
 var circuit := false
 var shore_setup: RefCounted
 var steering_input := 0.0
@@ -79,6 +81,7 @@ func setup(bank: Fleet, model: String, at: Vector2, angle: float, paint: int) ->
 	shore_setup = null
 	steering_input = 0
 	slide_weight = 0
+	dynamics = null
 	circuit = false
 	finish = -1
 	if trim:
@@ -147,6 +150,9 @@ func drive(dt: float, pedal: float, steer: float, drift: bool, lift := 0.0, boos
 	if wreck or fuse >= 0:
 		return
 	skid_sound = maxf(0,skid_sound-dt)
+	if dynamics:
+		dynamics.drive(self,dt,pedal,steer,drift)
+		return
 	var nose := forward()
 	var speed := nose.dot(velocity)
 	var plane := flying
@@ -311,15 +317,26 @@ func _wheels() -> void:
 		lock_angle = lerpf(lock_angle,clampf(-curve*(radius+half_axis)*1.21,-0.48,0.48),0.28)
 	last_heading = heading
 	if not wheel_paint:
-		if absf(travel)<0.001 and absf(lock_angle)<0.001: return
+		if not dynamics and absf(travel)<0.001 and absf(lock_angle)<0.001: return
 		wheel_paint = mesh.surface_get_material(0).duplicate()
 		wheel_paint.set_shader_parameter("rolling",true)
 		set_surface_override_material(0,wheel_paint)
+	if dynamics:
+		wheel_paint.set_shader_parameter("suspension",true)
+		wheel_paint.set_shader_parameter("spin_angles",dynamics.rotation)
+		wheel_paint.set_shader_parameter("compression",dynamics.suspension)
+		wheel_paint.set_shader_parameter("locks",dynamics.locks)
+		wheel_paint.set_shader_parameter("braking",brakes)
 	wheel_paint.set_shader_parameter("travel_steer",Vector2(travel,lock_angle))
 	wheel_paint.set_shader_parameter("night",fleet.material.get_shader_parameter("night"))
 
 func sync() -> void:
 	_wheels()
+	if dynamics:
+		upper_deck = false
+		position = Vector3(pos.x,dynamics.ride,pos.y)
+		rotation = Vector3(dynamics.pitch,heading,dynamics.roll)
+		return
 	if circuit:
 		upper_deck = false
 		position = Vector3(pos.x,0.095+spring,pos.y)

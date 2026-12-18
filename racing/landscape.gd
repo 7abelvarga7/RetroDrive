@@ -1,0 +1,387 @@
+extends RefCounted
+# Build only the selected race. The road, guardrails, tunnels and cars all
+# sample the same longitudinal stations, including the last-to-first join.
+const Route := preload("res://racing/courses.gd")
+const Book := Route.Book
+const Geo := preload("res://art/geometry.gd")
+const Letters := preload("res://art/letters.gd")
+const Grove := preload("res://art/grove.gd")
+const CELL := 12
+const WHITE := Color("fff3db")
+const STEEL := Color("343448")
+const LIGHT := Color("fff4bd28")
+const PLANTS := [
+	["royal","coconut"],["citrus","cypress"],["yucca","juniper"],["leaf","aspen"],["cypress","jacaranda"],
+	["pine","fir"],["flame","royal"],["banyan","palm"],["coconut","palm"],["juniper","yucca"],
+	["aspen","cypress"],["yucca","juniper"],["fir","pine"],["yucca","palm"],["royal","jacaranda"],
+	["pine","aspen"],["banyan","cypress"],["flame","leaf"],["juniper","yucca"],["aspen","fir"]]
+var course: Route
+var site: Node
+var mat: Material
+var rng: RandomNumberGenerator
+var ground: Color
+var accent: Color
+var geo := Geo.new()
+var ceiling := Geo.new()
+var origin: Vector2
+var size: Vector2i
+var terrain := PackedVector3Array()
+var near := PackedFloat32Array()
+var occupied := {}
+var canopy := {}
+var models := {}
+var braking_boards := {}
+
+func _mesh(batch: Geo,parent: Node) -> void:
+	if batch.points.is_empty(): return
+	var piece := MeshInstance3D.new()
+	piece.mesh = batch.build(mat)
+	parent.add_child(piece)
+
+func _terrain() -> void:
+	# Propagate heights out from the nearest strip of track. A single shared
+	# lattice spans the infield, valleys and horizon even around switchbacks.
+	var area := course.bounds.grow(285)
+	origin = area.position.floor()
+	size = Vector2i((area.size/CELL).ceil())+Vector2i.ONE
+	var count := size.x*size.y
+	terrain.resize(count)
+	near.resize(count)
+	near.fill(INF)
+	var height := PackedFloat32Array()
+	height.resize(count)
+	for j in range(0,course.points.size(),5):
+		var p := course.points[j]-origin
+		var grid := Vector2i((p/CELL).round())
+		for z in range(grid.y-11,grid.y+12):
+			var dy := z*CELL-p.y
+			for x in range(grid.x-11,grid.x+12):
+				var i := x+z*size.x
+				var dx := x*CELL-p.x
+				var dist := dx*dx+dy*dy
+				if dist<near[i]:
+					near[i] = dist
+					height[i] = course.levels[j]
+	var mountain := course.index in [2,5,11,12,15,18,19]
+	var ridge := 112.0 if mountain else (38.0 if course.index in [1,9,13,16] else 11.0)
+	var rock := Color("857e88") if course.index in [5,12,15,19] else ground.darkened(0.23)
+	var noise := FastNoiseLite.new()
+	noise.seed = 503+course.index
+	noise.frequency = 0.0075
+	noise.fractal_octaves = 3
+	for z in size.y:
+		for x in size.x:
+			var i := x+size.x*z
+			var p := origin+Vector2(x,z)*CELL
+			var gap := sqrt(near[i])
+			var ramp := smoothstep(course.width+14,128,gap)
+			var y := lerpf(height[i],(course.low+course.high)*0.5,smoothstep(78,124,gap))
+			var peak := noise.get_noise_2dv(p)
+			var relief := (0.32+peak)*ridge*ramp
+			var drop := 6.0 if course.index==17 else 3.5
+			if gap<course.width+14: relief = 0
+			terrain[i] = Vector3(p.x,y-drop+relief,p.y)
+	for z in size.y-1:
+		for x in size.x-1:
+			var i := x+size.x*z
+			var a := terrain[i]
+			var b := terrain[i+size.x]
+			var c := terrain[i+size.x+1]
+			var d := terrain[i+1]
+			var slope := maxf(absf(c.y-a.y),absf(b.y-d.y))
+			var color := ground.lerp(rock,smoothstep(4,17,slope)).darkened(rng.randf()*0.055)
+			if mountain and a.y>course.high+22: color = color.lerp(WHITE,0.65)
+			geo.face(a,b,c,d,color)
+	_mesh(geo,site)
+	geo = Geo.new()
+
+func _floor(p: Vector2) -> float:
+	var grid := (p-origin)/CELL
+	var k := floori(grid.x)+floori(grid.y)*size.x
+	var uv := grid-grid.floor()
+	var a := terrain[k].y
+	var c := terrain[k+size.x+1].y
+	if uv.y>uv.x: return a*(1-uv.y)+terrain[k+size.x].y*(uv.y-uv.x)+c*uv.x
+	return a*(1-uv.x)+terrain[k+1].y*(uv.x-uv.y)+c*uv.y
+
+func _reserve(p: Vector2,r: float) -> bool:
+	var sample := Vector2i(((p-origin)/CELL).round())
+	var i := sample.x+sample.y*size.x
+	# Include the maximum cell-centre and 10 m sampling errors.
+	if near[i]<pow(course.width+13+r+9.9,2): return false
+	var cell := Vector2i((p/22).floor())
+	for z in range(cell.y-1,cell.y+2):
+		for x in range(cell.x-1,cell.x+2):
+			for lot: Vector3 in occupied.get(Vector2i(x,z),[]):
+				if p.distance_squared_to(Vector2(lot.x,lot.z))<pow(lot.y+r,2): return false
+	var value := Vector3(p.x,r,p.y)
+	if not occupied.has(cell): occupied[cell] = []
+	occupied[cell].append(value)
+	site.lots.append(value)
+	return true
+
+func _trees() -> void:
+	for key: String in canopy:
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = MultiMesh.new()
+		node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		if not models.has(key): models[key] = Grove.model(key,mat)
+		node.multimesh.mesh = models[key]
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+		site.add_child(node)
+		Grove.fill(node,canopy[key])
+	canopy.clear()
+
+func _scenery(s: float,i: int) -> void:
+	var p := course.at(s)
+	var d := course.dir(s)
+	var id := course.index
+	var angle := d.angle()
+	var dry := id in [2,9,11,13,18]
+	site.geo = geo
+	for side: int in [-1,1]:
+		var n := course.side(s)*side
+		var lot := p+n*rng.randf_range(42,65)
+		if i%4==0 and _reserve(lot,10.5):
+			var foundation := _floor(lot)
+			site.base_y = foundation
+			site._block(lot,-3.9,12,8,9,ground.darkened(0.3),angle)
+			if id==18 and i%8==0: site.style = 6
+			elif id==14 and i%8==0: site.style = 0
+			elif id==19 and i%8==0: site.style = 5
+			else: site.style = Book.STYLE[id]
+			site._landmark(lot,angle)
+		for j in 5:
+			var at := p+n*rng.randf_range(36,102)+d*rng.randf_range(-10,10)
+			if not _reserve(at,3.8): continue
+			var point := Vector3(at.x,_floor(at)-0.25,at.y)
+			if (dry and j%2==0) or (id in [5,12,15] and j==4):
+				var size_m := rng.randf_range(1.7,5.6)
+				geo.box(point,Vector3(size_m,1.35*size_m,size_m*1.1),ground.darkened(rng.randf_range(0.14,0.37)),Basis(Vector3.UP,s),Vector2(0.51,0.76))
+				continue
+			var kind: String = PLANTS[id][j%2]+":"+str(i%2)
+			if not canopy.has(kind): canopy[kind] = []
+			var scale := rng.randf_range(4.5,12.0) if not dry else rng.randf_range(2.4,6.1)
+			canopy[kind].append(Transform3D(Basis(Vector3.UP,s+j).scaled(Vector3.ONE*scale),point))
+	site.base_y = 0
+
+func _section(i: int) -> PackedVector3Array:
+	var j := i%course.points.size()
+	var p := course.points[j]
+	var right := course.side(j*course.step)
+	var w := course.width
+	var section := PackedVector3Array()
+	for sign_id: int in [-1,1]:
+		var n := right*sign_id
+		for distance: float in [1.73,w-1.6,w-0.88,w,w+0.38,w+11]:
+			var q := p+n*distance
+			var y := course.levels[j]+course.banks[j]*sign_id*minf(w,distance)
+			if distance<=w: y += course.kerb(j*course.step,distance)+0.026
+			if distance>w+1: y = _floor(q)+0.05
+			section.append(Vector3(q.x,y,q.y))
+	return section
+
+func _strip(a: Vector3,b: Vector3,c: Vector3,d: Vector3,col: Color,flip: bool) -> void:
+	if flip: geo.face(b,a,d,c,col)
+	else: geo.face(a,b,c,d,col)
+
+func _ribbon(i: int,a: PackedVector3Array,b: PackedVector3Array) -> void:
+	var surface := course.surfaces[i]
+	var dirt := surface in [Book.GRAVEL,Book.SAND,Book.CLAY,Book.SNOW]
+	var color := Color(Book.ROAD[surface])
+	var covered := course.tunnels[i]!=0
+	if covered: color = color.darkened(0.24)
+	geo.face(a[0],a[6],b[6],b[0],color)
+	for k: int in [0,6]:
+		var flip := k==0
+		var verge := ground.lerp(color,0.18)
+		var kerb := color.darkened(0.15) if dirt else (accent if i%4<2 else WHITE)
+		_strip(a[k],a[k+1],b[k+1],b[k],color,flip)
+		_strip(a[k+1],a[k+2],b[k+2],b[k+1],kerb,flip)
+		_strip(a[k+2],a[k+3],b[k+3],b[k+2],kerb.darkened(0.12),flip)
+		_strip(a[k+3],a[k+5],b[k+5],b[k+3],verge,flip)
+		_strip(a[k+5],a[k+5]-Vector3.UP*5,b[k+5]-Vector3.UP*5,b[k+5],verge,flip)
+		var u := a[k+3]
+		var v := b[k+3]
+		var up := Vector3.UP*(0.62 if dirt else 0.92)
+		var rail := Color("956447") if dirt else (STEEL if i%10<7 else accent)
+		_strip(u,u+up,v+up,v,rail,flip)
+		_strip(u+up,a[k+4]+up,b[k+4]+up,v+up,WHITE if i%6<3 else accent,flip)
+		if dirt:
+			var stripe := color.darkened(0.09+0.025*sin(i*0.4))
+			var band := Vector3.UP*0.012
+			_strip(a[k]+band,a[k].lerp(a[k+1],0.19)+band,b[k].lerp(b[k+1],0.19)+band,b[k]+band,stripe,flip)
+		elif i%7<3:
+			var band := Vector3.UP*0.014
+			_strip(a[k+1]+band,a[k+1].lerp(a[k],0.05)+band,b[k+1].lerp(b[k],0.05)+band,b[k+1]+band,WHITE,not flip)
+		if covered: _bore(i,a[k+4],b[k+4],a[10-k],b[10-k],flip)
+	if covered:
+		ceiling.face(a[4]+Vector3.UP*10,b[4]+Vector3.UP*10,b[10]+Vector3.UP*10,a[10]+Vector3.UP*10,STEEL)
+		ceiling.face(a[4]+Vector3.UP*11,a[10]+Vector3.UP*11,b[10]+Vector3.UP*11,b[4]+Vector3.UP*11,ground)
+
+func _bore(i: int,u: Vector3,v: Vector3,opposite: Vector3,end: Vector3,flip: bool) -> void:
+	var up := Vector3.UP
+	var tint := Color("63657c") if i%6 else STEEL
+	_strip(u,u+up*11,v+up*11,v,tint,flip)
+	_strip(u+up*11,u-up*6,v-up*6,v,ground.darkened(0.21),flip)
+	var a := u.lerp(opposite,0.14)+up*10
+	var b := v.lerp(end,0.14)+up*10
+	if flip: ceiling.face(a,u+up*6.2,v+up*6.2,b,tint)
+	else: ceiling.face(u+up*6.2,a,b,v+up*6.2,tint)
+	if i%4==0:
+		var inset := u.direction_to(opposite)*0.12
+		geo.beam(u+up*5+inset,v+up*5+inset,0.21,LIGHT)
+	# Layer the stone above the cutaway roof, leaving the inside clear.
+	if i%5==0:
+		var centre := u.lerp(opposite,0.34)
+		var height := 4.5+3*sin(i*0.09)+rng.randf_range(0.0,2.4)
+		var axis := v-u
+		var rock := Color("777888") if course.index in [5,12,15,19] else ground.darkened(0.32)
+		var base := Vector3(centre.x,centre.y+10.53,centre.z)
+		var span := course.width*1.72
+		var rot := Basis(Vector3.UP,-Vector2(axis.x,axis.z).angle())
+		ceiling.box(base+up*height*0.5,Vector3(12.6,height,span),rock,rot,Vector2(0.81,0.74))
+		ceiling.box(base+up*height,Vector3(10.3,1.04,span*0.75),ground,rot,Vector2.ONE*0.78)
+	if not course.tunnels[i-1] or not course.tunnels[(i+1)%course.points.size()]:
+		var post := u if not course.tunnels[i-1] else v
+		var across := opposite if not course.tunnels[i-1] else end
+		geo.beam(post,post+up*11,0.96,STEEL)
+		geo.beam(post+up*3,post+up*7,1.02,accent)
+		ceiling.beam(post+up*10,post.lerp(across,0.5)+up*10,1.78,STEEL)
+
+# Measure to turn-in, not the apex. No conflicting markers on short straights.
+func _zones() -> void:
+	var count := course.points.size()
+	var straight := 0.0
+	for i in range(-mini(count,100),count):
+		var s := i*course.step
+		var bend := course.dir(s-4).angle_to(course.dir(s+4))
+		if absf(bend)<0.028:
+			straight += course.step
+			continue
+		if i>=0:
+			for distance: int in [50,100,150]:
+				if straight<distance+17: break
+				var station := posmod(i-roundi(distance/course.step),count)
+				if course.tunnels[station] or minf(station,count-station)*course.step<52: continue
+				braking_boards[station] = Vector2i(distance,-int(signf(bend)))
+		straight = 0
+
+func _board(i: int,info: Vector2i) -> void:
+	var s := i*course.step
+	var d := course.dir(s)
+	var x := (course.width+1.6)*info.y
+	var base := course.sample(s,x,0)
+	var n := Vector3(-d.y,0,d.x)
+	var up := Vector3.UP
+	var front := Vector3(-d.x,0,-d.y)
+	var sign_position := base+up*2.15
+	geo.beam(base-up*2,sign_position,0.135,STEEL)
+	geo.box(sign_position,Vector3(0.13,1.55,3.04),WHITE,Basis(up,-d.angle()))
+	var number := str(info.x)
+	for j in number.length():
+		for col in 5:
+			var bits := Letters.column(number[j],col)
+			var start := -1
+			for k in 8:
+				if bits&(1<<k):
+					if start<0: start = k
+				elif start>=0:
+					var offset := (j*6+col-number.length()*3+0.5)*0.15
+					var foot := sign_position+front*0.085+n*offset+up*(3.5-k)*0.15
+					var top := foot+up*(k-start)*0.15
+					geo.face(foot,foot+n*0.15,top+n*0.15,top,STEEL)
+					start = -1
+
+func _furniture(i: int) -> void:
+	var s := course.step*i
+	var p := course.points[i]
+	var d := course.dir(s)
+	var angle := d.angle()
+	var w := course.width
+	var bend := course.dir(s-12).angle_to(course.dir(s+12))
+	var covered := course.tunnels[i]!=0
+	site.geo = geo
+	for side: int in [-1,1]:
+		var n := course.side(s)*side
+		var point := p+n*(w+0.38)
+		site.base_y = course.elevation(s,w*side)
+		if i%24==(0 if side==1 else 12):
+			var head := point-n*1.35
+			if not covered:
+				site._block(point,3.35,0.15,6.7,0.15,STEEL)
+				geo.beam(site.xyz(point,site.base_y+6.6),site.xyz(head,site.base_y+6.6),0.17,STEEL)
+			site._block(head,6.5,1.29,0.19,0.56,LIGHT,angle)
+			var cell := Vector2i((head/float(preload("res://world/daylight.gd").LIGHT_CELL)).floor())
+			if not site.lamps.has(cell): site.lamps[cell] = []
+			site.lamps[cell].append(site.xyz(head,site.base_y+5.8))
+		elif absf(bend)>0.21 and bend*side<0:
+			site._block(point,1.67,0.13,1.52,1.77,STEEL,angle)
+			var mid := Vector3(point.x,site.base_y+1.67,point.y)-Vector3(d.x,0,d.y)*0.14
+			for y: float in [-0.5,0.5]:
+				geo.beam(mid+Vector3(n.x*0.35,y,n.y*0.35),mid-Vector3(n.x,0,n.y)*0.35,0.19,LIGHT)
+		elif not covered and i%20==4:
+			site._block(point,1.85,0.09,3.7,0.09,STEEL)
+			site._block(point+d*0.56,3.08,1.19,1.21,0.08,accent,angle)
+			site._block(point+d*0.56,2.85,1.21,0.17,0.1,WHITE,angle)
+		if covered: continue
+		# Build the pit wall, grid paint, garage bays and staggered stands
+		# on the level start straight. Retaining footings meet the embankment.
+		var start := wrapf(s,-course.total/2,course.total/2)
+		if absf(start)<46 and absf(angle)<0.02 and i%8==0:
+			var pad := p+n*(w+5.5)
+			site._block(pad,-3.93,13,8,7.4,STEEL,angle)
+			if side==1: site._stand(pad,d,n)
+			else:
+				site._block(pad,2.25,12.9,4.5,7.3,WHITE,angle)
+				site._block(pad,4.63,13.2,0.38,7.9,accent,angle)
+				site._block(pad,3.4,13.01,1.18,7.45,site.GLASS,angle)
+				for bay in 3:
+					var centre := pad+d*(bay-1)*4.12-n*3.71
+					site._block(centre,1.25,3.64,2.52,0.23,STEEL,angle)
+					site._block(centre,2.54,3.74,0.23,0.25,accent,angle)
+		elif absf(start)>70 and i%36==8:
+			var pad := p+n*(w+5.1)
+			site._block(pad,-4.23,6,8.5,4.9,ground.darkened(0.25),angle)
+			site._block(pad,1.43,5.4,2.9,4.4,WHITE,angle)
+			site._block(pad,2.3,5.64,1.07,4.5,site.GLASS,angle)
+			site._block(pad,3.44,6.2,1.18,5,accent,angle,0.55)
+		elif i%12==8 and absf(start)>70:
+			var q := p+n*(w+5)
+			var stone := course.index in [11,12,13,18]
+			for j in 3:
+				var pos := q+d*(j-1)*1.44+n*rng.randf()
+				var col := ground.darkened(0.27) if stone else Color("4a7547")
+				site._block(pos,-1.6,1.92,rng.randf_range(3.1,5.3),2,col,angle+j,0.63)
+	site.base_y = 0
+
+func build(parent: Node,material: Material) -> void:
+	site = parent
+	course = site.route
+	rng = site.rng
+	mat = material
+	ground = Color(Route.GROUND[course.index])
+	accent = site.accent
+	_terrain()
+	site.geo = geo
+	site._start()
+	for row in 4:
+		for side: int in [-1,1]:
+			var p := Vector2(-4.0-7.2*row,side*2.2)
+			site._block(p+Vector2(2.6,0),0.048,0.13,0.014,2.65,WHITE)
+			for k: int in [-1,1]: site._block(p+Vector2(2.04,k*1.25),0.048,1.12,0.014,0.15,WHITE)
+	_zones()
+	var prev := _section(0)
+	for i in course.points.size():
+		var next := _section(i+1)
+		_ribbon(i,prev,next)
+		prev = next
+		if braking_boards.has(i): _board(i,braking_boards[i])
+		if i%4==0: _furniture(i)
+		if i%10==0: _scenery(i*course.step,i/10)
+		if i%120==119 or i==course.points.size()-1:
+			_mesh(geo,site)
+			geo = Geo.new()
+			_trees()
+	_mesh(ceiling,site.roofs)
+	site.geo = null

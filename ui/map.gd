@@ -64,9 +64,9 @@ func _bake_survey() -> void:
 	for path in Terrain.routes: _index_road(path,5)
 	town_roads = road_lines.size()
 	for path in Terrain.frontier.roads: _index_road(path,3)
-	for i in Course.NAMES.size():
+	for i in Terrain.Heartland.HUB.size():
 		var route := Course.new()
-		route.venue(i)
+		route.practice(i)
 		var line := PackedVector2Array()
 		for k in range(0,route.points.size(),3): line.append(Terrain.Heartland.gate(i)+route.points[k])
 		line.append(line[0])
@@ -357,7 +357,7 @@ func _draw() -> void:
 		if stops.find_key(game.life.gps)!=null: labels.append(Rect2(110,280,338,20))
 		for hub: Vector2 in Terrain.Heartland.HUB:
 			labels.append(Rect2(local(hub)-Vector2(5,5),Vector2(11,11)))
-		for i in Course.NAMES.size():
+		for i in Terrain.Heartland.HUB.size():
 			var pin := local(Terrain.Heartland.HUB[i])
 			if not Rect2(Vector2.ZERO,size).has_point(pin): continue
 			draw_rect(Rect2(pin-Vector2(4,4),Vector2(9,9)),INK)

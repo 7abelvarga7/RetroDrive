@@ -135,6 +135,16 @@ func _play(t: float,s: float,c: Car) -> void:
 	if not shadow.visible: return
 	shadow.position = Vector3(pin.x,0.095+c.spring,pin.y)
 	shadow.rotation.y = lerp_angle(reference[cursor+4],reference[j+4],w)
+	if c.dynamics:
+		var road := c.dynamics.road
+		var at := lerpf(reference[cursor+1],reference[j+1],w)
+		var lane := road.side(at).dot(pin-road.at(at))
+		var slope := Vector2(road.grade(at),road.banks[road.station(at)])
+		var relative := road.dir(at).angle_to(Vector2(sin(shadow.rotation.y),cos(shadow.rotation.y)))
+		slope = slope.rotated(-relative)
+		shadow.position.y = road.road(at,lane)+0.01
+		shadow.rotation.x = -atan(slope.x)
+		shadow.rotation.z = -atan(slope.y)
 	paint.set_shader_parameter("opacity",alpha*0.64)
 	paint.set_shader_parameter("wheel_state",Vector2(lerpf(reference[cursor+5],reference[j+5],w),lerpf(reference[cursor+6],reference[j+6],w)))
 

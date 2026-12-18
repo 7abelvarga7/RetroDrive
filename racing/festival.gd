@@ -16,6 +16,8 @@ var trees := {}
 var lots: Array[Vector3] = []
 var style := 0
 var permanent := false
+var base_y := 0.0
+var roofs: Node3D
 var barriers := {}
 
 func _solid(p: Vector2,angle: float,w: float,d: float) -> void:
@@ -50,7 +52,7 @@ func _surface(a: float,b: float,x: float,y: float,h: float,color: Color) -> void
 	geo.face(xyz(start+da*x,h),xyz(start+da*y,h),xyz(end+db*y,h),xyz(end+db*x,h),color)
 
 func _block(p: Vector2,y: float,w: float,h: float,d: float,c: Color,angle := 0.0,taper := 1.0) -> void:
-	geo.box(xyz(p,y),Vector3(w,h,d),c,Basis(Vector3.UP,-angle),Vector2.ONE*taper)
+	geo.box(xyz(p,y+base_y),Vector3(w,h,d),c,Basis(Vector3.UP,-angle),Vector2.ONE*taper)
 	if (permanent or h>1.55) and y-h*0.5<0.24 and y+h*0.5>0.34: _solid(p,angle,w,d)
 
 func _start() -> void:
@@ -158,9 +160,9 @@ func _landmark(p: Vector2,a: float) -> void:
 					for x in [-4.7,4.7]: _block(bin+d*x,1.27+j*2.56,0.13,2.52,2.65,STEEL,a)
 		7:
 			# Illuminated midway wheels with hanging cars and angled supports.
-			var center := xyz(p,9.7)
+			var center := xyz(p,9.7+base_y)
 			for sign_id: int in [-1,1]:
-				geo.beam(xyz(p+d*4*sign_id),center,0.49,accent)
+				geo.beam(xyz(p+d*4*sign_id,base_y),center,0.49,accent)
 			for i in 16:
 				var v := Vector2.from_angle(i*TAU/16)*7
 				var w := Vector2.from_angle((i+1)*TAU/16)*7
@@ -170,7 +172,7 @@ func _landmark(p: Vector2,a: float) -> void:
 				geo.box(rim-Vector3.UP*0.45,Vector3(1.13,1.09,1.28),accent if i%2 else GLASS)
 		9:
 			_block(p,10,1.48,20,1.48,WHITE,a,0.51)
-			var hub := xyz(p,20)
+			var hub := xyz(p,20+base_y)
 			for i in 3:
 				var v := Vector2.from_angle(i*TAU/3+a)*9
 				geo.beam(hub,hub+xyz(d*v.x,v.y),0.49,WHITE)
@@ -214,6 +216,14 @@ func _grounds() -> void:
 
 func build(g: Node,track: Route) -> void:
 	route = track
+	if track.competition:
+		roofs = Node3D.new()
+		add_child(roofs)
+		roofs.visible = g.view.active
+		accent = Color(route.ACCENT[route.index])
+		rng.seed = 7510+route.index
+		preload("res://racing/landscape.gd").new().build(self,g.street_material)
+		return
 	style = route.index%10
 	accent = Color(route.ACCENT[style])
 	rng.seed = 7510+style

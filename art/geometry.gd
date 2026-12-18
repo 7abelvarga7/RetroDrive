@@ -90,6 +90,7 @@ func build(mat: Material) -> ArrayMesh:
 		arrays[Mesh.ARRAY_TEX_UV] = uv
 		arrays[Mesh.ARRAY_TEX_UV2] = uv2
 		mesh.set_meta("axles",true)
+		mesh.set_meta("race_hubs",wheels.duplicate())
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	mesh.surface_set_material(0,mat)
 	return mesh

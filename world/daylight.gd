@@ -50,6 +50,7 @@ func _pools(game: Node) -> void:
 		var point := points[i]
 		var width := 8.6 if game.regions.neighborhoods.entry_colors.has(point) else 15.4
 		var origin := Vector3(point.x,Terrain.floor_level(Vector2(point.x,point.z))+0.08 if Terrain.Heartland.outside(Vector2(point.x,point.z)) else 0.08,point.z)
+		if game.riding and game.riding.dynamics: origin.y = point.y-5.72
 		batch.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(width,3.4,width)),origin))
 		batch.set_instance_color(i,_color(game,point))
 
@@ -163,6 +164,7 @@ func update(game: Node,dt: float) -> void:
 		refresh = 0.35
 		var near: Array[Vector3] = []
 		var focus := Vector3(game.pos.x,Terrain.floor_level(game.pos) if Terrain.Heartland.outside(game.pos) else 0.0,game.pos.y)
+		if game.riding and game.riding.dynamics: focus.y = game.riding.position.y
 		if night > 0.08:
 			var cell := Vector2i((game.pos/LIGHT_CELL).floor())
 			for x in range(cell.x-1,cell.x+2):

@@ -120,6 +120,7 @@ func update(game: Node,dt: float,throttle: float) -> void:
 	var wheel_speed := absf(car.forward().dot(car.velocity))
 	var gearing := float(car.tune.get("gears",1.0))*(1.46 if car.circuit else 1.0)
 	var span := maxf(3.0,car.speed_limit*gearing*(1.25 if car.mods.has("ENGINE") else 1.0)/5)
+	if car.dynamics: span = car.dynamics.top/5.0
 	var reverse := car.forward().dot(car.velocity)< -0.5
 	var target := 1 if reverse else clampi(1+int(wheel_speed/span),1,5)
 	if throttle*car.velocity.dot(car.forward())< -0.3: load_factor = 0
@@ -151,6 +152,11 @@ func update(game: Node,dt: float,throttle: float) -> void:
 	last_speed = speed
 	var slip := absf(car.velocity.cross(car.forward()))
 	var skid := clampf(maxf(slip-1.8,(speed-5)*0.55 if game.braking() else 0)/7.5,0,1)
+	if car.dynamics:
+		var road := car.dynamics
+		skid = maxf(skid,road.slip*0.68*smoothstep(5,16,speed))
+		if not road.contact: skid = 0
+		elif road.surface!=road.Book.TARMAC: skid *= 0.39
 	if audible and skid>0 and not tires.playing:
 		tires.stream = clips.tire_skid[gear%2]
 		tires.volume_db = -36

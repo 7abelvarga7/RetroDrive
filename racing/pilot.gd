@@ -35,17 +35,30 @@ func plan(layout: Route,skill: int) -> void:
 	wheel_rate = _curve(2.5,3.8,4.95,6.1,7.8)
 	build = {"engine":_curve(0.32,0.68,0.94,1.29,2.1),"grip":_curve(0.79,0.94,1.08,1.26,1.74),
 		"brakes":_curve(0.68,0.91,1.04,1.26,1.77),"gears":_curve(0.82,1,1.08,1.28,1.64)}
+	if layout.competition:
+		var formula := layout.index==10
+		top = _curve(21,30,44,55,72)*(1.26 if formula else 1.0)
+		lateral = _curve(3.8,5.6,7.0,8.05,9.25)*(1.28 if formula else 1.0)
+		brake = _curve(3.8,4.6,5.3,6.0,6.7)*(1.35 if formula else 1.0)
+		build = {"engine":_curve(0.52,0.68,0.98,1.13,1.32),"grip":_curve(0.88,0.96,1.03,1.1,1.18),
+			"brakes":_curve(0.76,0.91,1.04,1.17,1.29),"gears":_curve(0.87,1,1.06,1.17,1.32)}
 	for i in count:
 		var s := layout.step*i
 		var curve := layout.dir(s-span).angle_to(layout.dir(s+span))/(2*span)
 		var k := maxf(absf(curve),0.001)
 		# Respect both tyre load and steering lock on narrow street circuits.
 		pace[i] = minf(top,minf(sqrt(lateral/k),turn_rate/k))
+		if layout.competition:
+			var available: float = lateral*Route.Book.MU[layout.surfaces[i]]-9.81*layout.banks[i]*signf(curve)
+			pace[i] = minf(top,sqrt(maxf(2,available)/k))
 		apex[i] = clampf(curve*24,-1,1)*minf(layout.width*0.26,1.8)
 	for i in range(count*2-1,-1,-1):
 		var next := pace[(i+1)%count]
 		var j := i%count
-		pace[j] = minf(pace[j],sqrt(next*next+2*brake*layout.step))
+		var decel := brake
+		if layout.competition:
+			decel = maxf(1.2,brake*Route.Book.MU[layout.surfaces[j]]+layout.grade(j*layout.step)*9.81)
+		pace[j] = minf(pace[j],sqrt(next*next+2*decel*layout.step))
 
 func start(row: Dictionary) -> void:
 	row.wheel = 0.0
@@ -63,6 +76,7 @@ func step(row: Dictionary,field: Array[Dictionary],dt: float) -> void:
 	var speed: float = row.speed
 	var lane: float = row.lane
 	var look := clampf(4.0+speed*0.31,4,19) if route.city<0 else clampf(2.6+speed*0.23,3.8,10)
+	if car.dynamics: look = clampf(4.5+speed*0.47,5,32)
 	var goal_index := posmod(roundi((s+look)/route.step),pace.size())
 	var limit := pace[posmod(roundi((s+speed*0.085)/route.step),pace.size())]
 	var target: float = limit*(1.015-0.017*row.id)
@@ -123,10 +137,15 @@ func step(row: Dictionary,field: Array[Dictionary],dt: float) -> void:
 	# Pursuit curvature = 2 sin(error) / lookahead, in radians per metre.
 	var rack: float = 2.32*float(car.Fleet.registry[car.kind].steer)*(1.0-0.28*speed/(car.speed_limit*1.46*car.tune.gears))
 	var steer := clampf(2.0*sin(angle)*maxf(speed,7.5)/(look*rack)+angle*0.31,-1,1)
+	if car.dynamics:
+		var turn := atan(2*sin(angle)*car.dynamics.wheelbase/maxf(car.pos.distance_to(aim),3))
+		steer = clampf(turn/car.dynamics.lock_limit(speed)+angle*0.18,-1,1)
+		target *= 1.0-0.25*smoothstep(2.4,margin,absf(lane-row.target))
 	if absf(angle)>1.35: steer = signf(angle)
 	row.wheel = move_toward(row.wheel,steer,dt*wheel_rate)
 	if absf(angle)>0.75: target = minf(target,11.0)
 	var pedal := 1.0 if speed<target else (0.0 if speed<target+1.1 else -1.0)
+	if car.dynamics: pedal = clampf((target-speed)*0.63+0.07,-1,1)
 	if room>0.0 and speed>3.0: pedal = -1
 	if speed<0.7 and target<0.7: pedal = 0
 	# A stationary driver can block an entire file on the launch grid.
@@ -148,28 +167,37 @@ func step(row: Dictionary,field: Array[Dictionary],dt: float) -> void:
 	var normal := route.side(progress)
 	var lateral := normal.dot(car.pos-route.at(progress))
 	var bound := route.width-1.05-absf(normal.dot(car.forward()))*car.half_axis
+	if car.dynamics: bound = route.width-Car.Dynamics.extent(car,normal)
 	var next := clampf(lateral,-bound,bound)
 	if absf(lateral)>bound and lateral*normal.dot(car.velocity)>0:
-		car.velocity = car.velocity.slide(normal)*0.97
+		if car.dynamics: car.dynamics.wall(car,normal,absf(normal.dot(car.velocity)))
+		else: car.velocity = car.velocity.slide(normal)*0.97
 	# Resolve body contacts without advancing through another car.
 	for other in field:
 		if row.id==other.id or other.finish>0: continue
 		var ds := wrapf(other.s-progress,-route.total/2,route.total/2)
-		if absf(ds)>=4.85: continue
+		if absf(ds)>=7: continue
 		var dx: float = next-other.lane
-		if absf(dx)>=2.12: continue
-		var edge: float = other.lane+signf(dx)*2.12
-		if absf(dx)>1.08 and absf(edge)<=bound:
+		var length := 4.85
+		var breadth := 2.12
+		if car.dynamics:
+			var along := normal.orthogonal()
+			length = Car.Dynamics.extent(car,along)+Car.Dynamics.extent(other.car,along)
+			breadth = Car.Dynamics.extent(car,normal)+Car.Dynamics.extent(other.car,normal)
+		if absf(ds)>=length or absf(dx)>=breadth: continue
+		var edge: float = other.lane+signf(dx)*breadth
+		if absf(dx)>breadth*0.51 and absf(edge)<=bound:
 			next = edge
 			if normal.dot(car.velocity)*dx<0: car.velocity = car.velocity.slide(normal)
 		elif ds>=0:
-			progress -= 4.85-ds
+			progress -= length-ds
 			car.velocity = car.velocity.limit_length(other.speed)
-		else: progress += 4.85+ds
+		else: progress += length+ds
 	# Apply only the actual contact correction. Reconstructing the pose on
 	# a smoothed normal every tick can freeze a car at a sharp polyline joint.
 	car.pos += normal*(next-lateral)+route.at(progress)-route.at(projected)
 	row.lane = next
 	row.s = progress
+	if car.dynamics: car.dynamics.seat(car,progress,next,dt)
 	row.speed = car.velocity.length()
 	row.stall = row.stall+dt if progress-s<0.2*dt and row.reverse<=0 else 0.0

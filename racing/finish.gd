@@ -53,6 +53,7 @@ func coast(r: RefCounted,row: Dictionary,dt: float,real_dt: float) -> void:
 	car.pos = r.route.at(row.roll)+r.route.side(row.roll)*row.lane
 	car.tilt = move_toward(car.tilt,0.0,dt)
 	car.pitch = move_toward(car.pitch,0.0,dt)
+	if car.dynamics: car.dynamics.seat(car,row.roll,row.lane,dt)
 	car.sync()
 
 func tick(g: Node,r: RefCounted,dt: float) -> void:
@@ -102,8 +103,9 @@ func _camera(g: Node,r: RefCounted) -> void:
 		aim = r.route.at(-1)-side*4.6
 		height = 3.8
 		lens.fov = 63
-	lens.position = Vector3(spot.x,height,spot.y)
-	g.focus = Vector3(aim.x,0.78,aim.y)
+	var level: float = player.car.position.y if r.route.competition and elapsed<DURATION else 0.0
+	lens.position = Vector3(spot.x,height+level,spot.y)
+	g.focus = Vector3(aim.x,level+0.78,aim.y)
 	lens.look_at(g.focus)
 	g.island.vegetation.set_eye(true,lens.position)
 
@@ -169,7 +171,7 @@ func draw(h: Control,r: RefCounted,order: Array,pad: bool) -> void:
 		_checks(h,Vector2(x+133,y+16),4,7,tint)
 		h.font.text(h,Vector2(x,y+12),title,tint,3,true)
 		h.font.text(h,Vector2(x,y+40),Board.clock(r.timer)+"   /   "+r.car_title(),Board.WHITE,1,true)
-		h.font.text(h,Vector2(320,12),r.route.NAMES[r.choice] if r.choice<10 else r.route.CITIES[r.town],Board.WHITE,1,true)
+		h.font.text(h,Vector2(320,12),r.route.NAMES[r.choice] if r.choice<r.route.NAMES.size() else r.route.CITIES[r.town],Board.WHITE,1,true)
 		_feed(h,r,order)
 		h.font.text(h,Vector2(320,340),("A" if pad else "ENTER")+Board.words("   SKIP","   ÁTUGRÁS"),Board.WHITE,1,true)
 		return

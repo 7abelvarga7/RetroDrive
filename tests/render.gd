@@ -130,8 +130,21 @@ func grand_prix_views() -> void:
 	r.ghost.tick(r,-4,0.016)
 	await capture(g,"race_ghost")
 	r.leave(g)
+	r.choice = 15
+	r.model = r.GARAGE.find("rally")
+	r._preview()
+	r.start(g)
+	g.view._select(g,2)
+	row = r.racers[0]
+	row.s = r.route.total*0.301
+	r._pose(row)
+	row.car.sync()
+	r.tick(g,0.016)
+	await capture(g,"summit_tunnel")
+	g.view._select(g,0)
+	r.leave(g)
 	r.amount = 5
-	r.choice = 10
+	r.choice = r.Route.NAMES.size()
 	r._preview()
 	r.state = r.EDIT
 	r.nodes = PackedInt32Array([0,1,5,4])

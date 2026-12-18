@@ -3,12 +3,13 @@ const Game := preload("res://main.gd")
 const Route := preload("res://racing/courses.gd")
 const Scene := preload("res://main.tscn")
 
-func verify(t: SceneTree) -> void:
+func verify(t: SceneTree,full_laps := false) -> void:
 	var g: Game = Scene.instantiate()
 	g.testing = true
 	g.family = true
 	t.root.add_child(g)
 	g.set_physics_process(false)
+	preload("res://tests/tyres.gd").new().verify(t,g)
 	var r := g.race
 	t.check(not g.story and not g.progress.enabled and g.nearest()!=null,"independent family launch with parked vehicle")
 	preload("res://tests/nova.gd").new().verify(t,g)
@@ -74,20 +75,35 @@ func verify(t: SceneTree) -> void:
 	r.selection = 6
 	var layouts := {}
 	var distances := 0.0
-	for i in 10:
+	for i in Route.NAMES.size():
 		r.choice = i
+		r.model = r.GARAGE.find(Route.Book.GRID[i])
 		r._preview()
 		var layout := r.route
 		layouts[hash(layout.points)] = true
 		distances += layout.total
-		t.check(layout.total>850 and layout.at(0).distance_to(layout.at(layout.total))<0.01 and layout.dir(0).dot(Vector2.RIGHT)>0.99,"closed grid "+str(i))
+		t.check(layout.total>2800 and layout.at(0).distance_to(layout.at(layout.total))<0.01 and layout.dir(0).dot(Vector2.RIGHT)>0.99,"closed grid "+str(i))
 		var continuity := true
 		for j in layout.points.size():
 			var s := j*layout.step
 			if absf(layout.project(layout.at(s+1.1),s)-(s+1.1))>0.02: continuity = false
 		t.check(continuity,"track seam and projection "+str(i))
+		if i<Route.LINES.size():
+			var practice := Route.new()
+			practice.practice(i)
+			t.check(layout.total>2.3*practice.total,"extended competition lap "+str(i))
+		var healthy := true
+		for k in layout.points.size():
+			var j := (k+1)%layout.points.size()
+			if absf(layout.levels[k]-layout.levels[j])>layout.step*0.23 or absf(layout.banks[k])>0.32: healthy = false
+		t.check(healthy and layout.climb>0 and layout.low<=0 and layout.high>0,"bounded height and bank "+str(i))
 		t.tap(g,JOY_BUTTON_A)
 		t.check(r.racers.size()==6 and r.site.lots.size()>250 and r.site.lamps.size()>0,"venue built "+str(i))
+		t.check(g.riding.dynamics and g.riding.dynamics.road==layout,"race owns current tyre model "+str(i))
+		if Route.Book.TUNNELS.has(i):
+			t.check(r.site.roofs.get_child_count()>0 and not r.site.roofs.visible,"cutaway roof "+str(i))
+		if i==10:
+			t.check(r.racers.all(func(row: Dictionary) -> bool: return row.car.dynamics.formula),"single-seater field")
 		if not i:
 			t.check(g.riding.tune.engine>1 and g.riding.tune.gears>1 and is_instance_valid(g.riding.trim) and g.riding.finish>=128,"race build and paint persist")
 		t.check(r.config.get_value("grid","skill")==r.level+1,"selected race skill stored")
@@ -109,12 +125,14 @@ func verify(t: SceneTree) -> void:
 			r.level = difficulty
 			r._grid(g)
 			r.state = r.RUN
-			for j in 1600:
+			var checkpoint := layout.total if full_laps else 120.0
+			for j in ceili(20+checkpoint/1.35):
 				for row in r.racers:
 					if row.id and row.finish<=0:
 						r._rival(row,0.15)
-						if row.s>=layout.total: row.finish = (j+1)*0.15
-				if r.racers[1].finish>0: break
+						if row.s>=checkpoint: row.finish = (j+1)*0.15
+				if r.racers[1].finish>0 and (not full_laps or r.racers.slice(1).all(func(row: Dictionary) -> bool: return row.finish>0)): break
+			if full_laps: t.check(r.racers.slice(1).all(func(row: Dictionary) -> bool: return row.finish>0),"all five finish %d at tier %d"%[i,difficulty+1])
 			times.append(r.racers[1].finish)
 		t.check(times[2]>0 and times[2]<times[1] and times[1]<times[0],"faster rivals at higher skill "+str(i))
 		r.racers[0].s = layout.total-0.2
@@ -126,8 +144,8 @@ func verify(t: SceneTree) -> void:
 		t.tap(g,JOY_BUTTON_B)
 		t.check(g.pos==position and g.cars.size()==fleet and g.riding==original and g.daylight.seconds==time and original.visible,"world restored")
 	g.atelier.config.clear()
-	t.check(layouts.size()==10,"unique circuit layouts")
-	print("Grand Prix: 10 venues, ",roundi(distances)," metres, 25 difficulty settings")
+	t.check(layouts.size()==20,"unique circuit layouts")
+	print("Grand Prix: 20 venues, ",roundi(distances)," metres, 25 difficulty settings")
 	t.check(not Route.valid(0,PackedInt32Array([0,5,4,0])),"reject diagonal and repeated pins")
 	for city in 3:
 		r.town = city

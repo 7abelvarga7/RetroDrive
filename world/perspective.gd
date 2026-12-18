@@ -5,6 +5,7 @@ const Cockpit := preload("res://art/cockpit.gd")
 const OUTSIDE := 19
 const NEAR := 0.08
 const FAR := 128.0
+const TRACK_FAR := 276.0
 var active := false
 var mode := 0
 var boom := 0.0
@@ -95,6 +96,11 @@ func _resolution(g: Node,on: bool) -> void:
 	g.scale = Vector2.ONE/factor
 	g.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if on else CanvasItem.TEXTURE_FILTER_NEAREST
 
+func sight_range(g: Node) -> void:
+	var depth := TRACK_FAR if g.race.site and g.race.route.competition else FAR
+	if active: g.camera.far = depth
+	g.ink.set_shader_parameter("far_plane",depth)
+
 func sync_mode(g: Node) -> void:
 	# The customs preview must show the outside of the car.
 	var on: bool = requested and not g.motor_pool.shop
@@ -108,6 +114,7 @@ func sync_mode(g: Node) -> void:
 		g.camera.set_cull_mask_value(OUTSIDE,not on)
 		if on:
 			g.camera.set_perspective(67,NEAR,FAR)
+			sight_range(g)
 			var f: Vector2 = g.facing
 			yaw = atan2(-f.x,-f.y) if not f.is_zero_approx() else 0.0
 			pitch = -0.095
@@ -309,6 +316,12 @@ func _chase(g: Node,dt: float) -> void:
 	var tilt := clampf(pitch- (0.23 if wide else 0.145),-1.08,0.24)
 	g.camera.fov = lerpf(g.camera.fov,fov,weight)
 	if chase: tilt = clampf(pitch+0.085-offset,-1.15,0.28)
+	if chase and g.riding.dynamics:
+		var d: RefCounted = g.riding.dynamics
+		var facing := Vector2(sin(yaw),cos(yaw))
+		grade = lerpf(grade,-g.riding.rotation.x,1.0-exp(-dt*7))
+		tilt += grade*facing.dot(g.riding.forward())
+		if d.road.tunnels[d.road.station(d.progress)]: tilt = maxf(tilt,-0.5)
 	var back := Basis.from_euler(Vector3(tilt,yaw,0)).z
 	var allowed := desired
 	for i in range(1,ceili(desired/0.32)+1):
@@ -318,6 +331,14 @@ func _chase(g: Node,dt: float) -> void:
 		var blocked := false
 		if g.race.site:
 			blocked = g.race.site.blocks(p,0.26)
+			if chase and g.riding.dynamics:
+				var road: RefCounted = g.race.route
+				var station: float = road.project(p,g.riding.dynamics.progress)
+				var x: float = road.side(station).dot(p-road.at(station))
+				var above: float = probe.y-road.elevation(station,x)
+				var tunnel: bool = road.tunnels[road.station(station)]!=0
+				if above<0.32 or (tunnel and above>7.5): blocked = true
+				if absf(x)>road.width-0.18 and (tunnel or above<1.24): blocked = true
 		else:
 			if not g.layers.roof.is_finite() and probe.y<g.Terrain.floor_level(p)+0.4:
 				blocked = true
