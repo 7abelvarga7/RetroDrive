@@ -12,6 +12,7 @@ var clips := {}
 var audible := DisplayServer.get_name()!="headless" and not "Dummy" in OS.get_cmdline_args()
 var engine := AudioStreamPlayer.new()
 var tires := AudioStreamPlayer.new()
+var surface_audio := preload("res://art/road_noise.gd").new()
 var events: Array[AudioStreamPlayer] = []
 var roadside: Array[AudioStreamPlayer3D] = []
 var event_index := 0
@@ -43,6 +44,7 @@ func _ready() -> void:
 			clips[key] = pair
 	add_child(engine)
 	add_child(tires)
+	add_child(surface_audio)
 	for i in 6:
 		var channel := AudioStreamPlayer.new()
 		add_child(channel)
@@ -59,6 +61,7 @@ func event(key: String,db: float,ratio := 1.0) -> void:
 func silence() -> void:
 	engine.stop()
 	tires.stop()
+	surface_audio.silence()
 	for voice: AudioStreamPlayer3D in roadside:
 		if is_instance_valid(voice): voice.stop()
 
@@ -115,6 +118,7 @@ func update(game: Node,dt: float,throttle: float) -> void:
 	var current := car.get_instance_id() if car else 0
 	if current!=vehicle: change(car)
 	if not car: return
+	if audible: surface_audio.update(car,dt)
 	var speed := car.velocity.length()
 	var load_factor := absf(throttle)
 	var wheel_speed := absf(car.forward().dot(car.velocity))

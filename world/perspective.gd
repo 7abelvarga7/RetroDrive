@@ -316,11 +316,14 @@ func _chase(g: Node,dt: float) -> void:
 	var tilt := clampf(pitch- (0.23 if wide else 0.145),-1.08,0.24)
 	g.camera.fov = lerpf(g.camera.fov,fov,weight)
 	if chase: tilt = clampf(pitch+0.085-offset,-1.15,0.28)
-	if chase and g.riding.dynamics:
+	if g.race.site and g.riding and g.riding.dynamics:
 		var d: RefCounted = g.riding.dynamics
 		var facing := Vector2(sin(yaw),cos(yaw))
-		grade = lerpf(grade,-g.riding.rotation.x,1.0-exp(-dt*7))
-		tilt += grade*facing.dot(g.riding.forward())
+		# Track the hill under the car without following every suspension
+		# movement over a kerb, or pointing at the sky during a jump.
+		var grade_target: float = atan(d.road.grade(d.progress+4.0))*d.road.dir(d.progress).dot(g.riding.forward())
+		grade = lerpf(grade,grade_target,1.0 if dt<=0 else 1.0-exp(-dt*7))
+		tilt -= grade*facing.dot(g.riding.forward())
 		if d.road.tunnels[d.road.station(d.progress)]: tilt = maxf(tilt,-0.5)
 	var back := Basis.from_euler(Vector3(tilt,yaw,0)).z
 	var allowed := desired
@@ -331,14 +334,14 @@ func _chase(g: Node,dt: float) -> void:
 		var blocked := false
 		if g.race.site:
 			blocked = g.race.site.blocks(p,0.26)
-			if chase and g.riding.dynamics:
+			if g.riding and g.riding.dynamics:
 				var road: RefCounted = g.race.route
 				var station: float = road.project(p,g.riding.dynamics.progress)
 				var x: float = road.side(station).dot(p-road.at(station))
-				var above: float = probe.y-road.elevation(station,x)
+				var above: float = probe.y-road.road(station,x)
 				var tunnel: bool = road.tunnels[road.station(station)]!=0
 				if above<0.32 or (tunnel and above>7.5): blocked = true
-				if absf(x)>road.width-0.18 and (tunnel or above<1.24): blocked = true
+				if absf(x)>road.rail(station,x)-0.18 and (tunnel or above<1.24): blocked = true
 		else:
 			if not g.layers.roof.is_finite() and probe.y<g.Terrain.floor_level(p)+0.4:
 				blocked = true

@@ -38,6 +38,10 @@ var points := PackedVector2Array()
 # Distance to apex, signed bend angle and peak curvature.
 var corners := PackedVector3Array()
 var changes := PackedInt32Array()
+const Conditions := preload("res://racing/conditions.gd")
+var conditions := Conditions.new()
+var ruts := PackedFloat32Array()
+var lips := PackedFloat32Array()
 var total := 0.0
 var step := 1.0
 var bounds := Rect2()
@@ -223,6 +227,10 @@ func _profile() -> void:
 	low = 0
 	high = 0
 	var stations: Array = Book.HEIGHTS[index]
+	var curves := PackedFloat32Array()
+	curves.resize(count)
+	lips.resize(count)
+	ruts.resize(count)
 	changes.clear()
 	var relief := PackedFloat32Array()
 	relief.resize(count)
@@ -250,13 +258,18 @@ func _profile() -> void:
 		y += (sin(s*0.134)*0.117+sin(s*0.323)*0.019)*rough
 		levels[i] = y*fade
 		tunnels[i] = int(Book.covered(index,u))
-		low = minf(low,levels[i])
-		high = maxf(high,levels[i])
-		if i: climb += maxf(0,levels[i]-levels[i-1])
+		ruts[i] = rough*fade*(0.027+0.016*sin(s*0.19))
+		lips[i] = 0.023 if rough>0.42 else (0.054+0.013*cos(PI*i))
 		var sweep := dir(s-25).angle_to(dir(s+25))/50.0
+		curves[i] = sweep
 		var bank := clampf(-sweep*(95 if index==17 else 5.3),-0.31 if index==17 else -0.082,0.31 if index==17 else 0.082)
 		banks[i] = fade*(bank*(1.0-0.35*rough)+rough*(0.012*sin(s*0.163)+0.006*cos(s*0.282)))
-	climb += maxf(0,-levels[-1])
+	conditions = Conditions.new()
+	conditions.bake(index,width,step,surfaces,tunnels,curves,levels)
+	for i in count:
+		low = minf(low,levels[i])
+		high = maxf(high,levels[i])
+		climb += maxf(0,levels[i]-levels[i-1])
 
 # Distance and material at the next tyre transition, wrapping the line.
 func next_surface(s: float) -> Vector2:
@@ -275,14 +288,28 @@ func elevation(s: float,x := 0.0) -> float:
 	var j := (i+1)%points.size()
 	return lerpf(levels[i]+x*banks[i],levels[j]+x*banks[j],t-floorf(t))
 
-func kerb(s: float,x: float) -> float:
-	if not competition or absf(x)<width-1.6: return 0
-	var i := station(s)
-	if Book.loose(surfaces[i]): return 0.012
-	return smoothstep(width-1.6,width-0.85,absf(x))*(0.054+0.013*cos(PI*s/step))
+func rail(s: float,side_sign: float) -> float:
+	return width+conditions.extra(s,side_sign) if competition else width
+
+# Piecewise linear sections match the rendered control points. The outside
+# face descends again into the gravel trap instead of forming a step.
+func profile(i: int,t: float,x: float) -> float:
+	var j := (i+1)%points.size()
+	var across := absf(x)
+	if across>width-1.6:
+		var shape := clampf(minf((across-width+1.6)/0.72,(width-across)/0.88),0,1)
+		return lerpf(lips[i],lips[j],t)*shape
+	var rut := lerpf(ruts[i],ruts[j],t)
+	return -rut*minf(1,(width-1.6-across)/(width-3.33))
+
+func contact_y(i: int,t: float,x: float) -> float:
+	var j := (i+1)%points.size()
+	return lerpf(levels[i]+x*banks[i],levels[j]+x*banks[j],t)+profile(i,t,x)+0.026
 
 func road(s: float,x: float) -> float:
-	return elevation(s,x)+kerb(s,x)+0.026
+	if not competition: return 0.026
+	var t := s/step
+	return contact_y(posmod(floori(t),points.size()),t-floorf(t),x)
 
 func grade(s: float) -> float:
 	return (elevation(s+3)-elevation(s-3))/6.0

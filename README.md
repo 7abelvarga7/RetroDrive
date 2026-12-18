@@ -129,6 +129,14 @@ Use **Page Up / Page Down** to go back or forward ten events. **LB** cycles forw
 
 The racing model uses a track height profile and horizontal collision boundaries, with assisted steering, brake modulation and traction control. Custom city loops retain the street handling model. Full-distance checks run five rivals at levels 1, 13 and 25 on all 30 circuits with `godot --headless --path . -s tests/endurance.gd`. The short suite checks stopping and turning on different surfaces, gear sequences, wheelspin, airtime and layout continuity.
 
+### Reading the circuit
+
+- **Breakwater GT and Neon Quays.** Blue pools reduce grip most at high speed. Braking with just the left or right wheels in water can pull the car off line. Look for ice on Polar Switch, soft clay at Blackwater and loose rubber on the outside of asphalt bends.
+- **Twin Caldera and Copper Baja.** Yellow crest boards stand about 40 m before the rise. Ease off before the crest to stay planted. If you launch, straighten the wheels before landing. The 12 rougher venues have 80 crests between them.
+- **Skyline 300 and Aero Club.** Windsocks show the local direction. The arrows below the speed display warn of a strong crosswind in km/h. Expect a change at tunnel portals. Follow directly behind a fast rival to reduce drag. The DRAFT indicator disappears as you pull out to pass.
+- **Runoff.** The outside of a corner can open into pavement, gravel, mud, sand or snow. You can cross the kerb and steer back before the rail. Ease off and rejoin at a shallow angle. Orange cones can tumble away when clipped. They reset on a race restart.
+- **Feedback.** Watch the tyre spray and tracks. Listen for changes in wind, gravel and rumble-strip noise. Compatible controllers give short pulses on kerbs, landings and impacts. Time trials use separate records for the new conditions to keep older saves intact.
+
 **Route editor** opens the selected district. Choose Key Lento, Port Leonida or Glades with left and right. Visit at least four neighboring intersections and return to the first pin. The gold dashed line marks a valid closing link. A district keeps your last saved loop. Editing a route leaves the previous version intact until you save. Records are separate for each layout, vehicle, mechanical setup and lap count in user://grandprix.cfg.
 
 | Action | Keyboard or mouse | Controller |
@@ -295,4 +303,4 @@ The mission script and color palettes are JSON. GDScript generates the original 
 
 ### Highlands road and opponent survey
 
-Run `godot --headless --path . -s tests/highlands.gd` for the longer check. It loads the ten motor parks, samples the roads, checks pit access and times five AI cars at 60 Hz across 25 difficulties and thirteen routes (1,625 finishes). The player stays on the grid to test overtaking a stopped car.
+Run `godot --headless --path . -s tests/highlands.gd` for the longer check. It loads the ten motor parks, samples the roads, checks pit access and times five AI cars at 60 Hz across 25 difficulties and 33 routes (4,125 finishes). The player stays on the grid to test overtaking a stopped car.

@@ -33,6 +33,7 @@ var occupied := {}
 var canopy := {}
 var models := {}
 var braking_boards := {}
+var crests := {}
 
 func _mesh(batch: Geo,parent: Node) -> void:
 	if batch.points.is_empty(): return
@@ -181,15 +182,36 @@ func _section(i: int) -> PackedVector3Array:
 	var right := course.side(j*course.step)
 	var w := course.width
 	var section := PackedVector3Array()
-	for sign_id: int in [-1,1]:
+	section.resize(14)
+	for k: int in [0,6]:
+		var sign_id := -1 if k==0 else 1
 		var n := right*sign_id
-		for distance: float in [1.73,w-1.6,w-0.88,w,w+0.38,w+11]:
+		var rail := w+course.conditions.apron[j][k/6]
+		var distances := [1.73,w-1.6,w-0.88,rail,rail+0.38,w+12.0,w]
+		for index in distances.size():
+			var distance: float = distances[index]
 			var q := p+n*distance
-			var y := course.levels[j]+course.banks[j]*sign_id*minf(w,distance)
-			if distance<=w: y += course.kerb(j*course.step,distance)+0.026
-			if distance>w+1: y = _floor(q)+0.05
-			section.append(Vector3(q.x,y,q.y))
+			var y := course.contact_y(j,0,distance*sign_id)
+			if index==5: y = _floor(q)+0.05
+			section[12+k/6 if index==6 else k+index] = Vector3(q.x,y,q.y)
 	return section
+
+# Deposits use the same station endpoints and widths as the tyre samples.
+func _deposit(i: int,j: int,surface: int) -> void:
+	var a := course.conditions.patches[i]
+	var b := course.conditions.patches[j]
+	if minf(a.y,b.y)<=0: return
+	var shade := Color(Route.Conditions.TINT[surface])
+	var v := PackedVector3Array()
+	for k: int in [i,j]:
+		var q := course.conditions.patches[k]
+		var side := course.side(k*course.step)
+		for edge: float in [-1,0.64,1]:
+			var x := q.x+q.y*edge
+			var p := course.points[k]+side*x
+			v.append(Vector3(p.x,course.contact_y(k,0,x)+0.02,p.y))
+	geo.face(v[0],v[1],v[4],v[3],shade)
+	geo.face(v[1],v[2],v[5],v[4],shade.lightened(0.17 if surface in [Book.SNOW,Book.WET] else 0.06))
 
 func _strip(a: Vector3,b: Vector3,c: Vector3,d: Vector3,col: Color,flip: bool) -> void:
 	if flip: geo.face(b,a,d,c,col)
@@ -201,14 +223,23 @@ func _ribbon(i: int,a: PackedVector3Array,b: PackedVector3Array) -> void:
 	var color := Color(Book.ROAD[surface])
 	var covered := course.tunnels[i]!=0
 	if covered: color = color.darkened(0.24)
+	elif surface==Book.WET: color.a = 0.9686
 	geo.face(a[0],a[6],b[6],b[0],color)
+	var next := (i+1)%course.points.size()
+	if course.conditions.patches[i].y>0: _deposit(i,next,surface)
 	for k: int in [0,6]:
 		var flip := k==0
 		var verge := ground.lerp(color,0.18)
 		var kerb := color.darkened(0.15) if dirt else (accent if i%4<2 else WHITE)
 		_strip(a[k],a[k+1],b[k+1],b[k],color,flip)
 		_strip(a[k+1],a[k+2],b[k+2],b[k+1],kerb,flip)
-		_strip(a[k+2],a[k+3],b[k+3],b[k+2],kerb.darkened(0.12),flip)
+		var edge := 12+k/6
+		_strip(a[k+2],a[edge],b[edge],b[k+2],kerb.darkened(0.12),flip)
+		if course.conditions.apron[i][k/6]>0 or course.conditions.apron[next][k/6]>0:
+			var trap := Color(Book.ROAD[course.conditions.trap])
+			if course.conditions.trap==Book.TARMAC: trap = trap.lightened(0.22)
+			var stripe := trap.darkened(0.08 if i%5==1 else 0.025)
+			_strip(a[edge],a[k+3],b[k+3],b[edge],stripe,flip)
 		_strip(a[k+3],a[k+5],b[k+5],b[k+3],verge,flip)
 		_strip(a[k+5],a[k+5]-Vector3.UP*5,b[k+5]-Vector3.UP*5,b[k+5],verge,flip)
 		var u := a[k+3]
@@ -263,6 +294,7 @@ func _bore(i: int,u: Vector3,v: Vector3,opposite: Vector3,end: Vector3,flip: boo
 func _zones() -> void:
 	var count := course.points.size()
 	var straight := 0.0
+	for peak in course.conditions.jumps: crests[peak-20] = true
 	for i in range(-mini(count,100),count):
 		var s := i*course.step
 		var bend := course.dir(s-4).angle_to(course.dir(s+4))
@@ -280,7 +312,7 @@ func _zones() -> void:
 func _board(i: int,info: Vector2i) -> void:
 	var s := i*course.step
 	var d := course.dir(s)
-	var x := (course.width+1.6)*info.y
+	var x := (course.rail(s,info.y)+1.62)*info.y
 	var base := course.sample(s,x,0)
 	var n := Vector3(-d.y,0,d.x)
 	var up := Vector3.UP
@@ -303,18 +335,52 @@ func _board(i: int,info: Vector2i) -> void:
 					geo.face(foot,foot+n*0.15,top+n*0.15,top,STEEL)
 					start = -1
 
+# Alternating high-visibility socks read the exact wind at the mast.
+# A low wind leaves the tail drooping and a strong crosswind extends it.
+func _windsock(i: int) -> void:
+	var breeze := course.conditions.wind[i]
+	if breeze.length()<4.4: return
+	var s := course.step*i
+	var side := 1 if i%184 else -1
+	var d := breeze.normalized()
+	var mast := course.sample(s,(course.rail(s,side)+1.4)*side,-1.7)
+	var tip := mast+Vector3.UP*7.6
+	geo.beam(mast,tip,0.12,STEEL)
+	var level := smoothstep(2,11,breeze.length())
+	var axis := Vector3(d.x,-1.04+level*0.98,d.y).normalized()
+	var seam := Vector3(d.y,0,-d.x)
+	var rot := Basis(seam,axis.cross(seam),axis)
+	for q in 6:
+		var col := Color("fb673e") if q%2==0 else WHITE
+		var size_m := 0.63-0.059*q
+		geo.box(tip+axis*(q+0.5)*0.45,Vector3(size_m,size_m,0.46),col,rot)
+
+func _rise_warning(i: int) -> void:
+	var s := course.step*i
+	var d := course.dir(s)
+	var f := Vector3(d.x,0,d.y)
+	var n := Vector3(-d.y,0,d.x)
+	for side: int in [-1,1]:
+		var base := course.sample(s,(course.rail(s,side)+1.23)*side,0)
+		var centre := base+Vector3.UP*2.15
+		geo.beam(base-Vector3.UP*1.55,centre,0.14,STEEL)
+		geo.box(centre,Vector3(0.18,1.52,1.66),Color("ffb735"),Basis(Vector3.UP,-d.angle()))
+		var peak := centre-f*0.12+Vector3.UP*0.31
+		geo.beam(peak,peak-n*0.63-Vector3.UP*0.62,0.17,STEEL)
+		geo.beam(peak,peak+n*0.63-Vector3.UP*0.62,0.17,STEEL)
+
 func _furniture(i: int) -> void:
 	var s := course.step*i
 	var p := course.points[i]
 	var d := course.dir(s)
 	var angle := d.angle()
-	var w := course.width
 	var bend := course.dir(s-12).angle_to(course.dir(s+12))
 	var covered := course.tunnels[i]!=0
 	site.geo = geo
 	for side: int in [-1,1]:
 		var n := course.side(s)*side
-		var point := p+n*(w+0.38)
+		var w := course.rail(s,side)
+		var point := p+n*(w+0.48)
 		site.base_y = course.elevation(s,w*side)
 		if i%24==(0 if side==1 else 12):
 			var head := point-n*1.35
@@ -326,8 +392,8 @@ func _furniture(i: int) -> void:
 			if not site.lamps.has(cell): site.lamps[cell] = []
 			site.lamps[cell].append(site.xyz(head,site.base_y+5.8))
 		elif absf(bend)>0.21 and bend*side<0:
-			site._block(point,1.67,0.13,1.52,1.77,STEEL,angle)
-			var mid := Vector3(point.x,site.base_y+1.67,point.y)-Vector3(d.x,0,d.y)*0.14
+			site._block(point+n*0.52,1.67,0.13,1.52,1.77,STEEL,angle)
+			var mid := Vector3(point.x,site.base_y+1.67,point.y)+Vector3(n.x,0,n.y)*0.52-Vector3(d.x,0,d.y)*0.14
 			for y: float in [-0.5,0.5]:
 				geo.beam(mid+Vector3(n.x*0.35,y,n.y*0.35),mid-Vector3(n.x,0,n.y)*0.35,0.19,LIGHT)
 		elif not covered and i%20==4:
@@ -350,13 +416,13 @@ func _furniture(i: int) -> void:
 					var centre := pad+d*(bay-1)*4.12-n*3.71
 					site._block(centre,1.25,3.64,2.52,0.23,STEEL,angle)
 					site._block(centre,2.54,3.74,0.23,0.25,accent,angle)
-		elif absf(start)>70 and i%36==8:
+		elif absf(start)>70 and i%36==8 and w<course.width+2.5:
 			var pad := p+n*(w+5.1)
-			site._block(pad,-4.23,6,8.5,4.9,ground.darkened(0.25),angle)
+			site._block(pad,-5.43,6,10.9,4.9,ground.darkened(0.25),angle)
 			site._block(pad,1.43,5.4,2.9,4.4,WHITE,angle)
 			site._block(pad,2.3,5.64,1.07,4.5,site.GLASS,angle)
 			site._block(pad,3.44,6.2,1.18,5,accent,angle,0.55)
-		elif i%12==8 and absf(start)>70:
+		elif i%12==8 and absf(start)>70 and w<course.width+4:
 			var q := p+n*(w+5)
 			var stone := course.index in Book.DESERT
 			for j in 3:
@@ -387,6 +453,8 @@ func build(parent: Node,material: Material) -> void:
 		_ribbon(i,prev,next)
 		prev = next
 		if braking_boards.has(i): _board(i,braking_boards[i])
+		if crests.has(i): _rise_warning(i)
+		elif i%92==0 and not braking_boards.has(i): _windsock(i)
 		if i%4==0: _furniture(i)
 		if i%10==0: _scenery(i*course.step,i/10)
 		if i%120==119 or i==course.points.size()-1:

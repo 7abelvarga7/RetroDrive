@@ -142,7 +142,7 @@ func grand_prix_views() -> void:
 	r.tick(g,0.016)
 	await capture(g,"summit_tunnel")
 	r.leave(g)
-	for id in [24,25]:
+	for id in [24,25,27]:
 		r.choice = id
 		r.model = r.GARAGE.find(r.Route.Book.GRID[id])
 		r._preview()
@@ -150,11 +150,23 @@ func grand_prix_views() -> void:
 		g.view._select(g,2 if id==25 else 0)
 		row = r.racers[0]
 		row.s = r.route.total*(0.175 if id==24 else 0.06)
+		if id==27:
+			# Put the right wheels in a visible pool at speed.
+			g.view._select(g,2)
+			for k in r.route.points.size():
+				var zone: Vector3 = r.route.conditions.patches[k]
+				if zone.z>0.98:
+					row.s = k*r.route.step
+					row.lane = zone.x-0.8
+					row.speed = 35
+					break
 		r._pose(row)
 		row.car.sync()
+		r.state = r.RUN
+		r.timer = 5
 		r.tick(g,0.016)
-		await capture(g,"blackwater" if id==24 else "skyline_formula")
-		if id==24: r.leave(g)
+		await capture(g,{24:"blackwater",25:"skyline_formula",27:"breakwater_spray"}[id])
+		if id!=27: r.leave(g)
 	g.view._select(g,0)
 	r.leave(g)
 	r.amount = 5

@@ -51,7 +51,10 @@ void vertex() {
 }
 
 void fragment() {
-	float glow = emissive;
+	// A reserved alpha code on wet race pavement carries the rain
+	// layer up mountain passes without wetting the roof or tunnel walls.
+	bool wet_road = abs(emissive-8.0/255.0)<0.001;
+	float glow = wet_road ? 0.0 : emissive;
 	ALBEDO = COLOR.rgb * dye.rgb;
 	if (textured) {
 		vec4 texel = texture(paint_map, UV);
@@ -68,7 +71,7 @@ void fragment() {
 	if (grid.x>312.0 && glow>0.8) glow *= 0.74;
 	// Keep the rain glaze continuous. Only tiny patches catch a brighter reflection.
 	float sheen = 0.0;
-	if (storm>0.02 && world_height>0.025 && world_height<0.14 && COLOR.r<0.65 && NORMAL.y>0.2) {
+	if (storm>0.02 && (wet_road || (world_height>0.025 && world_height<0.14 && COLOR.r<0.65)) && NORMAL.y>0.2) {
 		vec2 tile = grid*vec2(3.,6.);
 		if (ortho>0.5) tile = floor(tile);
 		vec2 patch_uv = tile*vec2(0.055,0.026);

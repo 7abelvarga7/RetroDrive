@@ -22,6 +22,18 @@ var rotation := Vector4.ZERO
 var locks := Vector4.ZERO
 var heights := Vector4.ZERO
 var traction := Vector4.ONE
+var resistance := Vector4.ZERO
+var compound := Vector4i.ZERO
+var deposit := Vector4.ZERO
+var support := Vector4.ONE
+var off_track := 0.0
+var kerb := 0.0
+var draft := 0.0
+var wind := Vector2.ZERO
+var landing := 0.0
+var airborne := 0.0
+var scrape := 0.0
+var impact_side := 0.0
 var radii := Vector4.ONE*0.34
 var half_track := 0.78
 var axle := 1.4
@@ -46,7 +58,7 @@ var wheel_slip := Vector4.ZERO
 var wheel_speed := Vector4.ZERO
 var spin := 0.0
 var loose := false
-var rolling := 0.0
+var pressure_drag := 0.00136
 var steer_ratio := 1.0
 var grip := 1.0
 var damping := 1.0
@@ -87,6 +99,7 @@ func setup(c: Node,track: Course) -> void:
 		power *= 1.53
 		aero = 0.00115
 	box.setup(c.kind,top)
+	pressure_drag = 0.00115 if formula else (0.00166 if c.kind in ["offroad","pickup"] else 0.00136)
 	max_brake = (26.5 if formula else 15.5)*float(c.tune.get("brakes",1.0))
 	steer_ratio = float(spec.steer)*float(c.tune.get("steer",1.0))
 	grip = float(c.tune.get("grip",1.0))
@@ -104,7 +117,10 @@ func seat(c: Node,s: float,x: float,dt: float) -> void:
 	var centre := road.station(s)
 	surface = road.surfaces[centre]
 	loose = Book.loose(surface) or surface==Book.SNOW
-	rolling = 0
+	kerb = 0
+	off_track = 0
+	var fraction := s/road.step-floorf(s/road.step)
+	wind = road.conditions.wind[centre].lerp(road.conditions.wind[(centre+1)%road.points.size()],fraction)
 	var forward: Vector2 = c.forward()
 	var along := road.dir(s)
 	var f := forward.dot(along)
@@ -115,12 +131,35 @@ func seat(c: Node,s: float,x: float,dt: float) -> void:
 		var side := half_track if i%2==0 else -half_track
 		var dist := s+z*f-side*h
 		var across := x+z*h+side*f
-		var station := road.station(dist)
+		var t := dist/road.step
+		var station := posmod(floori(t),road.points.size())
+		t -= floorf(t)
 		var material := road.surfaces[station]
-		heights[i] = road.road(dist,across)
-		var edge := smoothstep(road.width-1.55,road.width-0.32,absf(across))
-		traction[i] = coefficient(material)*(1-0.36*edge)
-		rolling += 0.25*(Book.DRAG[material]+0.62*edge)
+		heights[i] = road.contact_y(station,t,across)
+		var offset := absf(across)-road.width
+		var edge := smoothstep(-1.55,-0.32,offset)
+		var outside := smoothstep(-0.05,0.42,offset)
+		var amount := road.conditions.depth(station,t,across)
+		var fade := 0.0
+		var drag := float(Book.DRAG[material])+0.62*edge
+		if amount>0:
+			# A tyre can displace shallow water at low speed. Deeper
+			# standing water unloads the tread progressively at speed.
+			var hydro := smoothstep(13,44,absf(c.velocity.dot(forward))) if material==Book.WET else 1.0
+			fade = amount*Course.Conditions.GRIP_LOSS[material]*hydro
+			drag += amount*Course.Conditions.RESISTANCE[material]*(0.44+0.9*hydro)
+		var mu := coefficient(material)*(1-0.36*edge)*(1-fade)
+		if outside>0:
+			var trap := road.conditions.trap
+			drag = lerpf(drag,0.55 if trap==Book.TARMAC else 2.85+Book.DRAG[trap],outside)
+			mu = lerpf(mu,coefficient(trap)*(0.81 if trap==Book.TARMAC else 0.62),outside)
+			if outside>0.5: material = trap
+		traction[i] = mu
+		resistance[i] = drag
+		compound[i] = material
+		deposit[i] = amount
+		off_track = maxf(off_track,outside)
+		kerb = maxf(kerb,edge*(1-outside))
 		floor_y += heights[i]*0.25
 	grade = (heights.x+heights.y-heights.z-heights.w)/(4*axle)
 	crossfall = (heights.x+heights.z-heights.y-heights.w)/(4*half_track)
@@ -133,12 +172,19 @@ func seat(c: Node,s: float,x: float,dt: float) -> void:
 		normal = 1
 		suspension = Vector4.ZERO
 		contact = true
+		support = Vector4.ONE
+		landing = 0
+		airborne = 0
+		scrape = 0
 	else:
 		# Follow long gradients without bobbing. The tyres can push up on
 		# compression but cannot pull a car over a convex crest.
 		var speed: float = c.velocity.dot(forward)
-		var speed2: float = c.velocity.length_squared()
-		var gravity := G+aero*speed2
+		var head := speed-wind.dot(forward)
+		var gravity := G+aero*head*head*(1-0.085*draft)
+		var grounded := contact
+		landing = move_toward(landing,0,dt*14)
+		scrape = move_toward(scrape,0,dt*21)
 		# Longitudinal braking changes vertical speed on a constant grade
 		# without unloading the suspension. Only changes of plane contribute
 		# to the crest/valley response for a car in contact.
@@ -147,6 +193,14 @@ func seat(c: Node,s: float,x: float,dt: float) -> void:
 		var compression := clampf(target-ride-lift_rate*dt,-travel*1.2,travel)
 		var spring_force := gravity+compression*285+(road_rate-lift_rate)*14*damping
 		contact = ride+lift_rate*dt-target<travel and spring_force>0
+		if not contact:
+			airborne += dt
+		else:
+			if not grounded and airborne>0.06:
+				landing = maxf(landing,clampf(road_rate-lift_rate,0,12))
+				# Scrub some of the horizontal speed on a hard landing.
+				c.velocity *= 1.0-0.075*smoothstep(2.5,9,landing)
+			airborne = 0
 		normal = lerpf(normal,clampf(spring_force/gravity,0,2.1) if contact else 0.0,1.0-exp(-dt*23))
 		lift_rate += (clampf(spring_force,0,gravity*3.1) if contact else 0.0)*dt-gravity*dt
 		ride += lift_rate*dt
@@ -163,10 +217,12 @@ func seat(c: Node,s: float,x: float,dt: float) -> void:
 		for i in 4:
 			var z := axle if i<2 else -axle
 			var side := half_track if i%2==0 else -half_track
-			suspension[i] = clampf(heights[i]-ride+0.009+z*sin(pitch)+side*sin(roll),-travel,travel)
+			var stroke := heights[i]-ride+0.009+z*sin(pitch)+side*sin(roll)
+			suspension[i] = clampf(stroke,-travel,travel)
+			support[i] = smoothstep(-travel*1.14,-travel*0.68,stroke) if contact else 0
 			var ground_speed := (speed-side*yaw_rate)*cos(locks[i])
 			ground_speed += (c.velocity.dot(-forward.orthogonal())+z*yaw_rate)*sin(locks[i])
-			if contact:
+			if support[i]>0.05:
 				wheel_speed[i] = ground_speed+wheel_slip[i]
 			else:
 				wheel_speed[i] = move_toward(wheel_speed[i],0,dt*(12.0 if c.brakes else 0.45))
@@ -183,13 +239,52 @@ static func extent(c: Node,axis: Vector2) -> float:
 	var sine := sqrt(maxf(0,1.0-cosine*cosine))
 	return 0.19+(c.radius-0.15)*sine+(c.radius+c.half_axis-0.15)*cosine
 
+# Measure to the rail, including taper. The projected car footprint uses
+# the rail normal, so the outside front corner touches before the door.
+func clearance(c: Node,s: float,x: float,side: Vector2) -> float:
+	if absf(x)<road.width-c.radius-c.half_axis-0.8:
+		return road.width-extent(c,side)
+	var direction := signf(x)
+	var taper := (road.rail(s+2,x)-road.rail(s-2,x))*0.25
+	var outward := direction*side-side.orthogonal()*taper
+	return road.rail(s,x)-extent(c,outward.normalized())*outward.length()
+
+func barrier(c: Node,s: float,x: float,side: Vector2) -> float:
+	var taper := (road.rail(s+2,x)-road.rail(s-2,x))*0.25
+	var outward := (signf(x)*side-side.orthogonal()*taper).normalized()
+	var impact := outward.dot(c.velocity)
+	if impact>0:
+		impact_side = signf(x)
+		wall(c,outward,impact)
+	return impact
+
 func wall(c: Node,axis: Vector2,impact: float) -> void:
 	if impact<=0: return
 	var normal_speed := axis.dot(c.velocity)
 	var tangent: Vector2 = c.velocity-axis*normal_speed
 	# Scraping loses speed in proportion to impact, independent of tick rate.
-	c.velocity = tangent.move_toward(Vector2.ZERO,impact*0.19)-axis*normal_speed*0.09
+	var soft := off_track>0.5 and road.conditions.trap!=Book.TARMAC
+	scrape = maxf(scrape,impact)
+	c.velocity = tangent.move_toward(Vector2.ZERO,impact*(0.32 if soft else 0.19))-axis*normal_speed*(0.04 if soft else 0.09)
 	yaw_rate *= 1.0-smoothstep(1,14,impact)*0.84
+
+# The wake follows the leading car in world space. A nearby car across a
+# hairpin, a stationary car, or an opponent already past the line gives no tow.
+func wake(c: Node,field: Array[Dictionary],s: float,dt: float) -> void:
+	var strength := 0.0
+	if c.velocity.length_squared()>225:
+		for row in field:
+			if row.car==c or row.finish>0 or row.speed<15: continue
+			var distance := wrapf(row.s-s,-road.total*0.5,road.total*0.5)
+			if distance<3.4 or distance>49: continue
+			var nose: Vector2 = row.car.forward()
+			if nose.dot(c.forward())<0.92: continue
+			var to_lead: Vector2 = row.car.pos-c.pos
+			if nose.dot(to_lead)<2: continue
+			var cross := absf(nose.cross(to_lead))
+			var behind := 1-smoothstep(0.65,2.1+distance*0.036,cross)
+			strength = maxf(strength,behind*(1-smoothstep(6,49,distance))*smoothstep(15,35,row.speed))
+	draft = lerpf(draft,strength,1.0-exp(-dt*(3.7 if strength>draft else 6.8)))
 
 func lock_limit(speed: float) -> float:
 	# Rack travel falls with speed. Leave enough countersteer for a slide.
@@ -215,7 +310,8 @@ func drive(c: Node,dt: float,pedal: float,steer: float,drift: bool) -> void:
 	c.brakes = braking or drift
 	var drive_force := power*box.update(dt,v,pedal,contact,spin)
 	if braking: drive_force = -signf(v)*max_brake*absf(pedal)
-	var grip_load := G+aero*speed*speed
+	var head := v-nose.dot(wind)
+	var grip_load := G+aero*head*head*(1-0.085*draft)
 	# A wing loads the contact patches as speed builds. Stiffness grows
 	# sublinearly, so the tyres can use that load without enormous slip.
 	var rigidity := sqrt(grip_load/G)
@@ -228,6 +324,10 @@ func drive(c: Node,dt: float,pedal: float,steer: float,drift: bool) -> void:
 	var twist := (heights.x-heights.y-heights.z+heights.w)*0.043/travel
 	twist = clampf(twist,-minf(load.x,load.w),minf(load.y,load.z))
 	load += Vector4(twist,-twist,-twist,twist)
+	load *= support
+	var bearing := load.dot(Vector4.ONE)
+	# Remaining wheels take up part of the load until the body settles.
+	if bearing>0.01: load /= maxf(bearing,0.73)
 	var bias := clampf(0.48*front+0.52*(0.565 if formula else 0.63),0.53,0.73)
 	var share := bias if braking else front_drive
 	var excess := 0.0
@@ -267,25 +367,36 @@ func drive(c: Node,dt: float,pedal: float,steer: float,drift: bool) -> void:
 		var demand := sqrt(fx*fx+fy*fy)
 		var limit := minf(1,capacity/maxf(0.0001,demand))
 		var loss := (request-fx*limit)/maxf(0.05,absf(request))
-		var tread := loss*(minf(speed*0.13,3.8) if braking else (4.4 if loose else 2.2))
+		var tread := loss*(minf(speed*0.13,3.8) if braking else (2.2 if compound[i] in [Book.TARMAC,Book.WET] else 4.4))
 		wheel_slip[i] = lerpf(wheel_slip[i],tread,1-exp(-dt*22))
 		excess += absf(wheel_slip[i])*(front_drive if i<2 else 1-front_drive)*0.5
 		slip = maxf(slip,maxf(absf(loss),smoothstep(1.42,4,absf(ratio))))
-		var along := (fx*cs-fy*sn)*limit
-		var across := (fy*cs+fx*sn)*limit
+		# Per-wheel rolling drag also creates a yaw moment when only
+		# one side enters the gravel. The wheel cannot pull past rest.
+		# Ploughing resistance dies away at walking speed, so even a
+		# low-clearance rear-drive car can crawl back out under power.
+		var drag_factor := 0.11+0.89*smoothstep(0,10,absf(longitudinal))
+		var rolling := resistance[i]*drag_factor*load[i]*signf(longitudinal) if contact else 0.0
+		var along := (fx*cs-fy*sn)*limit-rolling*cs
+		var across := (fy*cs+fx*sn)*limit-rolling*sn
 		forward_force += along
 		side_force += across
 		moment += z*across-side*along
 	spin = excess
-	var drag := (0.00115 if formula else 0.00136)*v*speed
+	var drag := pressure_drag*head*absf(head)*(1-0.31*draft)
+	var crosswind := wind.dot(right)-u
+	var shove := crosswind*(absf(crosswind)+absf(head)*0.46)*(0.0013+cg*0.002)
+	if speed<3 and contact:
+		drag *= speed/3
+		shove *= speed/3
 	var grade_force := G*grade/sqrt(1+grade*grade)
 	var ax := forward_force-drag-(grade_force if contact else 0.0)
-	var ay := side_force-(G*crossfall if contact else 0.0)
+	var ay := side_force+shove-(G*crossfall if contact else 0.0)
 	surge = lerpf(surge,forward_force,1.0-exp(-12*dt))
 	sway = lerpf(sway,side_force,1.0-exp(-12*dt))
 	var next := v+ax*dt
-	if contact:
-		next = move_toward(next,0,dt*(rolling+(box.engine_brake if absf(pedal)<0.02 else 0.0)))
+	if contact and absf(pedal)<0.02:
+		next = move_toward(next,0,dt*box.engine_brake)
 	if braking and next*v<0: next = 0
 	var across := u+ay*dt
 	if drift and contact and absf(pedal)<0.02 and speed<0.7:
@@ -295,7 +406,7 @@ func drive(c: Node,dt: float,pedal: float,steer: float,drift: bool) -> void:
 	yaw_rate = clampf(yaw_rate+moment*dt/inertia,-2.5,2.5)
 	if contact and not drift:
 		# Stability assist damps excess yaw under trail braking.
-		var limit_yaw := grip_load*(traction.x+traction.y)*0.5/maxf(speed,5)
+		var limit_yaw := grip_load*(traction.x*support.x+traction.y*support.y)*0.5/maxf(speed,5)
 		var request := clampf(tan(angle)*v/wheelbase,-limit_yaw,limit_yaw)
 		yaw_rate = lerpf(yaw_rate,request,1.0-exp(-dt*5.0))
 	if speed<6 and contact:

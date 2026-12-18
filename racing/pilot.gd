@@ -53,11 +53,24 @@ func plan(layout: Route,skill: int) -> void:
 			# Reduce the lateral budget where the road falls away. The
 			# single-seaters can sustain more speed on broad sweepers.
 			var crest := maxf(0,(2*layout.levels[i]-layout.elevation(s-16)-layout.elevation(s+16))/256)
-			var wing: float = 0.00265*Route.Book.MU[layout.surfaces[i]] if formula else 0.00029
+			var wing: float = 0.00216*Route.Book.MU[layout.surfaces[i]] if formula else 0.00029
+			# On exposed mountain circuits leave a safety margin for a
+			# gust when the chassis unloads over a crest.
+			if formula and layout.high-layout.low>150:
+				wing *= 0.62
+				available *= 0.94
 			var effective := maxf(0.52*k,k+crest*0.79-wing)
 			pace[i] = minf(top,sqrt(maxf(2,available)/effective))
 			if crest>0.001: pace[i] = minf(pace[i],sqrt(8.15/crest))
 		apex[i] = clampf(curve*24,-1,1)*minf(layout.width*0.26,1.8)
+		if layout.competition:
+			var patch := layout.conditions.patches[i]
+			# Bias the line away from one-sided deposits. The braking pass
+			# below propagates the reduced speed into the approach.
+			if patch.z>0 and absf(patch.x)<patch.y+2.6:
+				var avoid := patch.z*(1-smoothstep(0.8,2.6,absf(patch.x)-patch.y))
+				apex[i] -= signf(patch.x)*avoid*(0.62+level*0.029)
+				pace[i] *= 1.0-0.13*avoid
 	for i in range(count*2-1,-1,-1):
 		var next := pace[(i+1)%count]
 		var j := i%count
@@ -84,10 +97,15 @@ func step(row: Dictionary,field: Array[Dictionary],dt: float) -> void:
 	var look := clampf(4.0+speed*0.31,4,19) if route.city<0 else clampf(2.6+speed*0.23,3.8,10)
 	if car.dynamics: look = clampf(4.5+speed*0.47,5,32)
 	var goal_index := posmod(roundi((s+look)/route.step),pace.size())
-	var limit := pace[posmod(roundi((s+speed*0.085)/route.step),pace.size())]
+	var reaction := (0.32 if car.dynamics.formula else 0.21) if car.dynamics else 0.085
+	var limit := pace[posmod(roundi((s+speed*reaction)/route.step),pace.size())]
 	var target: float = limit*(1.015-0.017*row.id)
 	var line: float = apex[goal_index]+(row.id-3)*0.16
 	var margin := route.width-1.42
+	# Keep a reserve at turn-in when racing side by side. Without this a
+	# third car can force a pass target into the narrowing end of a trap.
+	var corner := car.dynamics!=null and (pace[goal_index]<speed-0.8 or absf(apex[goal_index])>0.15)
+	var pass_room := minf(4.2,margin*0.69) if corner else margin
 	var room := 0.0
 	var obstacle := INF
 	var left := -margin
@@ -128,15 +146,23 @@ func step(row: Dictionary,field: Array[Dictionary],dt: float) -> void:
 		if row.wait<=0:
 			var dest := -1.0 if other.lane>0 else 1.0
 			if absf(dx)>0.75 and absf(other.lane-sign_x*3.1)<=margin: dest = -sign_x
-			row.pass_lane = clampf(other.lane+dest*3.12,-margin,margin)
+			row.pass_lane = clampf(other.lane+dest*3.12,-pass_room,pass_room)
 			row.wait = 1.14
 		if absf(dx)<2.13: room = maxf(room,5.25+closing*0.41-ds)
 		if ds<7.7+closing*0.44 and absf(dx)<2.13:
 			target = minf(target,maxf(0,other.speed+(ds-5.8)*1.8))
-	if row.wait>0: line = row.pass_lane
+	if row.wait>0: line = clampf(row.pass_lane,-pass_room,pass_room)
+	if corner and (row.wait>0 or left> -margin or right<margin):
+		target *= 0.91
+	if car.dynamics and absf(lane)>margin*0.74:
+		line = clampf(line,-margin*0.45,margin*0.45)
+		target *= 1.0-0.26*smoothstep(margin*0.74,margin+1,absf(lane))
 	if pinch: line = passing
 	if left<=right: line = clampf(line,left,right)
 	else: line = lane
+	if car.dynamics and absf(line)>margin:
+		line = clampf(line,-margin,margin)
+		target = minf(target,speed*0.82)
 	row.target = move_toward(row.target,line,dt*lane_rate)
 	var aim: Vector2 = route.at(s+look)+route.side(s+look)*row.target
 	var angle := car.forward().angle_to(car.pos.direction_to(aim))
@@ -145,7 +171,10 @@ func step(row: Dictionary,field: Array[Dictionary],dt: float) -> void:
 	var steer := clampf(2.0*sin(angle)*maxf(speed,7.5)/(look*rack)+angle*0.31,-1,1)
 	if car.dynamics:
 		var turn := atan(2*sin(angle)*car.dynamics.wheelbase/maxf(car.pos.distance_to(aim),3))
-		steer = clampf(turn/car.dynamics.lock_limit(speed)+angle*0.18,-1,1)
+		var slip := car.forward().angle_to(car.velocity) if speed>8 else 0.0
+		# Countersteer when a passing manoeuvre unsettles the rear axle.
+		steer = clampf(turn/car.dynamics.lock_limit(speed)+angle*0.18+slip*0.58,-1,1)
+		if absf(slip)>0.21: target *= 0.77
 		target *= 1.0-0.25*smoothstep(2.4,margin,absf(lane-row.target))
 	if absf(angle)>1.35: steer = signf(angle)
 	row.wheel = move_toward(row.wheel,steer,dt*wheel_rate)
@@ -157,7 +186,8 @@ func step(row: Dictionary,field: Array[Dictionary],dt: float) -> void:
 	# A stationary driver can block an entire file on the launch grid.
 	# Back away for turning space, then take the unoccupied side at low speed.
 	if row.stall>1.3 and row.reverse<=0:
-		row.reverse = (1.06+maxf(0,0.70-build.engine)) if obstacle<9 else 0.0
+		var trapped := car.dynamics!=null and absf(lane)>margin-1.0 and absf(angle)>0.88
+		row.reverse = (1.8 if trapped else 1.06+maxf(0,0.70-build.engine)) if obstacle<9 or trapped else 0.0
 		row.stall = 0.0
 		row.pass_lane = margin*(-signf(lane) if absf(lane)>0.1 else 1.0)
 		row.wait = 3.14
@@ -166,6 +196,7 @@ func step(row: Dictionary,field: Array[Dictionary],dt: float) -> void:
 		row.wheel = clampf(-angle*0.52,-0.36,0.36)
 		pedal = -1.0 if speed<4.2 else 0.0
 	elif row.wait>1.15 and speed<6: pedal = 1.0
+	if car.dynamics: car.dynamics.wake(car,field,s,dt)
 	car.drive(dt,pedal,row.wheel,false)
 	car.tick(dt)
 	var progress := route.project(car.pos,s)
@@ -173,11 +204,11 @@ func step(row: Dictionary,field: Array[Dictionary],dt: float) -> void:
 	var normal := route.side(progress)
 	var lateral := normal.dot(car.pos-route.at(progress))
 	var bound := route.width-1.05-absf(normal.dot(car.forward()))*car.half_axis
-	if car.dynamics: bound = route.width-Car.Dynamics.extent(car,normal)
+	if car.dynamics: bound = car.dynamics.clearance(car,progress,lateral,normal)
 	var next := clampf(lateral,-bound,bound)
-	if absf(lateral)>bound and lateral*normal.dot(car.velocity)>0:
-		if car.dynamics: car.dynamics.wall(car,normal,absf(normal.dot(car.velocity)))
-		else: car.velocity = car.velocity.slide(normal)*0.97
+	if absf(lateral)>bound:
+		if car.dynamics: car.dynamics.barrier(car,progress,lateral,normal)
+		elif lateral*normal.dot(car.velocity)>0: car.velocity = car.velocity.slide(normal)*0.97
 	# Resolve body contacts without advancing through another car.
 	for other in field:
 		if row.id==other.id or other.finish>0: continue

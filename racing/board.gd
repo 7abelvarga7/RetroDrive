@@ -206,7 +206,18 @@ func _engine(h: Control) -> void:
 		var d: RefCounted = car.dynamics
 		h.draw_rect(Rect2(525,53,105,14),DARK)
 		var name: String = Route.Book.SURFACE[d.surface][Language.selected]
+		if not d.contact and d.airborne>0.065: name = words("AIR","LEVEGŐ")
+		elif d.off_track>0.42: name = words("RUNOFF","BUKÓTÉR")
+		elif d.deposit[d.deposit.max_axis_index()]>0.4:
+			if d.surface==Route.Book.WET: name = words("WATER","VÍZ")
+			elif d.surface==Route.Book.SNOW: name = words("ICE","JÉG")
 		_text(h,577,55,"%s  %+.0f%%"%[name,d.grade*100],MINT if d.contact else GOLD,1,true)
+		# Keep the gear row and next-surface warning unobstructed.
+		var cross: float = d.wind.dot(-car.forward().orthogonal())
+		if d.draft>0.3 or absf(cross)>6.4:
+			var status := words("DRAFT","SZÉLÁRNYÉK") if d.draft>0.3 else "%s %d KM/H"%[">>>" if cross>0 else "<<<",roundi(3.6*absf(cross))]
+			h.draw_rect(Rect2(525,83,105,14),DARK)
+			_text(h,577,85,status,MINT if d.draft>0.3 else GOLD,1,true)
 	var fill := clampi(roundi((road.RPM-780)/460),0,12)
 	if car.dynamics: fill = clampi(roundi(car.dynamics.box.rpm*12),0,12)
 	for i in 12:

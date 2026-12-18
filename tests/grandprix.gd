@@ -13,6 +13,8 @@ func verify(t: SceneTree,full_laps := false) -> void:
 	t.root.add_child(g)
 	g.set_physics_process(false)
 	preload("res://tests/tyres.gd").new().verify(t,g)
+	var conditions := preload("res://tests/conditions.gd").new()
+	conditions.verify(t,g)
 	var r := g.race
 	t.check(not g.story and not g.progress.enabled and g.nearest()!=null,"independent family launch with parked vehicle")
 	preload("res://tests/nova.gd").new().verify(t,g)
@@ -114,6 +116,7 @@ func verify(t: SceneTree,full_laps := false) -> void:
 			if absf(layout.levels[k]-layout.levels[j])>layout.step*0.23 or absf(layout.banks[k])>0.32: healthy = false
 		t.check(healthy and layout.climb>0 and layout.low<=0 and layout.high>0,"bounded height and bank "+str(i))
 		t.tap(g,JOY_BUTTON_A)
+		conditions.at_venue(t,r)
 		t.check(r.racers.size()==6 and r.site.lots.size()>250 and r.site.lamps.size()>0,"venue built "+str(i))
 		t.check(g.riding.dynamics and g.riding.dynamics.road==layout,"race owns current tyre model "+str(i))
 		if Route.Book.TUNNELS.has(i):

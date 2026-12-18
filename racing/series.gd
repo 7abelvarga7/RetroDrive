@@ -29,6 +29,8 @@ var record := 0.0
 var personal_best := false
 const Tread := preload("res://art/tread.gd")
 var tracks: Tread
+const ContactFX := preload("res://racing/contact_fx.gd")
+var feedback: ContactFX
 var site: Festival
 var saved := {}
 var hidden: Array[Node3D] = []
@@ -75,7 +77,7 @@ func car_title() -> String:
 	return shore_build.spec[1].to_upper() if shore_selected() else Board.Language.get_text(GARAGE[model])
 
 func _record_key() -> String:
-	var key := "v4-"+str(choice) if choice<Route.NAMES.size() else str(10+choice-Route.NAMES.size())+"-"+str(hash(nodes))
+	var key := "v5-"+str(choice) if choice<Route.NAMES.size() else str(10+choice-Route.NAMES.size())+"-"+str(hash(nodes))
 	if shore_selected():
 		return "shore-%s-%d-%d%s"%[key,shore_build.values[0],laps,shore_build.key_suffix(false)]
 	return "gp2-%s-%d-%d-%s"%[key,model,laps,atelier.tag(GARAGE[model]) if atelier else "0"]
@@ -260,6 +262,10 @@ func start(g: Node) -> void:
 	site = Festival.new()
 	g.scene.add_child(site)
 	site.build(g,route)
+	if route.competition:
+		feedback = ContactFX.new()
+		site.add_child(feedback)
+		feedback.build(route,g.street_material)
 	g.view.sight_range(g)
 	tracks = Tread.new()
 	site.add_child(tracks)
@@ -289,6 +295,7 @@ func start(g: Node) -> void:
 func _grid(g: Node) -> void:
 	ceremony.reset(g)
 	tracks.clear()
+	if feedback: feedback.clear()
 	state = GRID
 	countdown = 3.0
 	timer = 0.0
@@ -363,6 +370,7 @@ func leave(g: Node) -> void:
 	for row in racers: _dispose(row.car)
 	racers.clear()
 	tracks = null
+	feedback = null
 	ghost.shadow = null
 	ghost.paint = null
 	_dispose(site)
@@ -417,6 +425,7 @@ func _drive(g: Node,dt: float,pad: Vector2) -> void:
 func _integrate(g: Node,dt: float,pad: Vector2) -> void:
 	var player := racers[0]
 	var car: Car = player.car
+	if car.dynamics: car.dynamics.wake(car,racers,player.s,dt)
 	car.drive(dt,-pad.y,pad.x,g.braking())
 	car.tick(dt)
 	var s := route.project(car.pos,player.s)
@@ -424,13 +433,13 @@ func _integrate(g: Node,dt: float,pad: Vector2) -> void:
 	var side := route.side(s)
 	var lateral := side.dot(car.pos-route.at(s))
 	var edge := route.width-1.1-absf(side.dot(car.forward()))*car.half_axis
-	if car.dynamics: edge = route.width-Car.Dynamics.extent(car,side)
+	if car.dynamics: edge = car.dynamics.clearance(car,s,lateral,side)
 	var lane := clampf(lateral,-edge,edge)
 	if lane!=lateral:
 		var impact := signf(lateral)*side.dot(car.velocity)
-		if impact>4: g.audio.collision(impact)
-		if car.dynamics: car.dynamics.wall(car,side,impact)
+		if car.dynamics: impact = car.dynamics.barrier(car,s,lateral,side)
 		elif impact>0: car.velocity = car.velocity.slide(side)*0.95
+		if impact>4: g.audio.collision(impact)
 	for row in racers:
 		if not row.id or row.finish>0: continue
 		var ahead := gap(row.s,s)
@@ -515,6 +524,7 @@ func tick(g: Node,dt: float) -> void:
 				_persist(g)
 	for row in racers: row.car.sync()
 	if route.competition:
+		if state==RUN: feedback.tick(g,racers,dt)
 		var d: Car.Dynamics = g.riding.dynamics
 		var rain := 0.76 if d.surface==Route.Book.WET and not route.tunnels[route.station(d.progress)] else 0.0
 		g.weather.rain = move_toward(g.weather.rain,rain,dt*0.75)
