@@ -21,6 +21,17 @@ var details: MeshInstance3D
 var zoom: Camera3D
 var phase := 0.0
 var first := true
+var orbit_delay := 0.0
+var recommendation := 0
+const SETUPS := [[4,3,3,3,1,2],[5,5,3,2,0,3],[3,1,2,4,1,-1],[3,1,3,4,2,0],[4,2,5,4,2,2]]
+const PACKAGE := [["BALANCED","VEGYES"],["HIGH SPEED","TEMPÓ"],["ROUGH ROAD","TEREP"],["LOW GRIP","CSÚSZÓS"],["HILLCLIMB","HEGYI"]]
+
+func recommend(road: Board.Route) -> int:
+	if not road.competition: return 0
+	if road.surfaces.has(road.Book.SNOW) or road.surfaces.has(road.Book.WET): return 3
+	if road.index in road.Book.OFF_ROAD or not road.conditions.ramps.is_empty(): return 2
+	if road.high-road.low>130: return 4
+	return 1 if road.index in [3,10,17,20,23,25] else 0
 var preview_bank: Fleet
 
 func setup(g: Node) -> void:
@@ -34,7 +45,9 @@ func profile(id: String) -> PackedInt32Array:
 	return copy
 
 func tag(id: String) -> String:
-	return str(hash(profile(id).slice(0,6)))
+	var values := profile(id)
+	var key := str(hash(values.slice(0,6)))
+	return key+"w"+str(values[8]) if values[8] else key
 
 func accepts(vehicle: Car) -> bool:
 	return vehicle and not vehicle.wreck and vehicle.category in ["car","exotic","truck"]
@@ -42,7 +55,7 @@ func accepts(vehicle: Car) -> bool:
 func _stats(d: PackedInt32Array) -> Dictionary:
 	return {"engine":(1+d[0]*0.092)/(1+d[1]*0.029),"gears":1.0+d[1]*0.063+d[0]*0.018,
 		"brakes":1.0+d[2]*0.087,"grip":1.0+d[3]*0.106,"steer":1.0+d[4]*0.063,
-		"damper":1.0+d[5]*0.086,"roll":1.0-d[5]*0.108}
+		"damper":1.0+d[5]*0.086,"roll":1.0-d[5]*0.108,"wing":d[8]}
 
 func _paint(d: PackedInt32Array,base: int) -> int:
 	if d[6]==0 and d[7]==0: return base
@@ -58,6 +71,18 @@ func _trim(d: PackedInt32Array,id: String,mat: Material) -> ArrayMesh:
 	var ink := Color("24243a")
 	var color := Color(Fleet.FINISH[d[10]])
 	var tall := h>1.8
+	if id=="formula":
+		# Extend the existing Vortex endplates; a road-car spoiler would
+		# sit inside the rear wing and clip the exposed wheels.
+		if d[8]:
+			var y := 1.03+0.075*d[8]
+			for side: int in [-1,1]:
+				g.box(Vector3(side*0.88,(y+1.01)/2,-2.36),Vector3(0.046,y-0.91,0.46),color)
+			g.box(Vector3(0,y,-2.39),Vector3(1.76,0.058,0.13+0.045*d[8]),color,Basis(Vector3.RIGHT,0.14))
+		for j in d[9]:
+			for side: int in [-1,1]:
+				g.box(Vector3(0.66*side,0.63+0.05*j,0.26-0.19*j),Vector3(0.32,0.06,0.14),color,Basis(Vector3.RIGHT,-0.23))
+		return g.build(mat)
 	if d[8]:
 		var y := (h if tall else minf(h*0.56,0.94))+0.12*d[8]
 		var rear := -l*0.412
@@ -119,6 +144,8 @@ func open(g: Node) -> void:
 	draft = profile(kind)
 	selection = 0
 	phase = -0.78
+	orbit_delay = 0.0
+	recommendation = recommend(g.race.route) if g.race.active else 0
 	g.audio.motor(false,0)
 	g.view.release()
 	if DisplayServer.get_name()!="headless":
@@ -161,12 +188,31 @@ func _refresh(g: Node) -> void:
 	details.mesh = _trim(draft,kind,preview_bank.material)
 	car.rotation.y = phase
 
-func tick(dt: float) -> void:
+func tick(dt: float,axis := 0.0) -> void:
 	if not screen: return
-	phase += dt*0.57
+	if absf(axis)>0.15:
+		orbit_delay = 2.4
+		phase += dt*axis*3.8
+	elif orbit_delay>0: orbit_delay -= dt
+	else: phase += dt*0.57
 	car.rotation.y = phase
 
 func input(g: Node,event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		var p: Vector2 = g.pixels.get_mouse_position()/g.view.factor
+		var button := InputEventKey.new()
+		if Rect2(22,69,261,231).has_point(p):
+			selection = floori((p.y-69)/21)
+			button.keycode = KEY_LEFT if p.x<155 or event.button_index in [MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_WHEEL_DOWN] else KEY_RIGHT
+		elif Rect2(301,68,316,162).has_point(p):
+			button.keycode = KEY_Q if p.x<459 else KEY_E
+		elif g.race.active and Rect2(302,276,315,27).has_point(p): button.keycode = KEY_T
+		elif Rect2(150,314,340,33).has_point(p):
+			button.keycode = KEY_ENTER if p.x<265 else (KEY_R if p.x<369 else KEY_ESCAPE)
+		if button.keycode:
+			button.pressed = true
+			input(g,button)
+		return
 	if not event is InputEventKey or not event.pressed or event.echo: return
 	match event.keycode:
 		KEY_ENTER,KEY_ESCAPE,KEY_F8:
@@ -175,7 +221,7 @@ func input(g: Node,event: InputEvent) -> void:
 				if not g.testing and config.save(FILE)!=OK:
 					failed = true
 					return
-				if g.race.active: g.race._preview()
+				if g.race.active: g.race._best()
 				if g.riding and g.riding.kind==kind:
 					if g.view.mounted: g.view._restore()
 					equip(g.riding)
@@ -185,6 +231,14 @@ func input(g: Node,event: InputEvent) -> void:
 			if screen: screen.render_target_update_mode = SubViewport.UPDATE_DISABLED
 			g.view.sync_mouse(g)
 			return
+		KEY_Q,KEY_E:
+			phase += 0.47 if event.keycode==KEY_E else -0.47
+			orbit_delay = 2.4
+			if car: car.rotation.y = phase
+			return
+		KEY_T:
+			if not g.race.active: return
+			for i in 6: draft[i] = SETUPS[recommendation][i]
 		KEY_UP,KEY_W: selection = posmod(selection-1,draft.size())
 		KEY_DOWN,KEY_S: selection = posmod(selection+1,draft.size())
 		KEY_X,KEY_R: draft = PackedInt32Array(DEFAULT)
@@ -204,7 +258,8 @@ func draw(h: Control) -> void:
 	h.draw_rect(Rect2(0,0,640,360),Board.DARK)
 	h.draw_rect(Rect2(22,18,4,30),Board.PINK)
 	h.font.text(h,Vector2(36,31),"L /  MOTORS",Board.WHITE,2)
-	h.font.text(h,Vector2(540,33),"TUNING   /   01",accent,1,true)
+	var heading: String = g.race.title() if g.race.active else Board.words("GARAGE","GARÁZS")
+	h.font.text(h,Vector2(453,30),heading+"   /   "+("LB  RB" if pad else "Q  E"),accent,1,true)
 	h.draw_line(Vector2(22,58),Vector2(618,58),Board.PANEL,2)
 	for i in draft.size():
 		var y := 79+i*21
@@ -231,14 +286,20 @@ func draw(h: Control) -> void:
 	if screen: h.draw_texture_rect(screen.get_texture(),Rect2(313,72,292,152),false)
 	h.font.text(h,Vector2(459,82),kind.to_upper().replace("_"," "),Board.GOLD,1,true)
 	var stats := _stats(draft)
-	var max_speed := float(Fleet.SPECS[kind][3])*float(stats.gears)*3.6*(1.46 if g.race.active else 1.0)
-	if g.race.active and g.race.choice==17 and kind=="muscle": max_speed *= 1.65
-	var values := [Board.words("ROAD","KÖZÚT"),"GRAND PRIX",Board.words("TORQUE","NYOMATÉK")]
-	for i in 3:
-		var x := 352+i*106
-		h.font.text(h,Vector2(x,252),values[i],accent,1,true)
-		var text := "%d KM/H"%roundi(max_speed*(1.46 if i else 1.0)) if i<2 else "%d%%"%roundi(stats.engine*100)
-		h.font.text(h,Vector2(x,274),text,Board.WHITE,1,true)
+	var limit := float(Fleet.SPECS[kind][3])*float(stats.gears)*3.6
+	if g.race.active:
+		limit *= 1.46
+		if g.race.choice==17 and kind=="muscle": limit *= 1.65
+	var values := [Board.words("GEAR LIMIT","ÁTTÉTEL"),Board.words("TORQUE","NYOMATÉK"),Board.words("GRIP","TAPADÁS"),Board.words("BRAKES","FÉKEK")]
+	var numbers := [limit,stats.engine*100,stats.grip*100,stats.brakes*100]
+	for i in 4:
+		var x := 341+i*79
+		h.font.text(h,Vector2(x,241),values[i],accent,1,true)
+		h.font.text(h,Vector2(x,259),str(roundi(numbers[i]))+(" KM/H" if i==0 else "%"),Board.WHITE,1,true)
+	if g.race.active:
+		h.draw_rect(Rect2(302,276,315,23),Board.PANEL)
+		var button := "Y" if pad else "T"
+		h.font.text(h,Vector2(459,283),button+Board.words("   APPLY SETUP   /   ","   BEÁLLÍTÁS   /   ")+PACKAGE[recommendation][int(hu)],Board.GOLD,1,true)
 	h.draw_line(Vector2(22,306),Vector2(618,306),Board.PANEL,2)
 	var hint := Board.words("A  SAVE    X  RESET    B  CANCEL","A  MENTÉS    X  GYÁRI    B  MÉGSE") if pad else Board.words("ENTER  SAVE    R  RESET    ESC  CANCEL","ENTER  MENTÉS    R  GYÁRI    ESC  MÉGSE")
 	if failed: hint = Board.words("SAVE FAILED","SIKERTELEN MENTÉS")

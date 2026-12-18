@@ -171,7 +171,7 @@ func draw(h: Control,r: RefCounted,order: Array,pad: bool) -> void:
 		_checks(h,Vector2(x+133,y+16),4,7,tint)
 		h.font.text(h,Vector2(x,y+12),title,tint,3,true)
 		h.font.text(h,Vector2(x,y+40),Board.clock(r.timer)+"   /   "+r.car_title(),Board.WHITE,1,true)
-		h.font.text(h,Vector2(320,12),r.route.NAMES[r.choice] if r.choice<r.route.NAMES.size() else r.route.CITIES[r.town],Board.WHITE,1,true)
+		h.font.text(h,Vector2(320,12),r.title(),Board.WHITE,1,true)
 		_feed(h,r,order)
 		h.font.text(h,Vector2(320,340),("A" if pad else "ENTER")+Board.words("   SKIP","   ÁTUGRÁS"),Board.WHITE,1,true)
 		return

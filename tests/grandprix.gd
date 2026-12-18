@@ -117,6 +117,8 @@ func verify(t: SceneTree,full_laps := false) -> void:
 		t.check(healthy and layout.climb>0 and layout.low<=0 and layout.high>0,"bounded height and bank "+str(i))
 		t.tap(g,JOY_BUTTON_A)
 		conditions.at_venue(t,r)
+		t.check(layout.districts.starts.size()>=8,"scenery sectors "+str(i))
+		t.check((i in Route.Book.OFF_ROAD)==(layout.conditions.ramps.size()>=5),"ten jump courses "+str(i))
 		t.check(r.racers.size()==6 and r.site.lots.size()>250 and r.site.lamps.size()>0,"venue built "+str(i))
 		t.check(g.riding.dynamics and g.riding.dynamics.road==layout,"race owns current tyre model "+str(i))
 		if Route.Book.TUNNELS.has(i):
@@ -178,6 +180,7 @@ func verify(t: SceneTree,full_laps := false) -> void:
 		t.check(r.state==r.GRID and g.island.visible and g.stream.visible,"street race uses real map")
 		t.tap(g,JOY_BUTTON_START)
 		t.tap(g,JOY_BUTTON_X)
+	preload("res://tests/circuit_builder.gd").new().verify(t,g)
 	t.tap(g,JOY_BUTTON_B)
 	t.check(not r.active and g.riding==original,"return to family play")
 	g.leave()

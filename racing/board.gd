@@ -45,6 +45,10 @@ func _chart(h: Control,r: RefCounted,rect: Rect2,large: bool) -> void:
 		colors.append(colors[0])
 		h.draw_polyline_colors(line,colors,4 if large else 2)
 	if large:
+		if track.competition:
+			for i: int in track.conditions.ramps:
+				var p := origin+track.points[i]*scale
+				h.draw_circle(p,2.4,PINK)
 		h.draw_circle(line[0],6,DARK)
 		h.draw_circle(line[0],4,GOLD)
 		var d := track.dir(0)
@@ -125,7 +129,7 @@ func _editor(h: Control,r: RefCounted,pad: bool) -> void:
 	_text(h,320,323,words("GOLD LINE   CLOSE LOOP     /     ESC OR B   CANCEL","ARANY VONAL   KÖR BEZÁRÁSA     /     ESC VAGY B   MÉGSE"),GOLD,1,true)
 
 const Pilot := preload("res://racing/pilot.gd")
-const SKILL_RECT := Rect2(133,165,175,30)
+const SKILL_RECT := Rect2(133,166,175,26)
 
 static func skill_at(x: float) -> int:
 	return clampi(floori((x-SKILL_RECT.position.x)*Pilot.LEVELS/SKILL_RECT.size.x),0,Pilot.LEVELS-1)
@@ -153,24 +157,27 @@ func _difficulty(h: Control,level: int,sel: bool) -> void:
 		if i==level: h.draw_rect(Rect2(x,182,5,9),WHITE)
 
 func _hub(h: Control,r: RefCounted,pad: bool) -> void:
-	var street: bool = r.choice>=Route.NAMES.size()
-	var title: String = Route.CITIES[r.town] if street else Route.NAMES[r.choice]
+	var street: bool = r.choice>=Route.NAMES.size() and r.choice<r.USER_START
+	var title: String = r.title()
 	var rows := [words("CIRCUIT","PÁLYA"),words("VEHICLE","JÁRMŰ"),words("RIVALS","ELLENFELEK"),
-		words("DIFFICULTY","NEHÉZSÉG"),words("LAPS","KÖRÖK"),words("ROUTE EDITOR","ÚTVONALTERV"),words("START RACE","VERSENY INDÍTÁSA")]
+		words("DIFFICULTY","NEHÉZSÉG"),words("LAPS","KÖRÖK"),words("ROUTE EDITOR","ÚTVONALTERV"),words("START RACE","VERSENY INDÍTÁSA"),
+		words("GARAGE","GARÁZS"),words("CIRCUIT BUILDER","PÁLYAÉPÍTŐ")]
 	var settings := [title,r.car_title(),str(r.amount) if r.amount else words("TIME TRIAL","IDŐFUTAM"),
-		"",str(r.laps),Route.CITIES[r.town],">>>"]
-	for i in rows.size():
-		var y := 60+i*35
+		"",str(r.laps),Route.CITIES[r.town],">>>",("X" if pad else "F8")+words("   TUNE","   TUNING"),("Y" if pad else "F7")+words("   BUILD","   ÉPÍTÉS")]
+	for row: int in r.MENU_ORDER.size():
+		var i: int = r.MENU_ORDER[row]
+		var y := 54+row*28
 		var sel: bool = r.selection==i
-		h.draw_rect(Rect2(18,y,308,30),MINT if sel else PANEL)
-		_text(h,30,y+12,rows[i],DARK if sel else WHITE)
+		h.draw_rect(Rect2(18,y,308,26),MINT if sel else (Color("383154") if i>=6 else PANEL))
+		if i>=6: h.draw_rect(Rect2(18,y,3,26),GOLD if i==6 else PINK)
+		_text(h,30,y+9,rows[i],DARK if sel else WHITE)
 		if i==3:
 			_difficulty(h,r.level,sel)
 			continue
-		_text(h,229,y+12,("< %s >"%settings[i]) if i<6 else settings[i],DARK if sel else GOLD,1,true)
+		_text(h,229,y+9,("< %s >"%settings[i]) if i<6 else settings[i],DARK if sel else GOLD,1,true)
 	h.draw_rect(Rect2(338,60,283,240),PANEL)
-	_text(h,480,76,words("STREET RACE","UTCAI VERSENY") if street else "%02d / %d   %s"%[r.choice+1,Route.NAMES.size(),title],WHITE,1,true)
-	var tint := MINT if street else Color(Route.ACCENT[r.choice])
+	_text(h,480,76,words("STREET RACE","UTCAI VERSENY") if street else (words("CUSTOM ","SAJÁT ")+title if r.route.custom else "%02d / %d   %s"%[r.choice+1,Route.NAMES.size(),title]),WHITE,1,true)
+	var tint := MINT if street else Color(Route.ACCENT[r.route.index])
 	_grid(h,Rect2(346,93,267,154),tint)
 	_chart(h,r,Rect2(366,107,225,129) if street else Rect2(366,98,225,94),true)
 	if not street:
@@ -181,13 +188,16 @@ func _hub(h: Control,r: RefCounted,pad: bool) -> void:
 			var shade := _surface_color(track.surfaces[index])
 			h.draw_rect(Rect2(355+k*2,226-rise,2,rise),shade)
 			h.draw_rect(Rect2(355+k*2,226-rise,2,2),GOLD if track.tunnels[index] else tint)
-		_text(h,480,233,"%s   /   +%d M"%[Route.Book.CLASS[r.choice][Language.selected],track.climb],WHITE,1,true)
+		_text(h,480,233,"%s   /   +%d M"%[Route.Book.CLASS[track.index][Language.selected],track.climb],WHITE,1,true)
 	if r.route.total<=0:
 		_text(h,480,164,words("DRAW YOUR FIRST ROUTE","TERVEZD MEG AZ ÚTVONALAT"),MINT,1,true)
 	else:
 		_text(h,480,254,"%d M   X %d    /    %.2f KM"%[r.route.total,r.laps,r.laps*r.route.total/1000],MINT,1,true)
 		_text(h,480,275,words("BEST  ","REKORD  ")+(clock(r.record) if r.record>0 else "--:--.--"),GOLD,1,true)
-	var footer := "X   /   TUNING" if pad else "F8   /   TUNING"
+	var footer := ""
+	if not street:
+		var count: int = r.route.conditions.ramps.size()
+		footer = "%d "%count+words("RAMPS","RÁMPA") if count else "%d "%r.route.districts.regions.size()+words("DISTRICTS","SZAKASZ")
 	if r.amount==0:
 		footer += ("     RB  " if pad else "     G  ")+words("GHOST ","SZELLEM ")+(words("ON","BE") if r.ghost.enabled else words("OFF","KI"))
 	_text(h,480,291,footer,PINK,1,true)
@@ -253,6 +263,9 @@ func _corner(h: Control,r: RefCounted,s: float) -> void:
 
 func draw(h: Control,r: RefCounted) -> void:
 	var pad: bool = h.game.pad.active
+	if r.state==r.BUILD:
+		r.builder.draw(h,pad)
+		return
 	if r.state in [r.HUB,r.EDIT]:
 		h.draw_rect(Rect2(0,0,640,360),DARK)
 		_text(h,20,22,"LEONIDA",MINT,2)
@@ -302,6 +315,7 @@ func draw(h: Control,r: RefCounted) -> void:
 	var s: float = r.racers[0].s
 	_engine(h)
 	if r.route.competition and r.state==r.RUN:
+		_region(h,r,s)
 		var change: Vector2 = r.route.next_surface(s)
 		if change.x<clampf(r.racers[0].speed*4.5,50,260) and change.x<r.route.total*r.laps-s:
 			var surface := int(change.y)
@@ -330,3 +344,22 @@ func draw(h: Control,r: RefCounted) -> void:
 	h.draw_rect(Rect2(176,329,288,21),DARK)
 	var keys := ("RT/LT  Y  L3  START" if pad else "W/S  R  F4  ESC")
 	_text(h,320,336,keys+words("   DRIVE RESET VIEW PAUSE","   GÁZ ÚJRA NÉZET SZÜNET"),WHITE,1,true)
+
+func _region(h: Control,r: RefCounted,s: float) -> void:
+	var road: Route = r.route
+	var at := fposmod(s,road.total)
+	var idx := road.districts.section(at)
+	var info := ""
+	var shade := MINT
+	if at-road.districts.starts[idx]<maxf(60,r.racers[0].speed*3.4):
+		info = "%02d  "%(idx+1)+road.districts.NAMES[road.districts.regions[idx]][Language.selected]
+	for peak: int in road.conditions.ramps:
+		var d := peak*road.step-at
+		if d<0 or d>clampf(r.racers[0].speed*4.3,75,260): continue
+		var types := [words("TABLETOP","ASZTAL"),words("STEP DOWN","LÉPCSŐ"),words("DOUBLE","DUPLA")]
+		info = "%s   %d M"%[types[road.conditions.ramps[peak]],ceili(d)]
+		shade = GOLD
+		break
+	if not info.is_empty():
+		h.draw_rect(Rect2(10,233,123,18),DARK)
+		_text(h,71,238,info,shade,1,true)

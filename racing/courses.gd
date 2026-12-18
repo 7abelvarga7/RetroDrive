@@ -26,6 +26,13 @@ const LINES := [
 	[0,0, 230,0, 319,66, 206,156, 335,242, 208,338, 42,338, -35,254, 117,211, 95,113, -22,113, -145,270, -230,186, -230,52, -155,0]]
 const CITIES := ["KEY LENTO","PORT LEONIDA","GLADES"]
 const CENTERS := [Vector2.ZERO,Vector2(50,-512),Vector2(-576,0)]
+const Design := preload("res://racing/track_design.gd")
+const RISE := {2:1.82,5:1.74,9:2.08,10:1.85,15:1.81,19:2.08,20:1.93,22:1.32,27:1.85,29:1.31}
+var custom := false
+var scenery_seed := 0
+var districts := preload("res://racing/regions.gd").new()
+var height_mode := 1
+var custom_ramps := false
 var competition := false
 var levels := PackedFloat32Array()
 var banks := PackedFloat32Array()
@@ -74,7 +81,21 @@ func practice(id: int) -> void:
 	for i in range(0,LINES[id].size(),2): plan.append(Vector2(LINES[id][i],LINES[id][i+1]))
 	_bake(plan,37.0)
 
+func construct(design: Design) -> void:
+	custom = true
+	competition = true
+	index = Design.THEMES[design.theme]
+	scenery_seed = 1+design.seed_id
+	height_mode = design.relief
+	custom_ramps = design.ramps
+	city = -1
+	width = Book.WIDTH[index]
+	_bake(design.plan(),Book.TURN[index])
+	_profile()
+
 func venue(id: int) -> void:
+	custom = false
+	scenery_seed = 0
 	competition = true
 	index = id
 	city = -1
@@ -218,6 +239,7 @@ func clear_of_road(p: Vector2,r: float) -> bool:
 	return true
 
 func _profile() -> void:
+	districts.bake(index,total,scenery_seed)
 	var count := points.size()
 	levels.resize(count)
 	banks.resize(count)
@@ -242,6 +264,12 @@ func _profile() -> void:
 			Book.SAND: relief[i] = 0.92
 			Book.GRAVEL,Book.CLAY: relief[i] = 0.7
 			Book.SNOW: relief[i] = 0.36
+	# Scale custom routes by their lap length. Even short city templates
+	# can be turned into mountain passes without a cliff at the grid.
+	var relief_scale: float = RISE.get(index,1.0)
+	if custom:
+		var peak := maxf(1,stations.max()-stations.min())
+		relief_scale = total*[0.0004,0.008,0.017,0.029][height_mode]/peak
 	for i in count:
 		if surfaces[i]!=surfaces[i-1]: changes.append(i)
 		var s := i*step
@@ -254,7 +282,8 @@ func _profile() -> void:
 		# Geometry, tyres, suspension and AI see exactly the same profile.
 		var rough := 0.0
 		for k in range(-6,7): rough += relief[(i+k+count)%count]*(7-absi(k))/49.0
-		if index<Expansion.EDGES.size(): y *= 1.48
+		if index<Expansion.EDGES.size() and not custom: y *= 1.48
+		y *= relief_scale
 		y += (sin(s*0.134)*0.117+sin(s*0.323)*0.019)*rough
 		levels[i] = y*fade
 		tunnels[i] = int(Book.covered(index,u))
@@ -264,8 +293,17 @@ func _profile() -> void:
 		curves[i] = sweep
 		var bank := clampf(-sweep*(95 if index==17 else 5.3),-0.31 if index==17 else -0.082,0.31 if index==17 else 0.082)
 		banks[i] = fade*(bank*(1.0-0.35*rough)+rough*(0.012*sin(s*0.163)+0.006*cos(s*0.282)))
+		if (custom_ramps if custom else index in Book.OFF_ROAD) and rough>0.24:
+			# Built-up outside of dirt corners, with a shallower inside lip.
+			banks[i] += fade*clampf(-sweep*4.8,-0.064,0.064)*minf(1,rough)
+	if custom or RISE.has(index):
+		var steep := 0.0
+		for i in count: steep = maxf(steep,absf(levels[i]-levels[i-1])/step)
+		var limit := 0.168 if custom else 0.19
+		if steep>limit:
+			for i in count: levels[i] *= limit/steep
 	conditions = Conditions.new()
-	conditions.bake(index,width,step,surfaces,tunnels,curves,levels)
+	conditions.bake(index,width,step,surfaces,tunnels,curves,levels,int(custom_ramps) if custom else -1)
 	for i in count:
 		low = minf(low,levels[i])
 		high = maxf(high,levels[i])

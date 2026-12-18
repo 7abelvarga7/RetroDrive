@@ -5,6 +5,8 @@ const Route := preload("res://racing/courses.gd")
 const Book := Route.Book
 const Geo := preload("res://art/geometry.gd")
 const Letters := preload("res://art/letters.gd")
+const Regions := preload("res://racing/regions.gd")
+var details := preload("res://racing/landmarks.gd").new()
 const Grove := preload("res://art/grove.gd")
 const CELL := 12
 const WHITE := Color("fff3db")
@@ -34,6 +36,7 @@ var canopy := {}
 var models := {}
 var braking_boards := {}
 var crests := {}
+var silhouettes := {}
 
 func _mesh(batch: Geo,parent: Node) -> void:
 	if batch.points.is_empty(): return
@@ -65,11 +68,11 @@ func _terrain() -> void:
 				if dist<near[i]:
 					near[i] = dist
 					height[i] = course.levels[j]
-	var mountain := course.index in Book.MOUNTAIN
+	var mountain := course.index in Book.MOUNTAIN or (course.custom and course.height_mode>=2)
 	var ridge := 112.0 if mountain else (38.0 if course.index in [1,9,13,16] else 11.0)
 	var rock := Color("857e88") if course.index in [5,12,15,19,22,25,28,29] else ground.darkened(0.23)
 	var noise := FastNoiseLite.new()
-	noise.seed = 503+course.index
+	noise.seed = 503+course.index+37*course.scenery_seed
 	noise.frequency = 0.0075
 	noise.fractal_octaves = 3
 	for z in size.y:
@@ -97,7 +100,9 @@ func _terrain() -> void:
 					var c := terrain[i+size.x+1]
 					var d := terrain[i+1]
 					var slope := maxf(absf(c.y-a.y),absf(b.y-d.y))
-					var color := ground.lerp(rock,smoothstep(4,17,slope)).darkened(rng.randf()*0.055)
+					var tint := noise.get_noise_2d(a.x*1.67,a.z*1.67)
+					var color := ground.lerp(rock,smoothstep(4,17,slope)).darkened(rng.randf()*0.04+maxf(0,tint)*0.28)
+					color = color.lightened(maxf(0,-tint)*0.21)
 					if mountain and a.y>course.high+22: color = color.lerp(WHITE,0.65)
 					geo.face(a,b,c,d,color)
 			_mesh(geo,site)
@@ -145,34 +150,59 @@ func _scenery(s: float,i: int) -> void:
 	var d := course.dir(s)
 	var id := course.index
 	var angle := d.angle()
+	var regions := course.districts
 	var dry := id in Book.DESERT
 	site.geo = geo
 	for side: int in [-1,1]:
 		var n := course.side(s)*side
-		var lot := p+n*rng.randf_range(42,65)
-		if i%4==0 and _reserve(lot,10.5):
+		var section := regions.section(fposmod(s+side*87,course.total))
+		var zone := regions.regions[section]
+		var close := zone in Regions.TOWN or zone in Regions.INDUSTRY
+		var woods := zone in Regions.WOOD
+		var cadence := 2 if close else (7 if woods else 4)
+		var lot := p+n*rng.randf_range(42,59 if close else 72)
+		if (i+int(side>0))%cadence==0 and zone!=31 and _reserve(lot,10.5):
 			var foundation := _floor(lot)
 			site.base_y = foundation
-			site._block(lot,-3.9,12,8,9,ground.darkened(0.3),angle)
-			if id==18 and i%8==0: site.style = 6
-			elif id==14 and i%8==0: site.style = 0
-			elif id==19 and i%8==0: site.style = 5
-			else: site.style = Book.STYLE[id]
-			if id>=20 and (i/4+side+int(side<0))%3==0:
-				_feature(lot,d,n)
-			else:
+			# Retaining wall on the downhill side, with the slab resting
+			# on the highest corner of the local terrain triangle.
+			for dx: int in [-6,6]:
+				for dy: int in [-4,4]:
+					site.base_y = maxf(site.base_y,_floor(lot+d*dx+n*dy))
+			site._block(lot,-5,14,10,10.3,ground.darkened(0.27),angle)
+			var feature := zone
+			if rng.randf()<0.44:
+				feature = Regions.NEIGHBORS[zone][rng.randi()%3]
+			# One skyline anchor per district. Fill surrounding lots with
+			# supporting structures instead of cloning an entire fairground.
+			if feature in [3,7,14,25,29]:
+				var key := Vector2i(section,feature)
+				if silhouettes.has(key): feature = Regions.NEIGHBORS[feature][rng.randi()%3]
+				else: silhouettes[key] = true
+			if feature<10:
+				site.style = feature
 				site._landmark(lot,angle)
-		for j in 5:
-			var at := p+n*rng.randf_range(36,102)+d*rng.randf_range(-10,10)
+			elif feature>=20 and feature<30 and (feature!=24 or i%3!=0):
+				_feature(lot,d,n,feature)
+			else:
+				details.place(geo,site.xyz(lot,site.base_y),d,n,accent,rng)
+				details.landmark(feature)
+		var density := 8 if woods else (3 if close or zone in Regions.FIELD else 5)
+		for j in density:
+			var at := p+n*rng.randf_range(34,126 if woods else 99)+d*rng.randf_range(-10,10)
 			if not _reserve(at,3.8): continue
 			var point := Vector3(at.x,_floor(at)-0.25,at.y)
 			if (dry and j%2==0) or (id in [5,12,15,22,25,28] and j==4):
 				var size_m := rng.randf_range(1.7,5.6)
 				geo.box(point,Vector3(size_m,1.35*size_m,size_m*1.1),ground.darkened(rng.randf_range(0.14,0.37)),Basis(Vector3.UP,s),Vector2(0.51,0.76))
 				continue
-			var kind: String = PLANTS[id][j%2]+":"+str(i%2)
+			var species: String = PLANTS[id][j%2]
+			if woods and not dry and zone!=31: species = "fir" if j%2 else "pine"
+			elif zone in [1,12,16] and not dry: species = "citrus" if j%2 else "cypress"
+			elif zone in [11,29,8] and not dry: species = "coconut" if j%2 else "royal"
+			var kind := species+":"+str(i%2)
 			if not canopy.has(kind): canopy[kind] = []
-			var scale := rng.randf_range(4.5,12.0) if not dry else rng.randf_range(2.4,6.1)
+			var scale := rng.randf_range(4.5,16.0 if woods else 10.1) if not dry else rng.randf_range(2.4,6.1)
 			canopy[kind].append(Transform3D(Basis(Vector3.UP,s+j).scaled(Vector3.ONE*scale),point))
 	site.base_y = 0
 
@@ -246,6 +276,8 @@ func _ribbon(i: int,a: PackedVector3Array,b: PackedVector3Array) -> void:
 		var v := b[k+3]
 		var up := Vector3.UP*(0.62 if dirt else 0.92)
 		var rail := Color("956447") if dirt else (STEEL if i%10<7 else accent)
+		if course.conditions.ramp_zone[i]:
+			rail = Color("ffc443") if i%4<2 else STEEL
 		_strip(u,u+up,v+up,v,rail,flip)
 		_strip(u+up,a[k+4]+up,b[k+4]+up,v+up,WHITE if i%6<3 else accent,flip)
 		if dirt:
@@ -416,19 +448,21 @@ func _furniture(i: int) -> void:
 					var centre := pad+d*(bay-1)*4.12-n*3.71
 					site._block(centre,1.25,3.64,2.52,0.23,STEEL,angle)
 					site._block(centre,2.54,3.74,0.23,0.25,accent,angle)
-		elif absf(start)>70 and i%36==8 and w<course.width+2.5:
-			var pad := p+n*(w+5.1)
-			site._block(pad,-5.43,6,10.9,4.9,ground.darkened(0.25),angle)
-			site._block(pad,1.43,5.4,2.9,4.4,WHITE,angle)
-			site._block(pad,2.3,5.64,1.07,4.5,site.GLASS,angle)
-			site._block(pad,3.44,6.2,1.18,5,accent,angle,0.55)
-		elif i%12==8 and absf(start)>70 and w<course.width+4:
-			var q := p+n*(w+5)
-			var stone := course.index in Book.DESERT
-			for j in 3:
-				var pos := q+d*(j-1)*1.44+n*rng.randf()
-				var col := ground.darkened(0.27) if stone else Color("4a7547")
-				site._block(pos,-1.6,1.92,rng.randf_range(3.1,5.3),2,col,angle+j,0.63)
+		elif absf(start)>72 and w<course.width+3 and not course.conditions.ramp_zone[i]:
+			var zone := course.districts.at(s)
+			var period := 3 if zone in Regions.WOOD or zone in Regions.CLIFF else 5
+			# Offset the two verges. Long cuttings alternate with open views.
+			var hash_id := i/4+side+zone
+			if posmod(hash_id,period)==0 and rng.randf()<0.83:
+				var q := p+n*(w+5.73)
+				details.place(geo,site.xyz(q,site.base_y-0.64),d,n,accent,rng)
+				details.verge(zone,course.index in Book.DESERT,hash_id)
+			elif posmod(hash_id,7)==0:
+				var q := p+n*(w+4.4)
+				for j in 3:
+					var pos := q+d*(j-1)*1.44+n*rng.randf()
+					var col := ground.darkened(0.28) if course.index in Book.DESERT else Color("4a7547")
+					site._block(pos,-1.6,1.92,rng.randf_range(3.1,5.3),2,col,angle+j,0.63)
 	site.base_y = 0
 
 func build(parent: Node,material: Material) -> void:
@@ -453,6 +487,7 @@ func build(parent: Node,material: Material) -> void:
 		_ribbon(i,prev,next)
 		prev = next
 		if braking_boards.has(i): _board(i,braking_boards[i])
+		if course.conditions.ramps.has(i): _launch(i,course.conditions.ramps[i])
 		if crests.has(i): _rise_warning(i)
 		elif i%92==0 and not braking_boards.has(i): _windsock(i)
 		if i%4==0: _furniture(i)
@@ -466,7 +501,7 @@ func build(parent: Node,material: Material) -> void:
 
 # Trackside silhouettes, batched into their road sector. n points away
 # from the racing surface on either side. Stay inside the reserved lot.
-func _feature(p: Vector2,d: Vector2,n: Vector2) -> void:
+func _feature(p: Vector2,d: Vector2,n: Vector2,zone: int) -> void:
 	var a := d.angle()
 	var glass: Color = site.GLASS
 	var timber := Color("915e48")
@@ -474,7 +509,7 @@ func _feature(p: Vector2,d: Vector2,n: Vector2) -> void:
 	var base := Vector3(p.x,site.base_y,p.y)
 	var axis := Vector3(d.x,0,d.y)
 	var out := Vector3(n.x,0,n.y)
-	match course.index:
+	match zone:
 		20: # Covered hospitality deck, cantilever sun shades.
 			for i in 3:
 				var y := 1.65+i*3.3
@@ -565,3 +600,27 @@ func _feature(p: Vector2,d: Vector2,n: Vector2) -> void:
 			site._block(p,height,6,0.45,6,STEEL,a)
 			site._block(p,height+1.48,3.3,2.54,3.3,LIGHT,a)
 			site._block(p,height+3.32,5,1.41,5,STEEL,a,0.31)
+
+# Ramp gates have no overhead beam to clip airborne cars. Stepped chevrons
+# are draped across the same samples used by the tyres, including crossfall.
+func _launch(i: int,style: int) -> void:
+	var color: Color = [Color("ffb735"),Color("4eeada"),Color("fb785c")][style]
+	var s := course.step*i
+	var axis := course.dir(s)
+	for sign_id: int in [-1,1]:
+		var base := course.sample(s,(course.rail(s,sign_id)+1.2)*sign_id,0)
+		geo.beam(base-Vector3.UP*2,base+Vector3.UP*5.7,0.23,STEEL)
+		for k in 5:
+			geo.box(base+Vector3.UP*(1.68+k*0.88),Vector3(0.49,0.89,0.45),color if k%2==0 else WHITE,Basis(Vector3.UP,-axis.angle()))
+		for mark in 3:
+			var st := (i-6-mark*3)*course.step
+			for j in 3:
+				var points := PackedVector3Array()
+				for corner: int in [0,1,3,2]:
+					var part := (j+corner%2)/3.0
+					var along := st-part*2.7+corner/2*0.84
+					var x := sign_id*(1.8+part*(course.width-3.68))
+					var q := course.sample(along,x,0)
+					q.y = course.road(along,x)+0.041
+					points.append(q)
+				_strip(points[0],points[1],points[2],points[3],color,sign_id<0)

@@ -100,6 +100,10 @@ func setup(c: Node,track: Course) -> void:
 		aero = 0.00115
 	box.setup(c.kind,top)
 	pressure_drag = 0.00115 if formula else (0.00166 if c.kind in ["offroad","pickup"] else 0.00136)
+	# A taller rear plane trades straight-line drag for high-speed grip.
+	var plane := float(c.tune.get("wing",0))
+	aero += plane*(0.00029 if formula else 0.00018)
+	pressure_drag += plane*0.000067
 	max_brake = (26.5 if formula else 15.5)*float(c.tune.get("brakes",1.0))
 	steer_ratio = float(spec.steer)*float(c.tune.get("steer",1.0))
 	grip = float(c.tune.get("grip",1.0))

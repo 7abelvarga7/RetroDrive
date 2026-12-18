@@ -125,7 +125,8 @@ func _jump(t: SceneTree,g: Node) -> void:
 		var flight := 0.0
 		var peak := 0.0
 		var valid := true
-		for i in ceili(78.0/speed/DT):
+		# Paired rollers include a second crest 42 m after the first.
+		for i in ceili(152.0/speed/DT):
 			var s := start+speed*i*DT
 			c.velocity = road.dir(s)*speed
 			c.dynamics.seat(c,s,0,DT)

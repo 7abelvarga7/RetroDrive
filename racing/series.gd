@@ -6,7 +6,11 @@ const Board := preload("res://racing/board.gd")
 const GARAGE := ["rally","supercar","muscle","talon","pickup","drift","coupe","hatchback","offroad","buggy","formula"]
 const DRIVERS := ["","LUNA","MATEO","SAMI","VERA","NOEL"]
 const FILE := "user://grandprix.cfg"
-enum {OFF,HUB,EDIT,GRID,RUN,PAUSE,FINISH}
+enum {OFF,HUB,EDIT,GRID,RUN,PAUSE,FINISH,BUILD}
+var user_start := Route.NAMES.size()+Route.CITIES.size()
+const MENU_ORDER := [0,1,7,2,3,4,5,8,6]
+var builder := preload("res://racing/builder.gd").new()
+var design := Route.Design.new()
 var state := OFF
 var active: bool:
 	get: return state!=OFF
@@ -48,7 +52,7 @@ var ghost := preload("res://racing/ghost.gd").new()
 var ceremony := preload("res://racing/finish.gd").new()
 
 func menu() -> bool:
-	return state in [HUB,EDIT,PAUSE,FINISH]
+	return state in [HUB,EDIT,PAUSE,FINISH,BUILD]
 
 func open(g: Node) -> void:
 	g.settings.active = false
@@ -76,8 +80,34 @@ func shore_selected() -> bool:
 func car_title() -> String:
 	return shore_build.spec[1].to_upper() if shore_selected() else Board.Language.get_text(GARAGE[model])
 
+func title() -> String:
+	if choice>=user_start:
+		return "%02d  "%(choice-user_start+1)+Route.Design.LABELS[design.theme][Board.Language.selected]
+	return Route.NAMES[choice] if choice<Route.NAMES.size() else Route.CITIES[town]
+
+func _builder() -> void:
+	dragging_skill = false
+	builder.open(config,choice-user_start)
+	state = BUILD
+
+func _garage(g: Node) -> void:
+	dragging_skill = false
+	if shore_selected(): g.arcade.road_garage(g)
+	else: g.atelier.open(g)
+
+func _cycle(by: int) -> void:
+	for i in user_start+Route.Design.SLOTS:
+		choice = posmod(choice+by,user_start+Route.Design.SLOTS)
+		if choice<user_start: break
+		if design.unpack(config.get_value("builder",str(choice-user_start),PackedInt32Array())): break
+	if choice<Route.NAMES.size(): model = GARAGE.find(Route.Book.GRID[choice])
+	elif choice>=user_start: model = GARAGE.find(Route.Book.GRID[Route.Design.THEMES[design.theme]])
+
 func _record_key() -> String:
-	var key := "v5-"+str(choice) if choice<Route.NAMES.size() else str(10+choice-Route.NAMES.size())+"-"+str(hash(nodes))
+	var version := "v6-" if choice in Route.RISE or choice in Route.Book.OFF_ROAD else "v5-"
+	var key := version+str(choice)
+	if choice>=user_start: key = "build1-"+str(hash(design.pack()))
+	elif choice>=Route.NAMES.size(): key = str(10+choice-Route.NAMES.size())+"-"+str(hash(nodes))
 	if shore_selected():
 		return "shore-%s-%d-%d%s"%[key,shore_build.values[0],laps,shore_build.key_suffix(false)]
 	return "gp2-%s-%d-%d-%s"%[key,model,laps,atelier.tag(GARAGE[model]) if atelier else "0"]
@@ -85,12 +115,20 @@ func _record_key() -> String:
 func _preview() -> void:
 	invalid = false
 	route = Route.new()
-	if choice<Route.NAMES.size(): route.venue(choice)
+	if choice>=user_start:
+		if design.unpack(config.get_value("builder",str(choice-user_start),PackedInt32Array())): route.construct(design)
+		else:
+			choice = 0
+			route.venue(choice)
+	elif choice<Route.NAMES.size(): route.venue(choice)
 	else:
 		town = choice-Route.NAMES.size()
 		var pins = config.get_value("streets",str(town),PackedInt32Array())
 		nodes = pins if pins is PackedInt32Array else PackedInt32Array()
 		if not route.streets(town,nodes): nodes.clear()
+	_best()
+
+func _best() -> void:
 	var best = config.get_value("records",_record_key(),0.0)
 	record = best if best is float and is_finite(best) and best>0 else 0.0
 
@@ -125,10 +163,20 @@ func _edit(g: Node,key: int) -> void:
 			else: invalid = true
 
 func input(g: Node,event: InputEvent) -> void:
+	if state==BUILD:
+		builder.input(g,self,event)
+		return
 	if state==HUB and (event is InputEventMouseButton or event is InputEventMouseMotion):
 		var pointer: Vector2 = g.pixels.get_mouse_position()/g.view.factor
 		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 			dragging_skill = event.pressed and Board.SKILL_RECT.has_point(pointer)
+			if event.pressed and not dragging_skill and Rect2(18,54,308,252).has_point(pointer):
+				selection = MENU_ORDER[floori((pointer.y-54)/28)]
+				var press := InputEventKey.new()
+				press.keycode = KEY_ENTER if selection in [6,7,8] or (selection==5 and pointer.x<134) else (KEY_LEFT if pointer.x<204 else KEY_RIGHT)
+				press.pressed = true
+				input(g,press)
+				return
 		if dragging_skill:
 			if event is InputEventMouseMotion and (event.button_mask&MOUSE_BUTTON_MASK_LEFT)==0:
 				dragging_skill = false
@@ -158,6 +206,8 @@ func input(g: Node,event: InputEvent) -> void:
 			g.pad.quarantine()
 			g.guard_street_input()
 			g.view.sync_mouse(g)
+		elif key in [KEY_F7,KEY_Y]:
+			_builder()
 		elif key in [KEY_PAGEUP,KEY_PAGEDOWN]:
 			# The three ten-event pages share the same columns. From a
 			# custom street slot return to the start or end of the tour.
@@ -172,13 +222,17 @@ func input(g: Node,event: InputEvent) -> void:
 			config.set_value("grid","ghost",ghost.enabled)
 			_persist(g)
 		elif key in [KEY_UP,KEY_W,KEY_DOWN,KEY_S]:
-			selection = posmod(selection+(-1 if key in [KEY_UP,KEY_W] else 1),7)
+			selection = MENU_ORDER[posmod(MENU_ORDER.find(selection)+(-1 if key in [KEY_UP,KEY_W] else 1),MENU_ORDER.size())]
 		elif key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D,KEY_ENTER]:
 			var by := -1 if key in [KEY_LEFT,KEY_A] else 1
 			match selection:
-				0:
-					choice = posmod(choice+by,Route.NAMES.size()+Route.CITIES.size())
-					if choice<Route.NAMES.size(): model = GARAGE.find(Route.Book.GRID[choice])
+				0: _cycle(by)
+				7:
+					if key==KEY_ENTER: _garage(g)
+					return
+				8:
+					if key==KEY_ENTER: _builder()
+					return
 				1: model = posmod(model+by,GARAGE.size()+1)
 				2: amount = posmod(amount+by,6)
 				3:
@@ -188,7 +242,8 @@ func input(g: Node,event: InputEvent) -> void:
 				5:
 					if key!=KEY_ENTER: town = posmod(town+by,3)
 					choice = Route.NAMES.size()+town
-			if selection!=6: _preview()
+			if selection in [0,5]: _preview()
+			elif selection in [1,2,4]: _best()
 			if key==KEY_ENTER and (selection==5 or (selection==6 and route.total<=0)):
 				state = EDIT
 				cursor = nodes[-1] if nodes.size() else 0
@@ -255,7 +310,7 @@ func start(g: Node) -> void:
 	g.layers.zoom = 8.5
 	g.layers.project(g)
 	g.shake = 0
-	g.daylight.seconds = Route.HOURS[choice] if choice<Route.NAMES.size() else 936
+	g.daylight.seconds = Route.HOURS[route.index] if route.competition else 936
 	g.daylight.rate = 0
 	g.weather.rain = 0.76 if route.competition and route.surfaces[0]==Route.Book.WET else 0.0
 	g.weather.flash = 0
@@ -274,10 +329,10 @@ func start(g: Node) -> void:
 	for i in amount+1:
 		var kind: String = GARAGE[model%GARAGE.size()]
 		if i:
-			if route.competition and Route.Book.GRID[choice]=="formula": kind = "formula"
-			elif choice==17: kind = "muscle"
-			elif choice in Route.Book.OFF_ROAD: kind = Route.Book.DIRT_GRID[i%4]
-			elif choice in [27,29]: kind = Route.Book.GT_GRID[i%4]
+			if route.competition and Route.Book.GRID[route.index]=="formula": kind = "formula"
+			elif route.index==17: kind = "muscle"
+			elif route.index in Route.Book.OFF_ROAD: kind = Route.Book.DIRT_GRID[i%4]
+			elif route.index in [27,29]: kind = Route.Book.GT_GRID[i%4]
 			else: kind = GARAGE[(model+i)%8]
 		var car: Car = g.spawn(kind,route.at(0),0.0,i+1)
 		car.circuit = true

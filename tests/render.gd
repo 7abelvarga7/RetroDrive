@@ -89,6 +89,12 @@ func grand_prix_views() -> void:
 	var r := g.race
 	r.open(g)
 	await capture(g,"grand_prix")
+	r._builder()
+	r.builder.key(g,r,KEY_RIGHT)
+	r.builder.key(g,r,KEY_TAB)
+	await capture(g,"circuit_builder")
+	r.builder.key(g,r,KEY_ESCAPE)
+	r.builder.key(g,r,KEY_ESCAPE)
 	g.atelier.open(g)
 	g.atelier.draft = PackedInt32Array([3,5,4,0,2,2,8,3,2,1,6])
 	g.atelier._refresh(g)
@@ -142,14 +148,17 @@ func grand_prix_views() -> void:
 	r.tick(g,0.016)
 	await capture(g,"summit_tunnel")
 	r.leave(g)
-	for id in [24,25,27]:
+	for id in [24,25,26,27]:
 		r.choice = id
 		r.model = r.GARAGE.find(r.Route.Book.GRID[id])
 		r._preview()
 		r.start(g)
-		g.view._select(g,2 if id==25 else 0)
+		g.view._select(g,2 if id in [25,26] else 0)
 		row = r.racers[0]
 		row.s = r.route.total*(0.175 if id==24 else 0.06)
+		if id==26:
+			row.s = r.route.conditions.jumps[0]*r.route.step-32
+			row.speed = 26
 		if id==27:
 			# Put the right wheels in a visible pool at speed.
 			g.view._select(g,2)
@@ -165,7 +174,7 @@ func grand_prix_views() -> void:
 		r.state = r.RUN
 		r.timer = 5
 		r.tick(g,0.016)
-		await capture(g,{24:"blackwater",25:"skyline_formula",27:"breakwater_spray"}[id])
+		await capture(g,{24:"blackwater",25:"skyline_formula",26:"caldera_ramp",27:"breakwater_spray"}[id])
 		if id!=27: r.leave(g)
 	g.view._select(g,0)
 	r.leave(g)

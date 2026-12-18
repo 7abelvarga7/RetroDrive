@@ -91,11 +91,11 @@ Open **M / View** and select a pink chequered pin for road directions. When free
 
 ## Tuning
 
-In Grand Prix setup press **F8 / X**. In the main world take a car or truck and press **F8** or **Pause then LB**. Use arrows, left stick or D-pad to select and adjust. **Enter / A** saves the build, **R / X** resets the draft and **Esc / B** cancels. Profiles in `user://workshop.cfg` are shared by model across race and free drive. They leave inventory and garage purchases intact.
+After choosing a circuit and vehicle, open the **Garage** row or press **F8 / X**. Rotate a car with **Q / E**, the right stick, the bumpers or a click on the preview. For the eleven standard race cars, **T / Y** applies a suggested setup for the selected track. This keeps your paint and other bodywork. The Shore slot opens its own garage. In the main world take a car or truck and press **F8** or **Pause then LB**. Use arrows, left stick or D-pad to select and adjust. **Enter / A** saves the build, **R / X** resets the draft and **Esc / B** cancels. Profiles in `user://workshop.cfg` are shared by model across race and free drive. They leave inventory and garage purchases intact.
 
 - Increase power for acceleration and top speed. Taller gearing adds straight-line speed at the expense of acceleration. The speed estimates exclude optional purchased parts and nitro.
 - Adjust brakes, tyre grip, steering response and suspension. Try less grip for drifting.
-- Preview body colour, wheels, aero kit, wing and accent. Wheel finishes are available on the sculpted models with separate rims.
+- Preview body colour, wheels, aero kit, wing and accent. Wheel finishes are available on the sculpted models with separate rims. On competition circuits a taller rear wing adds high-speed downforce and drag. The live readout shows the gearing limit, engine torque, grip and brake strength. Actual top speed depends on drag, slope and wind.
 - Circuit speed limits are 46% higher and acceleration and braking are 30% stronger before tuning. Opponents share the vehicle physics, plan corner speeds and braking distances, and commit to passing lanes. Start at the rear of the pack or choose a solo run.
 
 ## Grand Prix
@@ -129,10 +129,23 @@ Use **Page Up / Page Down** to go back or forward ten events. **LB** cycles forw
 
 The racing model uses a track height profile and horizontal collision boundaries, with assisted steering, brake modulation and traction control. Custom city loops retain the street handling model. Full-distance checks run five rivals at levels 1, 13 and 25 on all 30 circuits with `godot --headless --path . -s tests/endurance.gd`. The short suite checks stopping and turning on different surfaces, gear sequences, wheelspin, airtime and layout continuity.
 
+### Circuit builder
+
+Open **Circuit Builder** from Grand Prix with **F7 / Y**. The separate Route Editor still builds short races on the original city streets.
+
+1. Choose one of eight local slots. New slots start with editable templates. The themes are Formula, Baja 4×4, Forest Rally, Snow Rally, Night GP, Endurance, Mud Cross and Coast GT. Adjust hills, ramp permission, scenery variation and direction. The biome changes surfaces, landmarks, the recommended car and opponents. **Load Template** replaces the draft shape. **Clear Pins** starts a blank canvas.
+2. **Tab / LB** switches between settings and the 180 m grid. Move with arrows or the D-pad. **Enter / A** or a left click adds a point. Select a point twice to pick it up and place it. Add a point on a segment to split it. **Delete / RB** removes a point. **Backspace / X** or right click undoes the last geometry edit.
+3. Build a loop with 4 to 32 points. Keep the edges apart and avoid crossings and excessively sharp corners. The longest straight holds the starting grid. The preview shows the rounded line, length and climb. Gold shows tunnels and pink dots show ramps. Ramps only appear where slope, braking room, surface and tunnel clearances allow.
+4. **Space / Y** saves the circuit. Confirm a changed existing slot by saving again. **Esc / B** cancels a point move, leaves the grid, then backs out. Choose Garage or Start Race after saving. Saved courses follow the city slots in the circuit selector. Each layout has its own lap times and ghost recordings.
+
 ### Reading the circuit
 
+The 30 competition venues now have separate scenery sequences. Watch the caption above the map as you change districts. Summit Pass, Pine Ridge, Red Mesa, Solar Valley, Apex International, Crown Endurance, Sapphire GP, Polar Switch, Breakwater GT and Sunset Twelve have larger elevation changes. The revised profiles use new records so previous times stay in the save.
+
+Copper Baja, Frostline, Sunsea Dunes, Cypress Cross, Iron Pit, Devil's Wash, Polar Switch, Blackwater, Twin Caldera and Timberline have 141 ramp sections between them. The painted arrows mark takeoff. Amber gates indicate a tabletop, turquoise gates a step down and coral gates paired rollers. On a double, save enough suspension travel for the second compression.
+
 - **Breakwater GT and Neon Quays.** Blue pools reduce grip most at high speed. Braking with just the left or right wheels in water can pull the car off line. Look for ice on Polar Switch, soft clay at Blackwater and loose rubber on the outside of asphalt bends.
-- **Twin Caldera and Copper Baja.** Yellow crest boards stand about 40 m before the rise. Ease off before the crest to stay planted. If you launch, straighten the wheels before landing. The 12 rougher venues have 80 crests between them.
+- **Twin Caldera and Copper Baja.** Yellow crest boards stand about 40 m before the rise. Ease off before the crest to stay planted. If you launch, straighten the wheels before landing. The minimap caption gives the distance to the next ramp when you approach it.
 - **Skyline 300 and Aero Club.** Windsocks show the local direction. The arrows below the speed display warn of a strong crosswind in km/h. Expect a change at tunnel portals. Follow directly behind a fast rival to reduce drag. The DRAFT indicator disappears as you pull out to pass.
 - **Runoff.** The outside of a corner can open into pavement, gravel, mud, sand or snow. You can cross the kerb and steer back before the rail. Ease off and rejoin at a shallow angle. Orange cones can tumble away when clipped. They reset on a race restart.
 - **Feedback.** Watch the tyre spray and tracks. Listen for changes in wind, gravel and rumble-strip noise. Compatible controllers give short pulses on kerbs, landings and impacts. Time trials use separate records for the new conditions to keep older saves intact.

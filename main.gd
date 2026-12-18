@@ -771,7 +771,7 @@ func _physics_process(dt: float) -> void:
 	if view.requested or view.active: view.sync_mode(self)
 	hud.queue_redraw()
 	if atelier.active:
-		atelier.tick(dt)
+		atelier.tick(dt,pad.stick(true).x if pad.active else 0.0)
 		return
 	if race.active:
 		race.tick(self,dt)

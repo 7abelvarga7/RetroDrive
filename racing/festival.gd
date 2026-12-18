@@ -221,7 +221,7 @@ func build(g: Node,track: Route) -> void:
 		add_child(roofs)
 		roofs.visible = g.view.active
 		accent = Color(route.ACCENT[route.index])
-		rng.seed = 7510+route.index
+		rng.seed = 7510+route.index+route.scenery_seed*5303
 		preload("res://racing/landscape.gd").new().build(self,g.street_material)
 		return
 	style = route.index%10

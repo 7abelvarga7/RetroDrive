@@ -56,9 +56,9 @@ func plan(layout: Route,skill: int) -> void:
 			var wing: float = 0.00216*Route.Book.MU[layout.surfaces[i]] if formula else 0.00029
 			# On exposed mountain circuits leave a safety margin for a
 			# gust when the chassis unloads over a crest.
-			if formula and layout.high-layout.low>150:
-				wing *= 0.62
-				available *= 0.94
+			if formula and layout.high-layout.low>70:
+				wing *= 0.55
+				available *= 0.93
 			var effective := maxf(0.52*k,k+crest*0.79-wing)
 			pace[i] = minf(top,sqrt(maxf(2,available)/effective))
 			if crest>0.001: pace[i] = minf(pace[i],sqrt(8.15/crest))
@@ -77,6 +77,7 @@ func plan(layout: Route,skill: int) -> void:
 		var decel := brake
 		if layout.competition:
 			decel = maxf(1.2,brake*Route.Book.MU[layout.surfaces[j]]+layout.grade(j*layout.step)*9.81)
+			if formula and layout.high-layout.low>70: decel *= 0.93
 		pace[j] = minf(pace[j],sqrt(next*next+2*decel*layout.step))
 
 func start(row: Dictionary) -> void:

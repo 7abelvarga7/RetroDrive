@@ -167,6 +167,9 @@ func handle(g: Node,event: InputEvent) -> void:
 		elif id==JOY_BUTTON_A: _send(g,KEY_ENTER)
 		elif id in [JOY_BUTTON_B,JOY_BUTTON_START]: _send(g,KEY_ESCAPE)
 		elif id==JOY_BUTTON_X: _send(g,KEY_R)
+		elif id==JOY_BUTTON_Y: _send(g,KEY_T)
+		elif id==JOY_BUTTON_LEFT_SHOULDER: _send(g,KEY_Q)
+		elif id==JOY_BUTTON_RIGHT_SHOULDER: _send(g,KEY_E)
 		return
 	if (id==JOY_BUTTON_X and g.race.state==g.race.HUB) or (id==JOY_BUTTON_LEFT_SHOULDER and g.settings.active):
 		held[id] = true
@@ -180,6 +183,8 @@ func handle(g: Node,event: InputEvent) -> void:
 		elif id==JOY_BUTTON_X: _send(g,KEY_X)
 		elif id==JOY_BUTTON_Y: _send(g,KEY_Y)
 		elif id==JOY_BUTTON_LEFT_STICK: _send(g,KEY_F4)
+		elif id==JOY_BUTTON_LEFT_SHOULDER and g.race.state==g.race.BUILD: _send(g,KEY_TAB)
+		elif id==JOY_BUTTON_RIGHT_SHOULDER and g.race.state==g.race.BUILD: _send(g,KEY_DELETE)
 		elif id==JOY_BUTTON_LEFT_SHOULDER and g.race.state==g.race.HUB: _send(g,KEY_PAGEDOWN)
 		elif id==JOY_BUTTON_RIGHT_SHOULDER and g.race.state==g.race.HUB: _send(g,KEY_G)
 		return
