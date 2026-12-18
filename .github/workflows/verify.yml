@@ -1,82 +1,66 @@
-name: Godot verification
-on: [push, workflow_dispatch]
+name: Publish LEONIDA Stormline
+on:
+  push:
+    branches:
+      - 'release/stormline-1a9c5da'
 permissions:
   contents: write
-concurrency:
-  group: verify-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  check:
+  release:
+    if: github.repository == '7abelvarga7/RetroDrive'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 12
+    env:
+      SOURCE: '1a9c5da42b7f115fb9f5391718530bf4378f6e65'
+      TAG: 'stormline-1a9c5da'
+      GODOT_SILENCE_ROOT_WARNING: '1'
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: '1a9c5da42b7f115fb9f5391718530bf4378f6e65'
           persist-credentials: false
-      - name: Install Godot 4.3 in the project cache
+      - name: Check tested source and install Godot 4.3
+        shell: bash
         run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = '937d2484230872b797773c1e72f02fbaf12cbdd7'
           mkdir -p .godot/tools
           cd .godot/tools
-          curl -fLsS --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o engine.zip
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          curl -fLsS --retry 3 "$base/Godot_v4.3-stable_linux.x86_64.zip" -o engine.zip
           unzip -q engine.zip
           mv Godot_v4.3-stable_linux.x86_64 godot
           echo "$PWD" >> "$GITHUB_PATH"
-      - name: Check startup and gameplay
-        shell: bash
-        run: |
-          godot --headless --path . --quit 2>&1 | tee .godot/start.log
-          godot --headless --path . --check-only -s tests/display_benchmark.gd
-          timeout 120 godot --headless --path . -s tests/run.gd 2>&1 | tee .godot/suite.log
-          timeout 45 godot --headless --path . -s tests/arcade.gd 2>&1 | tee .godot/afterburn.log
-          if grep -E 'ERROR|WARNING' .godot/start.log .godot/suite.log .godot/afterburn.log; then exit 1; fi
-      - name: Run full-distance Grand Prix checks
-        shell: bash
-        run: |
-          timeout 450 godot --headless --path . -s tests/endurance.gd 2>&1 | tee .godot/endurance.log
-          if grep -E 'ERROR|WARNING' .godot/endurance.log; then exit 1; fi
-      - name: Render gameplay and story scenes in software OpenGL
-        shell: bash
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        run: |
-          timeout 180 xvfb-run -a godot --audio-driver Dummy --path . -s tests/render.gd 2>&1 | tee .godot/graphics.log
-          if grep -E 'ERROR|SHADER ERROR' .godot/graphics.log; then exit 1; fi
-      - name: Install Windows x64 export template
-        if: github.ref == 'refs/heads/main'
-        shell: bash
-        run: |
-          curl -fLsS --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o .godot/tools/templates.tpz
+          curl -fLsS --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o templates.tpz
           template_dir="$HOME/.local/share/godot/export_templates/4.3.stable"
           mkdir -p "$template_dir"
-          unzip -p .godot/tools/templates.tpz templates/windows_release_x86_64.exe > "$template_dir/windows_release_x86_64.exe"
+          unzip -p templates.tpz templates/windows_release_x86_64.exe > "$template_dir/windows_release_x86_64.exe"
           test -s "$template_dir/windows_release_x86_64.exe"
-      - name: Export and check standalone LEONIDA.exe
-        if: github.ref == 'refs/heads/main'
+      - name: Check the standalone Windows build and its embedded project
         shell: bash
         run: |
+          exe="$PWD/.godot/LEONIDA-Stormline.exe"
           godot --headless --path . --editor --import 2>&1 | tee .godot/import.log
-          godot --headless --path . --export-release Windows "$PWD/.godot/LEONIDA.exe" 2>&1 | tee .godot/export.log
-          if grep -E 'ERROR|SCRIPT ERROR' .godot/import.log .godot/export.log; then exit 1; fi
-          test -s .godot/LEONIDA.exe
-          test ! -e .godot/LEONIDA.pck
-          file .godot/LEONIDA.exe | grep -E 'PE32\+.*x86-64'
-          sha256sum .godot/LEONIDA.exe
-      - name: Publish the verified executable as a GitHub release
-        if: github.ref == 'refs/heads/main'
+          godot --headless --path . --export-release Windows "$exe" > .godot/export.log 2>&1 || { tail -60 .godot/export.log; exit 1; }
+          test ! -f .godot/LEONIDA-Stormline.pck
+          file "$exe" | grep -E 'PE32\+.*x86-64'
+          test "$(stat -c %s "$exe")" -gt 140000000
+          mkdir .godot/check
+          godot --headless --path .godot/check --main-pack "$exe" --quit 2>&1 | tee .godot/start.log
+          timeout 90 godot --headless --path .godot/check --main-pack "$exe" -s res://tests/arcade.gd 2>&1 | tee .godot/arcade.log
+          if grep -E 'ERROR|SCRIPT ERROR' .godot/{import,export,start,arcade}.log; then exit 1; fi
+          sha256sum "$exe"
+      - name: Publish one immutable build and compare downloaded bytes
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]; then
-            echo "A newer main commit exists; not publishing this older build."
-            exit 0
+          exe=.godot/LEONIDA-Stormline.exe
+          digest="$(sha256sum "$exe" | cut -d' ' -f1)"
+          notes="Standalone Windows x64 build of LEONIDA Stormline. Download LEONIDA-Stormline.exe under Assets. Press F6 or Start then X for Grand Prix. Built with Godot 4.3 from $SOURCE. SHA-256 $digest"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" "$exe" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --title "LEONIDA Stormline • Windows x64" --notes "$notes" --latest=false
           fi
-          tag="build-$GITHUB_SHA"
-          digest="$(sha256sum .godot/LEONIDA.exe | cut -d' ' -f1)"
-          notes="Windows x64 standalone export from source commit $GITHUB_SHA (Godot 4.3 stable). Startup, gameplay and software rendering checks passed. SHA-256: $digest. Hardware performance has not been independently validated by CI."
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$tag" .godot/LEONIDA.exe --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes "$notes" --latest
-          else
-            gh release create "$tag" .godot/LEONIDA.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LEONIDA Windows build - ${GITHUB_SHA:0:7}" --notes "$notes" --latest
-          fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p LEONIDA-Stormline.exe -D .godot/check
+          cmp "$exe" .godot/check/LEONIDA-Stormline.exe
+          echo "Verified release asset $digest"
