@@ -186,6 +186,7 @@ func handle(g: Node,event: InputEvent) -> void:
 		elif id==JOY_BUTTON_LEFT_STICK: _send(g,KEY_F4)
 		elif id==JOY_BUTTON_LEFT_SHOULDER and g.race.state==g.race.BUILD: _send(g,KEY_TAB)
 		elif id==JOY_BUTTON_RIGHT_SHOULDER and g.race.state==g.race.BUILD: _send(g,KEY_DELETE)
+		elif id==JOY_BUTTON_BACK and g.race.state==g.race.BUILD: _send(g,KEY_C)
 		elif id==JOY_BUTTON_BACK and g.race.state==g.race.HUB: _send(g,KEY_F2)
 		elif id==JOY_BUTTON_RIGHT_STICK and g.race.state==g.race.HUB: _send(g,KEY_F3)
 		elif g.race.state==g.race.HUB and g.race.selection==3 and id in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:

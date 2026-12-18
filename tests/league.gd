@@ -115,6 +115,11 @@ func verify(t: SceneTree,g: Node) -> void:
 	t.check(b.atlas.road and b.atlas.image!=null and b.atlas.profile.size()==225,"map and elevation strip")
 	var from: int = b.design.pins[0]
 	var to: int = from+1
+	t.check(b.atlas.names.size()>=2,"district names on terrain")
+	b.atlas.drag(b.design,0,b.design.pins[1])
+	t.check(b.atlas.issue==3 and b.atlas.sketch.is_empty(),"preview flags duplicate before dropping")
+	b.atlas.drag(b.design,0,to)
+	t.check(not b.atlas.issue and b.atlas.sketch.size()>100 and b.design.pins[0]==from,"preview curves before committing a move")
 	var mouse := InputEventMouseButton.new()
 	mouse.button_index = MOUSE_BUTTON_LEFT
 	mouse.pressed = true
@@ -133,6 +138,9 @@ func verify(t: SceneTree,g: Node) -> void:
 	t.check(not b.problem and b.grabbed==-1,"cancel invalid drag restores map")
 	t.press(g,KEY_C)
 	t.check(b.design.pins[0]==to,"map redo")
+	t.tap(g,JOY_BUTTON_X)
+	t.tap(g,JOY_BUTTON_BACK)
+	t.check(b.design.pins[0]==to,"gamepad redo")
 	t.press(g,KEY_BACKSPACE)
 	t.tap(g,JOY_BUTTON_RIGHT_STICK)
 	t.check(b.atlas.zoom>1.0 and b.atlas.cell(b.atlas.pin(from)).distance_to(b.D.cell(from))<0.01,"zoom inverse")

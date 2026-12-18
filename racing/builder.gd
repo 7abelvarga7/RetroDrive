@@ -320,6 +320,12 @@ func draw(h: Control,pad: bool) -> void:
 		atlas.bake(design,null)
 		f.text(h,Vector2(16,31),ERRORS[problem][lang],PINK)
 	atlas.draw(h)
+	if grabbed<0 and not problem: atlas.labels(h,lang,here if editing or hovering else Vector2.INF)
+	var scale_m := 500 if atlas.zoom<1.6 else 200
+	var span := roundf(scale_m*Atlas.STEP*atlas.zoom/D.UNIT)
+	f.text(h,Vector2(257,32),"%d M"%scale_m,WHITE)
+	h.draw_rect(Rect2(293,35,span,2),WHITE)
+	for x in [293,293+span]: h.draw_rect(Rect2(x,32,1,5),WHITE)
 	h.draw_rect(PAD,MINT if editing else BLUE,false,2)
 	if editing or hovering:
 		for i in D.COLS*D.ROWS:
@@ -330,8 +336,11 @@ func draw(h: Control,pad: bool) -> void:
 			var p := atlas.pin(pins[i])
 			if i or pins.size()>2: _segment(h,atlas.pin(pins[i-1]),p,INK,i==0)
 	if grabbed>=0 and grabbed<pins.size():
-		for n: int in [grabbed-1,(grabbed+1)%pins.size()]:
-			_segment(h,here,atlas.pin(pins[n]),PINK)
+		atlas.drag(design,grabbed,cursor)
+		if atlas.issue:
+			for n: int in [grabbed-1,(grabbed+1)%pins.size()]:
+				_segment(h,here,atlas.pin(pins[n]),PINK)
+		else: atlas.trace(h)
 	elif (editing or hovering) and pins.size() and not pins.has(cursor):
 		var split := -1
 		var point := D.cell(cursor)
@@ -339,7 +348,7 @@ func draw(h: Control,pad: bool) -> void:
 			for i in pins.size():
 				if point.distance_to(Geometry2D.get_closest_point_to_segment(point,D.cell(pins[i-1]),D.cell(pins[i])))<0.44:
 					split = i
-					f.text(h,Vector2(268,31),"FELEZÉS" if hu else "SPLIT",MINT,1,true)
+					f.text(h,Vector2(320,11),"FELEZÉS" if hu else "SPLIT",MINT,1,true)
 					break
 		_segment(h,atlas.pin(pins[split-1 if split>=0 else -1]),here,WHITE,true)
 		if split>=0 or pins.size()>1: _segment(h,here,atlas.pin(pins[maxi(0,split)]),WHITE,true)
@@ -374,10 +383,11 @@ func draw(h: Control,pad: bool) -> void:
 		status += "%s   %s   %+.1f%%   %d M"%[road.districts.NAMES[district][lang],Route.Book.SURFACE[road.surfaces[j]][lang],road.grade(j*road.step)*100,roundi(road.levels[j])]
 		if road.tunnels[j]: status += "  ALAGÚT" if hu else "  TUNNEL"
 	else: status += ERRORS[problem][lang]
+	if grabbed>=0 and atlas.issue: status = ERRORS[atlas.issue][lang]
 	if warning: status = "FELÜLÍRÁS? MENTS ÚJRA" if hu else "OVERWRITE? SAVE AGAIN"
-	f.text(h,Vector2(17,305),status,PINK if problem or warning else WHITE)
+	f.text(h,Vector2(17,305),status,PINK if problem or warning or (grabbed>=0 and atlas.issue) else WHITE)
 	f.text(h,Vector2(600,23),"%.1fX"%atlas.zoom,WHITE,1,true)
-	var tools := "X VISSZA    RB TÖRLÉS    R3 NAGYÍTÁS    LB PONTOK    B KI" if hu else "X UNDO    RB DELETE    R3 ZOOM    LB EDIT    A MOVE    B BACK"
+	var tools := "X VISSZA    VIEW ISMÉT    RB TÖRLÉS    R3 NAGYÍTÁS    LB PONTOK    B KI" if hu else "X UNDO    VIEW REDO    RB DELETE    R3 ZOOM    LB EDIT    A MOVE    B BACK"
 	if not pad:
 		tools = "VISSZA        ISMÉT        TÖRLÉS       TELJES TÉRKÉP" if hu else "UNDO          REDO          DELETE        FIT MAP"
 	f.text(h,Vector2(20,334),tools,MINT)
