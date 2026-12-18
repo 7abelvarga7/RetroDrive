@@ -93,8 +93,11 @@ func grand_prix_views() -> void:
 	r.builder.key(g,r,KEY_RIGHT)
 	r.builder.key(g,r,KEY_TAB)
 	await capture(g,"circuit_builder")
-	r.builder.key(g,r,KEY_ESCAPE)
-	r.builder.key(g,r,KEY_ESCAPE)
+	r.builder.key(g,r,KEY_SPACE)
+	await capture(g,"saved_custom_setup")
+	r.choice = 0
+	r.model = 0
+	r._preview()
 	g.atelier.open(g)
 	g.atelier.draft = PackedInt32Array([3,5,4,0,2,2,8,3,2,1,6])
 	g.atelier._refresh(g)
@@ -185,9 +188,11 @@ func grand_prix_views() -> void:
 	r.nodes = PackedInt32Array([0,1,5,4])
 	await capture(g,"race_editor")
 	r._edit(g,KEY_Y)
+	await capture(g,"street_setup")
 	r.start(g)
 	await capture(g,"race_street")
 	r.leave(g)
+	r.input(g,cancel)
 	g.pos = Game.Terrain.Heartland.HUB[5]
 	g.stream.focus(g.pos,true)
 	g.stream.update(g,0.0)

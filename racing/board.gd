@@ -157,7 +157,7 @@ func _difficulty(h: Control,level: int,sel: bool) -> void:
 		if i==level: h.draw_rect(Rect2(x,182,5,9),WHITE)
 
 func _hub(h: Control,r: RefCounted,pad: bool) -> void:
-	var street: bool = r.choice>=Route.NAMES.size() and r.choice<r.USER_START
+	var street: bool = not r.route.competition
 	var title: String = r.title()
 	var rows := [words("CIRCUIT","PÁLYA"),words("VEHICLE","JÁRMŰ"),words("RIVALS","ELLENFELEK"),
 		words("DIFFICULTY","NEHÉZSÉG"),words("LAPS","KÖRÖK"),words("ROUTE EDITOR","ÚTVONALTERV"),words("START RACE","VERSENY INDÍTÁSA"),
