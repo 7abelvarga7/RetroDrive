@@ -123,9 +123,9 @@ func _school(t: SceneTree,g: Node) -> void:
 
 func _solo(t: SceneTree,g: Node) -> void:
 	var r: RefCounted = g.race
+	r.open(g)
 	r.amount = 0
 	r.laps = 1
-	r.open(g)
 	await t.render("GRAND PRIX")
 	t.key(KEY_G)
 	t.check(not r.ghost.enabled,"toggle ghost")

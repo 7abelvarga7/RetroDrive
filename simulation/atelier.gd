@@ -283,8 +283,8 @@ func draw(h: Control) -> void:
 	h.draw_rect(Rect2(300,68,318,162),Board.PANEL)
 	for j in 8: h.draw_line(Vector2(302,171+j*j),Vector2(616,171+j*j),Color("373454"),1)
 	h.draw_circle(Vector2(459,171),52,Color("3d365c"))
-	if screen: h.draw_texture_rect(screen.get_texture(),Rect2(313,72,292,152),false)
-	h.font.text(h,Vector2(459,82),kind.to_upper().replace("_"," "),Board.GOLD,1,true)
+	if screen: h.draw_texture_rect(screen.get_texture(),Rect2(328,88,262,136),false)
+	h.font.text(h,Vector2(459,77),kind.to_upper().replace("_"," "),Board.GOLD,1,true)
 	var stats := _stats(draft)
 	var limit := float(Fleet.SPECS[kind][3])*float(stats.gears)*3.6
 	if g.race.active:

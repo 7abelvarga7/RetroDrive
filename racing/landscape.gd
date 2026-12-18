@@ -44,7 +44,14 @@ func _mesh(batch: Geo,parent: Node) -> void:
 	piece.mesh = batch.build(mat)
 	parent.add_child(piece)
 
-func _terrain() -> void:
+func _noise() -> FastNoiseLite:
+	var noise := FastNoiseLite.new()
+	noise.seed = 503+course.index+37*course.scenery_seed
+	noise.frequency = 0.0075
+	noise.fractal_octaves = 3
+	return noise
+
+func heightfield() -> void:
 	# Propagate heights out from the nearest strip of track. A single shared
 	# lattice spans the infield, valleys and horizon even around switchbacks.
 	var area := course.bounds.grow(285)
@@ -70,11 +77,7 @@ func _terrain() -> void:
 					height[i] = course.levels[j]
 	var mountain := course.index in Book.MOUNTAIN or (course.custom and course.height_mode>=2)
 	var ridge := 112.0 if mountain else (38.0 if course.index in [1,9,13,16] else 11.0)
-	var rock := Color("857e88") if course.index in [5,12,15,19,22,25,28,29] else ground.darkened(0.23)
-	var noise := FastNoiseLite.new()
-	noise.seed = 503+course.index+37*course.scenery_seed
-	noise.frequency = 0.0075
-	noise.fractal_octaves = 3
+	var noise := _noise()
 	for z in size.y:
 		for x in size.x:
 			var i := x+size.x*z
@@ -87,6 +90,12 @@ func _terrain() -> void:
 			var drop := 6.0 if course.index==17 else 3.5
 			if gap<course.width+14: relief = 0
 			terrain[i] = Vector3(p.x,y-drop+relief,p.y)
+
+func _terrain() -> void:
+	heightfield()
+	var noise := _noise()
+	var mountain := course.index in Book.MOUNTAIN or (course.custom and course.height_mode>=2)
+	var rock := Color("857e88") if course.index in [5,12,15,19,22,25,28,29] else ground.darkened(0.23)
 	# Chunk the mesh on the shared lattice so cockpit views can cull
 	# whole hillsides without gaps or duplicated borders.
 	const tile := 28

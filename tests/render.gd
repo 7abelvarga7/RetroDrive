@@ -89,6 +89,13 @@ func grand_prix_views() -> void:
 	var r := g.race
 	r.open(g)
 	await capture(g,"grand_prix")
+	r.drivers.show(r)
+	r.league.naming = true
+	r.league.name_edit = "ÁRON"
+	await capture(g,"driver_name")
+	r.drivers._choose(g,r)
+	r._mode(true)
+	await capture(g,"ranked_setup")
 	r._builder()
 	r.builder.key(g,r,KEY_RIGHT)
 	r.builder.key(g,r,KEY_TAB)

@@ -129,52 +129,61 @@ func _editor(h: Control,r: RefCounted,pad: bool) -> void:
 	_text(h,320,323,words("GOLD LINE   CLOSE LOOP     /     ESC OR B   CANCEL","ARANY VONAL   KÖR BEZÁRÁSA     /     ESC VAGY B   MÉGSE"),GOLD,1,true)
 
 const Pilot := preload("res://racing/pilot.gd")
-const SKILL_RECT := Rect2(133,166,175,26)
+const SKILL_RECT := Rect2(118,195,200,23)
+const BANDS := [
+	["VERY SLOW ROOKIE","LASSÚ ÚJONC"],["ROOKIE","ÚJONC"],["BEGINNER","KEZDŐ"],["LEARNER","TANULÓ"],
+	["NOVICE","ÚJ VERSENYZŐ"],["SUNDAY","HÉTVÉGI"],["LOCAL","HELYI"],["STREET","UTCAI"],
+	["AMATEUR","AMATŐR"],["SPRINT","SPRINT"],["TOURING","TÚRA"],["CLUB","KLUB"],["CLUB PLUS","KLUB PLUSZ"],
+	["REGIONAL","TERÜLETI"],["EXPERT","SZAKÉRTŐ"],["NATIONAL","ORSZÁGOS"],["SEMI PRO","FÉLPROFI"],
+	["PRO","PROFI"],["PRO PLUS","PROFI PLUSZ"],["ELITE","ELIT"],["MASTER","MESTER"],["ACE","ÁSZ"],
+	["CHAMPION","BAJNOK"],["SUPER PRO","SZUPERPROFI"],["IMPOSSIBLE","LEHETETLEN"]]
 
 static func skill_at(x: float) -> int:
 	return clampi(floori((x-SKILL_RECT.position.x)*Pilot.LEVELS/SKILL_RECT.size.x),0,Pilot.LEVELS-1)
 
 static func skill_name(level: int) -> String:
-	if level==0: return words("VERY SLOW ROOKIE","LASSÚ ÚJONC")
-	if level<4: return words("ROOKIE","ÚJONC")
-	if level<8: return words("NOVICE","KEZDŐ")
-	if level<11: return words("AMATEUR","AMATŐR")
-	if level<14: return words("CLUB","KLUB")
-	if level<17: return words("EXPERT","HALADÓ")
-	if level<20: return words("PRO","PROFI")
-	if level<23: return words("ELITE","ELIT")
-	if level==23: return words("SUPER PRO","SZUPERPROFI")
-	return words("IMPOSSIBLE","LEHETETLEN")
+	return BANDS[level/Pilot.STEPS][Language.selected]
 
-func _difficulty(h: Control,level: int,sel: bool) -> void:
+func _difficulty(h: Control,level: int,sel: bool,ranked: bool) -> void:
 	var ink := DARK if sel else GOLD
-	_text(h,220,171,"< %02d / 25   %s >"%[level+1,skill_name(level)],ink,1,true)
-	h.draw_rect(Rect2(131,181,178,11),DARK)
-	for i in Pilot.LEVELS:
+	var label := "%03d/200  %s"%[level+1,skill_name(level)]
+	_text(h,218,198,(label if ranked else "< "+label+" >"),ink,1,true)
+	h.draw_rect(Rect2(117,209,202,7),DARK)
+	for i in Pilot.BANDS:
 		var tint := MINT.lerp(GOLD,i/12.0) if i<=12 else GOLD.lerp(PINK,(i-12)/12.0)
-		var x := 134+7*i
-		h.draw_rect(Rect2(x,184,5,5),tint if i<=level else Color("484360"))
-		if i==level: h.draw_rect(Rect2(x,182,5,9),WHITE)
+		h.draw_rect(Rect2(118+8*i,210,7,5),Color("484360"))
+		var width := clampi(level-i*8+1,0,7)
+		if width>0: h.draw_rect(Rect2(118+8*i,210,width,5),tint)
+	h.draw_rect(Rect2(118+level,208,1,9),WHITE)
 
 func _hub(h: Control,r: RefCounted,pad: bool) -> void:
+	var l: RefCounted = r.league
 	var street: bool = not r.route.competition
 	var title: String = r.title()
 	var rows := [words("CIRCUIT","PÁLYA"),words("VEHICLE","JÁRMŰ"),words("RIVALS","ELLENFELEK"),
 		words("DIFFICULTY","NEHÉZSÉG"),words("LAPS","KÖRÖK"),words("ROUTE EDITOR","ÚTVONALTERV"),words("START RACE","VERSENY INDÍTÁSA"),
-		words("GARAGE","GARÁZS"),words("CIRCUIT BUILDER","PÁLYAÉPÍTŐ")]
+		words("GARAGE","GARÁZS"),words("CIRCUIT BUILDER","PÁLYAÉPÍTŐ"),words("DRIVER","VERSENYZŐ"),words("MODE","MÓD")]
+	var name: String = l.driver(l.active) if l.active else words("GUEST","VENDÉG")
+	if l.active: name += "   %d RP"%l.points()
+	if l.ranked: rows[3] = words("AUTO LEVEL","AUTO SZINT")
 	var settings := [title,r.car_title(),str(r.amount) if r.amount else words("TIME TRIAL","IDŐFUTAM"),
-		"",str(r.laps),Route.CITIES[r.town],">>>",("X" if pad else "F8")+words("   TUNE","   TUNING"),("Y" if pad else "F7")+words("   BUILD","   ÉPÍTÉS")]
+		"",str(r.laps),Route.CITIES[r.town],">>>",("X" if pad else "F8")+words("   TUNE","   TUNING"),("Y" if pad else "F7")+words("   BUILD","   ÉPÍTÉS"),
+		name,words("COMPETITIVE","RANGSOROLT") if l.ranked else words("CASUAL","SZABAD")]
+	if l.ranked:
+		settings[2] = "5   "+words("FIXED","RÖGZÍTETT")
+		settings[5] = words("CASUAL","SZABAD")
+		settings[8] = settings[5]
 	for row: int in r.MENU_ORDER.size():
 		var i: int = r.MENU_ORDER[row]
-		var y := 54+row*28
+		var y := 51+row*24
 		var sel: bool = r.selection==i
-		h.draw_rect(Rect2(18,y,308,26),MINT if sel else (Color("383154") if i>=6 else PANEL))
-		if i>=6: h.draw_rect(Rect2(18,y,3,26),GOLD if i==6 else PINK)
-		_text(h,30,y+9,rows[i],DARK if sel else WHITE)
+		h.draw_rect(Rect2(18,y,308,22),MINT if sel else (Color("383154") if i>=6 else PANEL))
+		if i>=6: h.draw_rect(Rect2(18,y,3,22),GOLD if i==6 else PINK)
+		_text(h,30,y+7,rows[i],DARK if sel else WHITE)
 		if i==3:
-			_difficulty(h,r.level,sel)
+			_difficulty(h,r.level,sel,l.ranked)
 			continue
-		_text(h,229,y+9,("< %s >"%settings[i]) if i<6 else settings[i],DARK if sel else GOLD,1,true)
+		_text(h,218,y+7,("< %s >"%settings[i]) if (i<6 or i==10) and not (l.ranked and i in [2,5]) else settings[i],DARK if sel else GOLD,1,true)
 	h.draw_rect(Rect2(338,60,283,240),PANEL)
 	_text(h,480,76,words("STREET RACE","UTCAI VERSENY") if street else (words("CUSTOM ","SAJÁT ")+title if r.route.custom else "%02d / %d   %s"%[r.choice+1,Route.NAMES.size(),title]),WHITE,1,true)
 	var tint := MINT if street else Color(Route.ACCENT[r.route.index])
@@ -201,9 +210,17 @@ func _hub(h: Control,r: RefCounted,pad: bool) -> void:
 	if r.amount==0:
 		footer += ("     RB  " if pad else "     G  ")+words("GHOST ","SZELLEM ")+(words("ON","BE") if r.ghost.enabled else words("OFF","KI"))
 	_text(h,480,291,footer,PINK,1,true)
-	var shortcuts := "LB   +10" if pad else "PGUP / PGDN   -10 / +10"
-	_text(h,172,307,shortcuts+"   "+words("CIRCUITS","PÁLYA"),GOLD,1,true)
-	_text(h,320,323,("DPAD  /  A  /  B    " if pad else words("ARROWS","NYILAK")+"  /  ENTER  /  ESC    ")+words("SETUP  /  SELECT  /  LEAVE","BEÁLLÍTÁS  /  KIVÁLASZTÁS  /  KILÉPÉS"),WHITE,1,true)
+	var guide := ("VIEW" if pad else "F2")+words("  PROFILES    ","  PROFILOK    ")+("R3" if pad else "F3")+words("  MODE    ","  MÓD    ")+("LB" if pad else "PGDN")+words("  NEXT PAGE","  KÖVETKEZŐ OLDAL")
+	if r.selection==3 and not l.ranked:
+		guide = ("LB / RB" if pad else "Q / E")+words("   STEP 8      LEFT / RIGHT   STEP 1","   8 SZINT      BAL / JOBB   1 SZINT")
+		if not pad: guide += words("     HOME / END   MIN / MAX","     HOME / END   MIN / MAX")
+	elif l.ranked:
+		guide = words("RANKED   /   5 RIVALS    QUIT OR RESTART AFTER GO COUNTS AS A LOSS","RANGSOROLT   /   5 ELLENFÉL    RAJT UTÁNI KILÉPÉS VAGY ÚJRAKEZDÉS VERESÉG")
+		_text(h,480,306,l.rank_name(l.points(),Language.selected) if l.number("races")>=5 else words("PLACEMENTS ","BESOROLÁS ")+str(l.number("races"))+"/5",MINT,1,true)
+	elif r.selection==10 and not l.active: guide = words("SIGN IN FOR RANKED RACING   /   CASUAL LEVEL IS YOUR CHOICE","RANGSOROLT FUTAMHOZ LÉPJ BE   /   SZABAD MÓDBAN TE VÁLASZTASZ SZINTET")
+	if l.warning: guide = words("PREVIOUS RACE RETIRED   /   ","ELŐZŐ FUTAM FELADVA   /   ")+"%+d RP"%l.delta
+	_text(h,320,327,guide,GOLD,1,true)
+
 
 func _engine(h: Control) -> void:
 	var road: Node = h.game.audio.road
@@ -263,6 +280,9 @@ func _corner(h: Control,r: RefCounted,s: float) -> void:
 
 func draw(h: Control,r: RefCounted) -> void:
 	var pad: bool = h.game.pad.active
+	if r.state==r.PROFILE:
+		r.drivers.draw(h,r.league,pad)
+		return
 	if r.state==r.BUILD:
 		r.builder.draw(h,pad)
 		return
@@ -295,19 +315,22 @@ func draw(h: Control,r: RefCounted) -> void:
 		var caption := words("PAUSED","SZÜNET")
 		_text(h,320,65,caption+"   "+clock(r.timer),GOLD,2,true)
 		if r.amount:
-			_text(h,320,86,words("DIFFICULTY","NEHÉZSÉG")+"  %02d / 25   %s"%[r.level+1,skill_name(r.level)],MINT,1,true)
+			_text(h,320,86,words("DIFFICULTY","NEHÉZSÉG")+"  %03d / 200   %s"%[r.level+1,skill_name(r.level)],MINT,1,true)
 		for i in order.size():
 			var row: Dictionary = order[i]
 			var who: String = r.DRIVERS[row.id] if row.id else words("YOU","TE")
 			var c := MINT if not row.id else WHITE
 			_text(h,175,105+20*i,"%d.  %s"%[i+1,who],c)
 			_text(h,392,105+20*i,clock(row.finish) if row.finish else "%d M"%maxf(0,r.route.total*r.laps-row.s),c)
+		if r.league.ranked and r.league.pending: _text(h,320,242,words("QUIT OR RESTART COUNTS AS A LOSS","KILÉPÉS VAGY ÚJRAKEZDÉS VERESÉG"),PINK,1,true)
 		_text(h,320,270,("A" if pad else "ENTER")+words("  RESUME     ","  FOLYTATÁS     ")+("Y" if pad else "R")+words("  RESTART","  ÚJRA"),GOLD,1,true)
 		_text(h,320,289,("X" if pad else "BACKSPACE")+words("  QUIT RACE","  VERSENY FELADÁSA"),WHITE,1,true)
 		return
 	r.ceremony.arrivals(h,r,order)
 	h.draw_rect(Rect2(10,9,217,30),DARK)
-	_text(h,19,20,"%d/%d   %s %d/%d    %s"%[place,order.size(),words("LAP","KÖR"),lap,r.laps,clock(r.timer)],MINT)
+	if r.draft_return.is_empty():
+		_text(h,19,20,"%d/%d   %s %d/%d    %s"%[place,order.size(),words("LAP","KÖR"),lap,r.laps,clock(r.timer)],MINT)
+	else: _text(h,19,20,words("TEST DRIVE","PRÓBAKÖR")+"   /   "+("B" if pad else "ESC")+words("  EDIT","  SZERKESZTÉS"),MINT)
 	h.draw_rect(Rect2(525,9,105,30),DARK)
 	_text(h,578,17,"%d KM/H"%roundi(h.game.riding.velocity.length()*3.6),WHITE,2,true)
 	h.draw_rect(Rect2(10,254,123,96),Color("19152ce9"))
@@ -329,7 +352,7 @@ func draw(h: Control,r: RefCounted) -> void:
 	if r.last_lap>0 and r.timer-r.lap_start<3.2:
 		h.draw_rect(Rect2(10,40,141,20),DARK)
 		_text(h,18,47,words("LAP  ","KÖR  ")+clock(r.last_lap),GOLD)
-	if r.amount==0 and r.state==r.RUN:
+	if r.amount==0 and r.state==r.RUN and r.draft_return.is_empty():
 		var margin: float = r.ghost.delta
 		if is_finite(margin):
 			var accent := MINT if margin<=0 else PINK
@@ -343,7 +366,8 @@ func draw(h: Control,r: RefCounted) -> void:
 		_text(h,320,59,tip,GOLD,2,true)
 	h.draw_rect(Rect2(176,329,288,21),DARK)
 	var keys := ("RT/LT  Y  L3  START" if pad else "W/S  R  F4  ESC")
-	_text(h,320,336,keys+words("   DRIVE RESET VIEW PAUSE","   GÁZ ÚJRA NÉZET SZÜNET"),WHITE,1,true)
+	var action := words("   DRIVE RESET VIEW PAUSE","   GÁZ ÚJRA NÉZET SZÜNET") if r.draft_return.is_empty() else words("   DRIVE RESET VIEW EDIT","   GÁZ ÚJRA NÉZET ÉPÍTŐ")
+	_text(h,320,336,keys+action,WHITE,1,true)
 
 func _region(h: Control,r: RefCounted,s: float) -> void:
 	var road: Route = r.route

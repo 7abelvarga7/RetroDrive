@@ -6,9 +6,14 @@ const Board := preload("res://racing/board.gd")
 const GARAGE := ["rally","supercar","muscle","talon","pickup","drift","coupe","hatchback","offroad","buggy","formula"]
 const DRIVERS := ["","LUNA","MATEO","SAMI","VERA","NOEL"]
 const FILE := "user://grandprix.cfg"
-enum {OFF,HUB,EDIT,GRID,RUN,PAUSE,FINISH,BUILD}
+enum {OFF,HUB,EDIT,GRID,RUN,PAUSE,FINISH,BUILD,PROFILE}
+var league := preload("res://racing/league.gd").new()
+var drivers := preload("res://racing/driver_menu.gd").new()
+var draft_return := {}
+var resets := 0
+var hit_wall := false
 var user_start := Route.NAMES.size()+Route.CITIES.size()
-const MENU_ORDER := [0,1,7,2,3,4,5,8,6]
+const MENU_ORDER := [9,10,0,1,7,2,3,4,5,8,6]
 var builder := preload("res://racing/builder.gd").new()
 var design := Route.Design.new()
 var state := OFF
@@ -52,7 +57,7 @@ var ghost := preload("res://racing/ghost.gd").new()
 var ceremony := preload("res://racing/finish.gd").new()
 
 func menu() -> bool:
-	return state in [HUB,EDIT,PAUSE,FINISH,BUILD]
+	return state in [HUB,EDIT,PAUSE,FINISH,BUILD,PROFILE]
 
 func open(g: Node) -> void:
 	g.settings.active = false
@@ -61,9 +66,7 @@ func open(g: Node) -> void:
 	g._cancel_entry()
 	g.audio.motor(false,0)
 	if not g.testing and FileAccess.file_exists(FILE): config.load(FILE)
-	var previous: Variant = config.get_value("grid","skill",level+1)
-	ghost.enabled = config.get_value("grid","ghost",true)!=false
-	if previous is int: level = clampi(previous-1,0,Pilot.LEVELS-1)
+	league.open(g,self)
 	dragging_skill = false
 	state = HUB
 	if g.stream.venue_id>=0 and choice!=g.stream.venue_id:
@@ -85,7 +88,18 @@ func title() -> String:
 		return "%02d  "%(choice-user_start+1)+Route.Design.LABELS[design.theme][Board.Language.selected]
 	return Route.NAMES[choice] if choice<Route.NAMES.size() else Route.CITIES[town]
 
+func _mode(on: bool) -> void:
+	if on and not league.active:
+		drivers.show(self,true)
+		return
+	if on and choice>=Route.NAMES.size():
+		choice = 0
+		model = GARAGE.find(Route.Book.GRID[0])
+		_preview()
+	league.switch_mode(self,on)
+
 func _builder() -> void:
+	_mode(false)
 	dragging_skill = false
 	builder.open(config,choice-user_start)
 	state = BUILD
@@ -96,6 +110,10 @@ func _garage(g: Node) -> void:
 	else: g.atelier.open(g)
 
 func _cycle(by: int) -> void:
+	if league.ranked:
+		choice = posmod(choice+by,Route.NAMES.size())
+		model = GARAGE.find(Route.Book.GRID[choice])
+		return
 	for i in user_start+Route.Design.SLOTS:
 		choice = posmod(choice+by,user_start+Route.Design.SLOTS)
 		if choice<user_start: break
@@ -108,11 +126,14 @@ func _record_key() -> String:
 	var key := version+str(choice)
 	if choice>=user_start: key = "build1-"+str(hash(design.pack()))
 	elif choice>=Route.NAMES.size(): key = str(10+choice-Route.NAMES.size())+"-"+str(hash(nodes))
+	if league.active: key = "p%d-"%league.active+key
+	if league.ranked: key = "rated-"+key
 	if shore_selected():
 		return "shore-%s-%d-%d%s"%[key,shore_build.values[0],laps,shore_build.key_suffix(false)]
 	return "gp2-%s-%d-%d-%s"%[key,model,laps,atelier.tag(GARAGE[model]) if atelier else "0"]
 
 func _preview() -> void:
+	if league.ranked: level = league.skill(choice)
 	invalid = false
 	route = Route.new()
 	if choice>=user_start:
@@ -133,7 +154,11 @@ func _best() -> void:
 	record = best if best is float and is_finite(best) and best>0 else 0.0
 
 func _persist(g: Node) -> void:
-	if not g.testing: save_error = config.save(FILE)!=OK
+	if g.testing: return
+	var tmp := FILE+".new"
+	save_error = config.save(tmp)!=OK
+	if not save_error:
+		save_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp),ProjectSettings.globalize_path(FILE))!=OK
 
 func _edit(g: Node,key: int) -> void:
 	var n := Route.cols(town)
@@ -163,17 +188,20 @@ func _edit(g: Node,key: int) -> void:
 			else: invalid = true
 
 func input(g: Node,event: InputEvent) -> void:
+	if state==PROFILE:
+		drivers.input(g,self,event)
+		return
 	if state==BUILD:
 		builder.input(g,self,event)
 		return
 	if state==HUB and (event is InputEventMouseButton or event is InputEventMouseMotion):
 		var pointer: Vector2 = g.pixels.get_mouse_position()/g.view.factor
 		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-			dragging_skill = event.pressed and Board.SKILL_RECT.has_point(pointer)
-			if event.pressed and not dragging_skill and Rect2(18,54,308,252).has_point(pointer):
-				selection = MENU_ORDER[floori((pointer.y-54)/28)]
+			dragging_skill = event.pressed and not league.ranked and Board.SKILL_RECT.has_point(pointer)
+			if event.pressed and not dragging_skill and Rect2(18,51,308,264).has_point(pointer):
+				selection = MENU_ORDER[floori((pointer.y-51)/24)]
 				var press := InputEventKey.new()
-				press.keycode = KEY_ENTER if selection in [6,7,8] or (selection==5 and pointer.x<134) else (KEY_LEFT if pointer.x<204 else KEY_RIGHT)
+				press.keycode = KEY_ENTER if selection in [6,7,8,9,10] or (selection==5 and pointer.x<134) else (KEY_LEFT if pointer.x<204 else KEY_RIGHT)
 				press.pressed = true
 				input(g,press)
 				return
@@ -206,6 +234,16 @@ func input(g: Node,event: InputEvent) -> void:
 			g.pad.quarantine()
 			g.guard_street_input()
 			g.view.sync_mouse(g)
+		elif key==KEY_F2:
+			drivers.show(self)
+		elif key==KEY_F3:
+			_mode(not league.ranked)
+		elif selection==3 and key in [KEY_Q,KEY_E,KEY_HOME,KEY_END]:
+			if not league.ranked:
+				var step := -Pilot.STEPS if key==KEY_Q else Pilot.STEPS
+				level = clampi(level+step,0,Pilot.LEVELS-1)
+				if key==KEY_HOME: level = 0
+				if key==KEY_END: level = Pilot.LEVELS-1
 		elif key in [KEY_F7,KEY_Y]:
 			_builder()
 		elif key in [KEY_PAGEUP,KEY_PAGEDOWN]:
@@ -219,7 +257,7 @@ func input(g: Node,event: InputEvent) -> void:
 			_preview()
 		elif key==KEY_G and amount==0:
 			ghost.enabled = not ghost.enabled
-			config.set_value("grid","ghost",ghost.enabled)
+			league.put("ghost",ghost.enabled)
 			_persist(g)
 		elif key in [KEY_UP,KEY_W,KEY_DOWN,KEY_S]:
 			selection = MENU_ORDER[posmod(MENU_ORDER.find(selection)+(-1 if key in [KEY_UP,KEY_W] else 1),MENU_ORDER.size())]
@@ -227,6 +265,12 @@ func input(g: Node,event: InputEvent) -> void:
 			var by := -1 if key in [KEY_LEFT,KEY_A] else 1
 			match selection:
 				0: _cycle(by)
+				9:
+					drivers.show(self)
+					return
+				10:
+					_mode(not league.ranked)
+					return
 				7:
 					if key==KEY_ENTER: _garage(g)
 					return
@@ -234,12 +278,14 @@ func input(g: Node,event: InputEvent) -> void:
 					if key==KEY_ENTER: _builder()
 					return
 				1: model = posmod(model+by,GARAGE.size()+1)
-				2: amount = posmod(amount+by,6)
+				2:
+					if not league.ranked: amount = posmod(amount+by,6)
 				3:
-					level = clampi(level+by,0,Pilot.LEVELS-1)
+					if not league.ranked: level = clampi(level+by,0,Pilot.LEVELS-1)
 					return
 				4: laps = 1+posmod(laps+by-1,5)
 				5:
+					_mode(false)
 					if key!=KEY_ENTER: town = posmod(town+by,3)
 					choice = Route.NAMES.size()+town
 			if selection in [0,5]: _preview()
@@ -248,6 +294,8 @@ func input(g: Node,event: InputEvent) -> void:
 				state = EDIT
 				cursor = nodes[-1] if nodes.size() else 0
 			elif key==KEY_ENTER and selection==6: start(g)
+	elif not draft_return.is_empty() and key==KEY_ESCAPE:
+		leave(g)
 	elif state in [GRID,RUN]:
 		if key==KEY_ESCAPE: pause(g)
 		if key in [KEY_R,KEY_Y] and state==RUN: recover()
@@ -285,10 +333,32 @@ func _lighting(g: Node,lights: Dictionary) -> void:
 	g.ink.set_shader_parameter("dive",g.motor_pool.depth/4)
 	g.daylight.water.set_shader_parameter("depth_offset",g.motor_pool.depth*1.25)
 
+# Draft runs use the normal renderer, handling and workshop. Never put
+# their route, selection, time or ghost in the player's saved slots.
+func test_draft(g: Node,track: Route,s: float) -> void:
+	if site or state!=BUILD or not track or league.ranked: return
+	draft_return = {"model":model,"amount":amount,"laps":laps,"route":route,"mode":g.view.mode}
+	route = track
+	model = GARAGE.find(Route.Book.GRID[track.index])
+	amount = 0
+	laps = 1
+	start(g)
+	var row := racers[0]
+	row.s = s
+	row.lane = 0.0
+	_pose(row)
+	row.car.sync()
+	g.pos = row.car.pos
+	g.focus = row.car.position
+	state = RUN
+	g.view._select(g,2)
+	g.follow(0)
+
 func start(g: Node) -> void:
 	if route.total<=0 or site: return
-	if config.get_value("grid","skill",0)!=level+1:
-		config.set_value("grid","skill",level+1)
+	if not league.ranked and draft_return.is_empty():
+		league.put("skill200",level+1)
+		league.put("opponents",amount)
 		_persist(g)
 	saved = {"pos":g.pos,"riding":g.riding,"cars":g.cars,"aboard":g.stream.aboard,"focus":g.focus,
 		"zoom":g.layers.zoom,"tall":g.layers.tall,"roof":g.layers.roof,"clock":g.clock,
@@ -334,6 +404,14 @@ func start(g: Node) -> void:
 			elif route.index in Route.Book.OFF_ROAD: kind = Route.Book.DIRT_GRID[i%4]
 			elif route.index in [27,29]: kind = Route.Book.GT_GRID[i%4]
 			else: kind = GARAGE[(model+i)%8]
+			# Put contenders in front even when the player chooses a slow
+			# base model and upgrades it. Use single-seaters on slicks.
+			if level>=140 and route.competition and route.index!=17:
+				if route.index in Route.Book.OFF_ROAD:
+					if i==1: kind = "rally"
+				elif GARAGE[model%GARAGE.size()]=="formula": kind = "formula"
+				elif Route.Book.GRID[route.index]!="formula" and i<=2:
+					kind = "supercar" if i==1 else "talon"
 		var car: Car = g.spawn(kind,route.at(0),0.0,i+1)
 		car.circuit = true
 		car.protected_ride = true
@@ -343,11 +421,21 @@ func start(g: Node) -> void:
 			if shore_selected(): g.arcade.garage.equip(g,car,shore_build)
 			else: g.atelier.equip(car)
 		racers.append({"car":car,"id":i})
-	ghost.prepare(self,g.testing)
+	if draft_return.is_empty(): ghost.prepare(self,g.testing)
 	_grid(g)
 	_lighting(g,site.lamps if route.city<0 else saved.lights)
 
+func _settle(g: Node,retired: bool) -> void:
+	if not league.pending: return
+	league.finish(self,retired)
+	league.warning = retired
+	_persist(g)
+
 func _grid(g: Node) -> void:
+	_settle(g,true)
+	if league.ranked: level = league.skill(choice)
+	resets = 0
+	hit_wall = false
 	ceremony.reset(g)
 	tracks.clear()
 	if feedback: feedback.clear()
@@ -359,7 +447,7 @@ func _grid(g: Node) -> void:
 	laps_done = 0
 	personal_best = false
 	route.read_bends()
-	pilot.plan(route,level)
+	pilot.plan(route,level,racers.size()>1 and racers[1].car.kind=="formula" and route.index not in Route.Book.OFF_ROAD)
 	for row in racers:
 		var i: int = row.id
 		# Back of the grid: no AI file can be trapped behind a delayed launch.
@@ -385,7 +473,10 @@ func _grid(g: Node) -> void:
 			row.car.dynamics.setup(row.car,route)
 		_pose(row)
 		row.car.sync()
-	ghost.reset(self)
+	if draft_return.is_empty(): ghost.reset(self)
+	else:
+		ghost.valid = false
+		ghost.visible = false
 	g.pos = g.riding.pos
 	g.focus = g.riding.position
 	g.follow(0)
@@ -394,6 +485,8 @@ func _grid(g: Node) -> void:
 
 func leave(g: Node) -> void:
 	if not site: return
+	_settle(g,true)
+	if league.ranked: level = league.skill(choice)
 	ceremony.reset(g)
 	g.audio.motor(false,0)
 	state = HUB
@@ -430,6 +523,15 @@ func leave(g: Node) -> void:
 	ghost.paint = null
 	_dispose(site)
 	site = null
+	if not draft_return.is_empty():
+		amount = draft_return.amount
+		laps = draft_return.laps
+		route = draft_return.route
+		model = draft_return.model
+		state = BUILD
+		g.view._select(g,draft_return.mode)
+		draft_return.clear()
+		g.follow(0)
 	g.view.sight_range(g)
 
 func _dispose(root: Node3D) -> void:
@@ -449,6 +551,7 @@ func _pose(row: Dictionary) -> void:
 	if row.car.dynamics: row.car.dynamics.seat(row.car,row.s,row.lane,0)
 
 func recover() -> void:
+	resets += 1
 	ghost.valid = false
 	tracks.vehicle = 0
 	var player := racers[0]
@@ -494,7 +597,9 @@ func _integrate(g: Node,dt: float,pad: Vector2) -> void:
 		var impact := signf(lateral)*side.dot(car.velocity)
 		if car.dynamics: impact = car.dynamics.barrier(car,s,lateral,side)
 		elif impact>0: car.velocity = car.velocity.slide(side)*0.95
-		if impact>4: g.audio.collision(impact)
+		if impact>4:
+			hit_wall = true
+			g.audio.collision(impact)
 	for row in racers:
 		if not row.id or row.finish>0: continue
 		var ahead := gap(row.s,s)
@@ -542,15 +647,21 @@ func tick(g: Node,dt: float) -> void:
 		var before := ceili(countdown)
 		countdown -= dt
 		if ceili(countdown)!=before: g.audio.play("ui",-14)
-		if countdown<=0: state = RUN
+		if countdown<=0:
+			state = RUN
+			league.warning = false
+			league.green(g,self)
 	else:
 		timer += dt
 		var line := route.total*laps
 		var before: float = racers[0].s
 		var start_s := before
 		_drive(g,dt,motion)
-		ceremony.stamp(g,racers[0],before,line,timer,dt)
-		ghost.tick(self,before,dt)
+		if draft_return.is_empty():
+			ceremony.stamp(g,racers[0],before,line,timer,dt)
+			ghost.tick(self,before,dt)
+		else:
+			racers[0].s = fposmod(racers[0].s,route.total)
 		for row in racers:
 			if not row.id: continue
 			if row.finish>0:
@@ -571,6 +682,7 @@ func tick(g: Node,dt: float) -> void:
 		if racers[0].finish>0:
 			state = FINISH
 			ceremony.begin(g,self)
+			_settle(g,false)
 			ghost.finish(self,g.testing)
 			personal_best = record==0 or timer<record
 			if personal_best:

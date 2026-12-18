@@ -114,7 +114,8 @@ static func place(rank: int) -> String:
 	return Board.words(str(rank)+("ND" if rank==2 else ("RD" if rank==3 else "TH")),str(rank)+". HELY")
 
 func _name(row: Dictionary,r: RefCounted) -> String:
-	return r.DRIVERS[row.id] if row.id else Board.words("YOU","TE")
+	if row.id: return r.DRIVERS[row.id]
+	return r.league.driver(r.league.active) if r.league.active else Board.words("YOU","TE")
 
 func _checks(h: Control,p: Vector2,columns: int,cell: int,ink: Color) -> void:
 	for i in columns:
@@ -179,7 +180,27 @@ func draw(h: Control,r: RefCounted,order: Array,pad: bool) -> void:
 	h.draw_rect(Rect2(0,322,640,38),Board.DARK)
 	_checks(h,Vector2(19,8),6,6,tint)
 	h.font.text(h,Vector2(69,10),"GRAND PRIX",Board.WHITE,2)
-	h.font.text(h,Vector2(563,13),Board.words("DIFFICULTY","NEHÉZSÉG")+"  %02d/25"%[r.level+1],Board.GOLD,1,true)
+	h.font.text(h,Vector2(551,13),Board.words("DIFFICULTY","NEHÉZSÉG")+"  %03d/200"%[r.level+1],Board.GOLD,1,true)
+	if r.league.ranked:
+		var l: RefCounted = r.league
+		var lang := Board.Language.selected
+		var raced: int = l.number("races")
+		var tier: int = l.tier(l.points())
+		var badge: String = l.rank_name(l.points(),lang) if raced>=5 else Board.words("PLACEMENT ","BESOROLÁS ")+str(raced)+"/5"
+		h.draw_rect(Rect2(17,61,285,164),Color("18172ef2"))
+		h.draw_rect(Rect2(17,61,285,4),Board.MINT)
+		var heading := Board.words("COMPETITIVE","RANGSOROLT")
+		if raced==5: heading = Board.words("RANK ASSIGNED","BESOROLVA")
+		elif raced>5 and tier>l.old_rank: heading = Board.words("PROMOTED","ELŐLÉPTETÉS")
+		elif raced>5 and tier<l.old_rank: heading = Board.words("RELEGATED","VISSZASOROLÁS")
+		h.font.text(h,Vector2(159,79),heading+"   /   "+l.driver(l.active),Board.WHITE,1,true)
+		h.font.text(h,Vector2(159,104),badge,Board.GOLD,2,true)
+		h.font.text(h,Vector2(159,134),"%d RP    %+d"%[l.points(),l.delta],Board.MINT if l.delta>=0 else Board.PINK,2,true)
+		h.draw_rect(Rect2(39,162,240,6),Board.PANEL)
+		h.draw_rect(Rect2(39,162,240*(l.points()-tier*250)/250.0,6),Board.MINT)
+		h.font.text(h,Vector2(159,181),Board.words("NEXT LEVEL   ","KÖVETKEZŐ SZINT   ")+"%d / 200"%(l.skill(r.choice)+1),Board.WHITE,1,true)
+		var note := Board.words("CLEAN FINISH","TISZTA FUTAM") if not r.hit_wall and not r.resets else Board.words("RESETS  ","VISSZAÁLLÍTÁS  ")+str(r.resets)
+		h.font.text(h,Vector2(159,203),Board.words("SAVE FAILED","SIKERTELEN MENTÉS") if r.save_error else note,Board.GOLD,1,true)
 	var x := 329+roundi(340*(1.0-smoothstep(DURATION,DURATION+0.38,t)))
 	h.draw_rect(Rect2(x,46,298,264),Color("18172ef2"))
 	h.draw_rect(Rect2(x,46,298,4),tint)
