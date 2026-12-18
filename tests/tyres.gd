@@ -77,6 +77,59 @@ func verify(t: SceneTree,g: Node) -> void:
 	c.velocity = Vector2(18,9)
 	c.dynamics.wall(c,Vector2.DOWN,9)
 	t.check(c.velocity.y<0 and c.velocity.x>14 and c.velocity.x<18,"glancing wall blow preserves tangential motion")
+	_gearbox(t)
+	_surface_tests(t,c,road)
 	var hold := c.mesh
 	c.mesh = null
 	c.free()
+
+func _gearbox(t: SceneTree) -> void:
+	for kind: String in ["formula","rally","talon","pickup"]:
+		var box := preload("res://racing/transmission.gd").new()
+		box.setup(kind,78)
+		var count := 8 if kind=="formula" else (5 if kind=="pickup" else 6)
+		var changes := 0
+		var continuous := true
+		var previous := 1
+		for i in 960:
+			var force := box.update(DT,78*i/960.0,1.0,true,0.0)
+			if box.gear>previous: changes += 1
+			if box.gear<previous or force<0 or force>1.15 or box.rpm>1.05: continuous = false
+			previous = box.gear
+		t.check(continuous and changes==count-1 and box.gear==count,"gear sequence "+kind)
+		for j in 35: box.update(DT,10,0,false,0)
+		t.check(box.gear==count,"no airborne downshift "+kind)
+		for j in 30: box.update(DT,78*box.ratios[-2]*0.89,0,true,0)
+		t.check(box.gear==count,"shift hysteresis "+kind)
+		box.update(DT,0,-1,true,0)
+		t.check(box.gear==1 and not box.shift,"reverse resets automatic "+kind)
+
+func _surface_tests(t: SceneTree,c: Car,road: Route) -> void:
+	var mud := _stop(c,road,Book.MUD)
+	var rock := _stop(c,road,Book.ROCK)
+	t.check(mud>rock+9 and mud<90,"mud and rock stop distances")
+	_rig(c,road,Book.MUD)
+	c.velocity = Vector2.ZERO
+	for frame in 30:
+		c.drive(DT,1,0,false)
+		c.tick(DT)
+		c.dynamics.seat(c,c.pos.x,c.pos.y,DT)
+	t.check(c.dynamics.spin>0.5 and c.dynamics.wheel_speed.z>c.velocity.x,"visible wheelspin on mud")
+	_rig(c,road,Book.TARMAC)
+	c.dynamics.heights += Vector4(0.06,0,0,0.06)
+	c.drive(DT,0,0,false)
+	t.check(c.dynamics.load.x>c.dynamics.load.y and c.dynamics.load.w>c.dynamics.load.z and is_equal_approx(c.dynamics.load.dot(Vector4.ONE),1.0),"diagonal support on a rut")
+	c.dynamics.contact = false
+	var airborne := c.velocity.x
+	c.drive(DT,-1,0,false)
+	t.check(absf(c.velocity.x-(airborne-airborne*airborne*0.00136*DT))<0.0001,"only air resistance during a jump")
+	var bends := PackedFloat32Array()
+	for surface: int in [Book.TARMAC,Book.WET,Book.MUD]:
+		_rig(c,road,surface)
+		for frame in 42:
+			c.drive(DT,0,0.91,false)
+			c.tick(DT)
+			c.dynamics.seat(c,c.pos.x,0,DT)
+		bends.append(Vector2.RIGHT.angle_to(c.velocity))
+	print("Rally corner deflection in radians, dry/wet/mud ",bends)
+	t.check(bends[0]>bends[1] and bends[1]>bends[2] and bends[2]>0,"less lateral grip in rain and mud")

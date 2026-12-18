@@ -102,30 +102,32 @@ In Grand Prix setup press **F8 / X**. In the main world take a car or truck and 
 
 Press **F6** or choose **Grand Prix** from Pause. On a controller press **Start**, then **X**. Use the arrows, D-pad or left stick to select a row and change its value. Choose **Start race** with **Enter** or **A**. Pick one of eleven cars or the current Shore build, one to five laps and up to five opponents. Changing circuits selects a recommended car. You can override it on the vehicle row. Choose zero for a time trial. Select **Difficulty** with left/right, the D-pad or the mouse. The 25 levels run from 1 (Very Slow Rookie) through 13 (Club) and 19 (Pro) to 25 (Impossible). Each step changes straight-line pace, acceleration, grip, corner entry, braking and steering response. Starting a race remembers the selection.
 
-In a time trial, complete a clean run to save a translucent, collision-free ghost. The next run on the same route, lap count, car and tuning shows your time difference. A negative split means you are ahead. Toggle playback with **G / RB** in setup with zero opponents. Each lap has three timed sectors. The results show your final lap against the previous ghost. Using recovery or exceeding the 30-minute recording limit leaves your saved ghost untouched. These local recordings live in separate `user://gp-*.dat` files. The extended circuits have separate records. The original times stay in the local save, and custom street loops keep their previous times and ghosts.
+In a time trial, complete a clean run to save a translucent, collision-free ghost. The next run on the same route, lap count, car and tuning shows your time difference. A negative split means you are ahead. Toggle playback with **G / RB** in setup with zero opponents. Each lap has three timed sectors. The results show your final lap against the previous ghost. Using recovery or exceeding the two-hour recording limit leaves your saved ghost untouched. These local recordings live in separate `user://gp-*.dat` files. The extended circuits have separate records. The original times stay in the local save, and custom street loops keep their previous times and ghosts.
 
 The speed display includes gear and revs. On competition circuits it also shows the road surface and grade. The setup graph shows elevation and total climb, with gold segments for tunnels. Corner chevrons indicate direction and severity. A pink braking cue estimates when to slow down from your current speed and tuning. A controller disconnect or loss of window focus pauses an active race.
 
 The finish camera follows your car in slow motion. Press **Enter / A** to skip to the live standings. Rivals still on the road keep racing. Each finish is timed within the simulation step. Press **Enter / A** on the results screen to retry or **Esc / B** to return to setup.
 
-The 20 circuits cover 84.62 km. The first ten retain their original districts, with longer straights, new sectors and changes of elevation. Red Mesa includes a gravel section. Pine Ridge climbs through two tunnels. On steep descents, leave more room to brake. Traction is shared between braking and cornering at each tyre. Ease off the brakes as you turn in, especially on snow. Use the 150, 100 and 50 metre boards on longer approaches to learn your braking points.
+The 30 Grand Prix circuits cover **281.47 km** for one lap of each course. The original 20 now span **170.35 km** together, up from 84.62 km. They have longer approaches, extra sectors and increased elevation changes. The ten motor parks in free drive retain compact practice layouts. Open Grand Prix for the full-length races.
+
+Use **Page Up / Page Down** to go back or forward ten events. **LB** cycles forward through the three pages. From Coral Promenade, tap LB twice to jump to Sapphire GP. The track preview and elevation strip share the same surface colours. Mint marks asphalt, blue marks wet pavement and earth colours mark loose surfaces. The HUD warns you before a surface change. Use the 150, 100 and 50 metre boards on longer approaches to learn your braking points.
 
 | New event | Lap | What to try |
 | --- | ---: | --- |
-| Apex International | 4.91 km | Drive the open-wheel Vortex F against a Formula grid. Save a late apex for the chicane. |
-| Copper Baja | 4.88 km | Take a 4×4 over loose gravel, sand and clay. |
-| Frostline | 3.50 km | Brake in a straight line on the snow and watch for wet pavement. |
-| Sunsea Dunes | 5.34 km | Maintain momentum in a lightweight buggy through rolling sand. |
-| Neon Quays | 4.03 km | Negotiate rain and tight dockside corners after dark. |
-| Summit Pass | 4.81 km | Climb through three tunnels, then descend into the valley. |
-| Cypress Cross | 3.50 km | Manage the transition from asphalt to loose dirt mid-lap. |
-| Marlin Speedway | 4.03 km | Use the long gearing in the muscle car and hold speed around the banked oval. |
-| Iron Pit | 4.32 km | Guide a pickup down a quarry descent and back onto asphalt. |
-| Crown Endurance | 7.15 km | Combine wet and dry sectors with high passes and two tunnels. |
+| 21 · Sapphire GP | 9.23 km | Build speed along the pit straight in the Vortex F, then link the double apex. |
+| 22 · Devil's Wash | 10.31 km | Keep your 4×4 settled as the riverbed changes from gravel to rock, sand and clay. |
+| 23 · Polar Switch | 10.55 km | Brake before turning on snow. Watch for wet patches between mountain tunnels. |
+| 24 · Bella Notte | 9.23 km | Thread a single-seater through a neon street course after dark. |
+| 25 · Blackwater | 8.89 km | Brake early for the two mud sections and accelerate as you reach firmer ground. |
+| 26 · Skyline 300 | 10.89 km | Take a Formula car over a mountain pass and through four tunnels. |
+| 27 · Twin Caldera | 12.17 km | Carry speed across sand and rock in the lightweight buggy. |
+| 28 · Breakwater GT | 11.26 km | Use the dry section between wet dockside straights to pass. |
+| 29 · Timberline | 11.28 km | Hold a pickup steady through forest switchbacks, mud and loose stone. |
+| 30 · Sunset Twelve | 17.31 km | Manage four tunnels, gravel and wet pavement on the longest lap. |
 
-The car model uses four wheel contact samples, combined tyre forces, suspension travel, weight transfer and speed-dependent downforce. The controls retain steering assistance, traction control and automatic shifts. The simulation uses a track height profile and horizontal collision boundaries. Custom city loops retain the street handling model.
+**Driving the expanded circuits.** The Vortex F uses an eight-speed sequential automatic. Road and rally cars have different six-speed gearing. Pickups and 4×4s run a five-speed box. A shift briefly cuts drive, and lifting the throttle gives stronger engine braking higher in the rev range. The audio and rev bar follow the gearbox. On descents, leave extra braking room. Each tyre shares its grip between braking and cornering, so ease off the brakes as you turn in. A wheel over the shoulder loses grip independently. Suspension and body attitude follow the road at all four wheels, including the changing crossfall of rough tracks.
 
-Run `godot --headless --path . -s tests/endurance.gd` for full-distance tests with five rivals at levels 1, 13 and 25 on all 20 circuits. The short gameplay suite also checks braking distances, steering, grip and track continuity.
+The racing model uses a track height profile and horizontal collision boundaries, with assisted steering, brake modulation and traction control. Custom city loops retain the street handling model. Full-distance checks run five rivals at levels 1, 13 and 25 on all 30 circuits with `godot --headless --path . -s tests/endurance.gd`. The short suite checks stopping and turning on different surfaces, gear sequences, wheelspin, airtime and layout continuity.
 
 **Route editor** opens the selected district. Choose Key Lento, Port Leonida or Glades with left and right. Visit at least four neighboring intersections and return to the first pin. The gold dashed line marks a valid closing link. A district keeps your last saved loop. Editing a route leaves the previous version intact until you save. Records are separate for each layout, vehicle, mechanical setup and lap count in user://grandprix.cfg.
 

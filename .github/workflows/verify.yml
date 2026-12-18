@@ -26,13 +26,13 @@ jobs:
         run: |
           godot --headless --path . --quit 2>&1 | tee .godot/start.log
           godot --headless --path . --check-only -s tests/display_benchmark.gd
-          timeout 45 godot --headless --path . -s tests/run.gd 2>&1 | tee .godot/suite.log
+          timeout 120 godot --headless --path . -s tests/run.gd 2>&1 | tee .godot/suite.log
           timeout 45 godot --headless --path . -s tests/arcade.gd 2>&1 | tee .godot/afterburn.log
           if grep -E 'ERROR|WARNING' .godot/start.log .godot/suite.log .godot/afterburn.log; then exit 1; fi
       - name: Run full-distance Grand Prix checks
         shell: bash
         run: |
-          timeout 180 godot --headless --path . -s tests/endurance.gd 2>&1 | tee .godot/endurance.log
+          timeout 450 godot --headless --path . -s tests/endurance.gd 2>&1 | tee .godot/endurance.log
           if grep -E 'ERROR|WARNING' .godot/endurance.log; then exit 1; fi
       - name: Render gameplay and story scenes in software OpenGL
         shell: bash

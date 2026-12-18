@@ -120,12 +120,15 @@ func update(game: Node,dt: float,throttle: float) -> void:
 	var wheel_speed := absf(car.forward().dot(car.velocity))
 	var gearing := float(car.tune.get("gears",1.0))*(1.46 if car.circuit else 1.0)
 	var span := maxf(3.0,car.speed_limit*gearing*(1.25 if car.mods.has("ENGINE") else 1.0)/5)
-	if car.dynamics: span = car.dynamics.top/5.0
 	var reverse := car.forward().dot(car.velocity)< -0.5
 	var target := 1 if reverse else clampi(1+int(wheel_speed/span),1,5)
 	if throttle*car.velocity.dot(car.forward())< -0.3: load_factor = 0
 	shift_lock = maxf(0,shift_lock-dt)
-	if cylinders and target!=gear and shift_lock<=0 and (target>gear or wheel_speed<(gear-1.14)*span):
+	if car.dynamics:
+		target = car.dynamics.box.select(car.forward().dot(car.velocity)) if not car.dynamics.box.shift else car.dynamics.box.gear
+		if target!=gear and cylinders and not reverse: event("gear_shift",-14,pitch)
+		gear = target
+	elif cylinders and target!=gear and shift_lock<=0 and (target>gear or wheel_speed<(gear-1.14)*span):
 		gear = target
 		shift_lock = 0.31
 		if not reverse: event("gear_shift",-14,pitch)
@@ -134,6 +137,9 @@ func update(game: Node,dt: float,throttle: float) -> void:
 		if reverse: rev = clampf(rev*1.88,0,1)
 		elif gear==1: rev = minf(wheel_speed/span,1)
 		else: rev = 0.52+0.48*clampf(wheel_speed/span-(gear-1),0,1)
+	if car.dynamics:
+		rev = car.dynamics.box.rpm
+		load_factor *= 1.0-0.66*sin(PI*car.dynamics.box.shift/car.dynamics.box.duration)
 	var desired := 780+rev*(3150 if heavy else 4890)+860*load_factor
 	RPM = lerpf(RPM,desired,1-exp(-dt*6.8))
 	startup = maxf(0,startup-dt)

@@ -75,7 +75,7 @@ func car_title() -> String:
 	return shore_build.spec[1].to_upper() if shore_selected() else Board.Language.get_text(GARAGE[model])
 
 func _record_key() -> String:
-	var key := "v3-"+str(choice) if choice<Route.NAMES.size() else str(10+choice-Route.NAMES.size())+"-"+str(hash(nodes))
+	var key := "v4-"+str(choice) if choice<Route.NAMES.size() else str(10+choice-Route.NAMES.size())+"-"+str(hash(nodes))
 	if shore_selected():
 		return "shore-%s-%d-%d%s"%[key,shore_build.values[0],laps,shore_build.key_suffix(false)]
 	return "gp2-%s-%d-%d-%s"%[key,model,laps,atelier.tag(GARAGE[model]) if atelier else "0"]
@@ -156,6 +156,15 @@ func input(g: Node,event: InputEvent) -> void:
 			g.pad.quarantine()
 			g.guard_street_input()
 			g.view.sync_mouse(g)
+		elif key in [KEY_PAGEUP,KEY_PAGEDOWN]:
+			# The three ten-event pages share the same columns. From a
+			# custom street slot return to the start or end of the tour.
+			var jump := 10 if key==KEY_PAGEDOWN else -10
+			if choice>=Route.NAMES.size(): choice = 0 if jump>0 else Route.NAMES.size()-1
+			else: choice = posmod(choice+jump,Route.NAMES.size())
+			selection = 0
+			model = GARAGE.find(Route.Book.GRID[choice])
+			_preview()
 		elif key==KEY_G and amount==0:
 			ghost.enabled = not ghost.enabled
 			config.set_value("grid","ghost",ghost.enabled)
@@ -246,7 +255,7 @@ func start(g: Node) -> void:
 	g.shake = 0
 	g.daylight.seconds = Route.HOURS[choice] if choice<Route.NAMES.size() else 936
 	g.daylight.rate = 0
-	g.weather.rain = 0.76 if choice==14 else 0.0
+	g.weather.rain = 0.76 if route.competition and route.surfaces[0]==Route.Book.WET else 0.0
 	g.weather.flash = 0
 	site = Festival.new()
 	g.scene.add_child(site)
@@ -259,9 +268,10 @@ func start(g: Node) -> void:
 	for i in amount+1:
 		var kind: String = GARAGE[model%GARAGE.size()]
 		if i:
-			if choice==10: kind = "formula"
+			if route.competition and Route.Book.GRID[choice]=="formula": kind = "formula"
 			elif choice==17: kind = "muscle"
-			elif choice in [11,12,13,16,18]: kind = ["rally","offroad","pickup","buggy"][i%4]
+			elif choice in Route.Book.OFF_ROAD: kind = Route.Book.DIRT_GRID[i%4]
+			elif choice in [27,29]: kind = Route.Book.GT_GRID[i%4]
 			else: kind = GARAGE[(model+i)%8]
 		var car: Car = g.spawn(kind,route.at(0),0.0,i+1)
 		car.circuit = true

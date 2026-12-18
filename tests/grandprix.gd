@@ -3,6 +3,9 @@ const Game := preload("res://main.gd")
 const Route := preload("res://racing/courses.gd")
 const Scene := preload("res://main.tscn")
 
+# Rally release laps in metres, before adding the latest course sectors.
+const PRIOR := [2941,3244,3663,4126,3237,4149,3984,3847,4009,4949,4914,4884,3501,5338,4027,4810,3497,4028,4323,7149]
+
 func verify(t: SceneTree,full_laps := false) -> void:
 	var g: Game = Scene.instantiate()
 	g.testing = true
@@ -58,6 +61,10 @@ func verify(t: SceneTree,full_laps := false) -> void:
 	for j in 12: t.press(g,KEY_LEFT)
 	t.check(r.level==12 and r.Board.skill_name(r.level)!="","keyboard returns to midpoint")
 	r.selection = 0
+	t.press(g,KEY_PAGEUP)
+	t.check(r.choice==20 and r.route.index==20 and r.GARAGE[r.model]=="formula","jump to Sapphire GP")
+	t.tap(g,JOY_BUTTON_LEFT_SHOULDER)
+	t.check(r.choice==0 and r.route.index==0 and r.GARAGE[r.model]=="rally","wrap event pages with LB")
 	var baseline_tag := r._record_key()
 	t.tap(g,JOY_BUTTON_X)
 	t.check(g.atelier.active and g.atelier.kind=="rally","tune selected grid car")
@@ -82,6 +89,15 @@ func verify(t: SceneTree,full_laps := false) -> void:
 		var layout := r.route
 		layouts[hash(layout.points)] = true
 		distances += layout.total
+		if i<PRIOR.size():
+			t.check(layout.total>PRIOR[i]*1.86,"expanded legacy course "+str(i))
+		else:
+			t.check(layout.total>8800,"long tour event "+str(i))
+		if i==24:
+			var warning := layout.next_surface(layout.total*0.135)
+			var repeat := layout.next_surface(layout.total*1.135)
+			t.check(warning.x>43 and warning.x<48 and warning.y==Route.Book.MUD and warning.is_equal_approx(repeat),"upcoming mud warning on consecutive laps")
+		if i==26: t.check(layout.surfaces.has(Route.Book.ROCK),"basalt section")
 		t.check(layout.total>2800 and layout.at(0).distance_to(layout.at(layout.total))<0.01 and layout.dir(0).dot(Vector2.RIGHT)>0.99,"closed grid "+str(i))
 		var continuity := true
 		for j in layout.points.size():
@@ -102,7 +118,7 @@ func verify(t: SceneTree,full_laps := false) -> void:
 		t.check(g.riding.dynamics and g.riding.dynamics.road==layout,"race owns current tyre model "+str(i))
 		if Route.Book.TUNNELS.has(i):
 			t.check(r.site.roofs.get_child_count()>0 and not r.site.roofs.visible,"cutaway roof "+str(i))
-		if i==10:
+		if Route.Book.GRID[i]=="formula":
 			t.check(r.racers.all(func(row: Dictionary) -> bool: return row.car.dynamics.formula),"single-seater field")
 		if not i:
 			t.check(g.riding.tune.engine>1 and g.riding.tune.gears>1 and is_instance_valid(g.riding.trim) and g.riding.finish>=128,"race build and paint persist")
@@ -144,8 +160,8 @@ func verify(t: SceneTree,full_laps := false) -> void:
 		t.tap(g,JOY_BUTTON_B)
 		t.check(g.pos==position and g.cars.size()==fleet and g.riding==original and g.daylight.seconds==time and original.visible,"world restored")
 	g.atelier.config.clear()
-	t.check(layouts.size()==20,"unique circuit layouts")
-	print("Grand Prix: 20 venues, ",roundi(distances)," metres, 25 difficulty settings")
+	t.check(layouts.size()==30,"unique circuit layouts")
+	print("Grand Prix: 30 venues, ",roundi(distances)," metres, 25 difficulty settings")
 	t.check(not Route.valid(0,PackedInt32Array([0,5,4,0])),"reject diagonal and repeated pins")
 	for city in 3:
 		r.town = city

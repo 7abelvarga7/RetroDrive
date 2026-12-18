@@ -14,7 +14,9 @@ const PLANTS := [
 	["royal","coconut"],["citrus","cypress"],["yucca","juniper"],["leaf","aspen"],["cypress","jacaranda"],
 	["pine","fir"],["flame","royal"],["banyan","palm"],["coconut","palm"],["juniper","yucca"],
 	["aspen","cypress"],["yucca","juniper"],["fir","pine"],["yucca","palm"],["royal","jacaranda"],
-	["pine","aspen"],["banyan","cypress"],["flame","leaf"],["juniper","yucca"],["aspen","fir"]]
+	["pine","aspen"],["banyan","cypress"],["flame","leaf"],["juniper","yucca"],["aspen","fir"],
+	["royal","cypress"],["yucca","juniper"],["pine","fir"],["jacaranda","royal"],["banyan","cypress"],
+	["aspen","pine"],["juniper","yucca"],["coconut","leaf"],["fir","aspen"],["palm","citrus"]]
 var course: Route
 var site: Node
 var mat: Material
@@ -62,9 +64,9 @@ func _terrain() -> void:
 				if dist<near[i]:
 					near[i] = dist
 					height[i] = course.levels[j]
-	var mountain := course.index in [2,5,11,12,15,18,19]
+	var mountain := course.index in Book.MOUNTAIN
 	var ridge := 112.0 if mountain else (38.0 if course.index in [1,9,13,16] else 11.0)
-	var rock := Color("857e88") if course.index in [5,12,15,19] else ground.darkened(0.23)
+	var rock := Color("857e88") if course.index in [5,12,15,19,22,25,28,29] else ground.darkened(0.23)
 	var noise := FastNoiseLite.new()
 	noise.seed = 503+course.index
 	noise.frequency = 0.0075
@@ -81,19 +83,24 @@ func _terrain() -> void:
 			var drop := 6.0 if course.index==17 else 3.5
 			if gap<course.width+14: relief = 0
 			terrain[i] = Vector3(p.x,y-drop+relief,p.y)
-	for z in size.y-1:
-		for x in size.x-1:
-			var i := x+size.x*z
-			var a := terrain[i]
-			var b := terrain[i+size.x]
-			var c := terrain[i+size.x+1]
-			var d := terrain[i+1]
-			var slope := maxf(absf(c.y-a.y),absf(b.y-d.y))
-			var color := ground.lerp(rock,smoothstep(4,17,slope)).darkened(rng.randf()*0.055)
-			if mountain and a.y>course.high+22: color = color.lerp(WHITE,0.65)
-			geo.face(a,b,c,d,color)
-	_mesh(geo,site)
-	geo = Geo.new()
+	# Chunk the mesh on the shared lattice so cockpit views can cull
+	# whole hillsides without gaps or duplicated borders.
+	const tile := 28
+	for z0 in range(0,size.y-1,tile):
+		for x0 in range(0,size.x-1,tile):
+			for z in range(z0,mini(z0+tile,size.y-1)):
+				for x in range(x0,mini(x0+tile,size.x-1)):
+					var i := x+size.x*z
+					var a := terrain[i]
+					var b := terrain[i+size.x]
+					var c := terrain[i+size.x+1]
+					var d := terrain[i+1]
+					var slope := maxf(absf(c.y-a.y),absf(b.y-d.y))
+					var color := ground.lerp(rock,smoothstep(4,17,slope)).darkened(rng.randf()*0.055)
+					if mountain and a.y>course.high+22: color = color.lerp(WHITE,0.65)
+					geo.face(a,b,c,d,color)
+			_mesh(geo,site)
+			geo = Geo.new()
 
 func _floor(p: Vector2) -> float:
 	var grid := (p-origin)/CELL
@@ -137,7 +144,7 @@ func _scenery(s: float,i: int) -> void:
 	var d := course.dir(s)
 	var id := course.index
 	var angle := d.angle()
-	var dry := id in [2,9,11,13,18]
+	var dry := id in Book.DESERT
 	site.geo = geo
 	for side: int in [-1,1]:
 		var n := course.side(s)*side
@@ -150,12 +157,15 @@ func _scenery(s: float,i: int) -> void:
 			elif id==14 and i%8==0: site.style = 0
 			elif id==19 and i%8==0: site.style = 5
 			else: site.style = Book.STYLE[id]
-			site._landmark(lot,angle)
+			if id>=20 and (i/4+side+int(side<0))%3==0:
+				_feature(lot,d,n)
+			else:
+				site._landmark(lot,angle)
 		for j in 5:
 			var at := p+n*rng.randf_range(36,102)+d*rng.randf_range(-10,10)
 			if not _reserve(at,3.8): continue
 			var point := Vector3(at.x,_floor(at)-0.25,at.y)
-			if (dry and j%2==0) or (id in [5,12,15] and j==4):
+			if (dry and j%2==0) or (id in [5,12,15,22,25,28] and j==4):
 				var size_m := rng.randf_range(1.7,5.6)
 				geo.box(point,Vector3(size_m,1.35*size_m,size_m*1.1),ground.darkened(rng.randf_range(0.14,0.37)),Basis(Vector3.UP,s),Vector2(0.51,0.76))
 				continue
@@ -187,7 +197,7 @@ func _strip(a: Vector3,b: Vector3,c: Vector3,d: Vector3,col: Color,flip: bool) -
 
 func _ribbon(i: int,a: PackedVector3Array,b: PackedVector3Array) -> void:
 	var surface := course.surfaces[i]
-	var dirt := surface in [Book.GRAVEL,Book.SAND,Book.CLAY,Book.SNOW]
+	var dirt := Book.loose(surface) or surface==Book.SNOW
 	var color := Color(Book.ROAD[surface])
 	var covered := course.tunnels[i]!=0
 	if covered: color = color.darkened(0.24)
@@ -236,7 +246,7 @@ func _bore(i: int,u: Vector3,v: Vector3,opposite: Vector3,end: Vector3,flip: boo
 		var centre := u.lerp(opposite,0.34)
 		var height := 4.5+3*sin(i*0.09)+rng.randf_range(0.0,2.4)
 		var axis := v-u
-		var rock := Color("777888") if course.index in [5,12,15,19] else ground.darkened(0.32)
+		var rock := Color("777888") if course.index in [5,12,15,19,22,25,28,29] else ground.darkened(0.32)
 		var base := Vector3(centre.x,centre.y+10.53,centre.z)
 		var span := course.width*1.72
 		var rot := Basis(Vector3.UP,-Vector2(axis.x,axis.z).angle())
@@ -348,7 +358,7 @@ func _furniture(i: int) -> void:
 			site._block(pad,3.44,6.2,1.18,5,accent,angle,0.55)
 		elif i%12==8 and absf(start)>70:
 			var q := p+n*(w+5)
-			var stone := course.index in [11,12,13,18]
+			var stone := course.index in Book.DESERT
 			for j in 3:
 				var pos := q+d*(j-1)*1.44+n*rng.randf()
 				var col := ground.darkened(0.27) if stone else Color("4a7547")
@@ -385,3 +395,105 @@ func build(parent: Node,material: Material) -> void:
 			_trees()
 	_mesh(ceiling,site.roofs)
 	site.geo = null
+
+# Trackside silhouettes, batched into their road sector. n points away
+# from the racing surface on either side. Stay inside the reserved lot.
+func _feature(p: Vector2,d: Vector2,n: Vector2) -> void:
+	var a := d.angle()
+	var glass: Color = site.GLASS
+	var timber := Color("915e48")
+	var ochre := Color("ed9942")
+	var base := Vector3(p.x,site.base_y,p.y)
+	var axis := Vector3(d.x,0,d.y)
+	var out := Vector3(n.x,0,n.y)
+	match course.index:
+		20: # Covered hospitality deck, cantilever sun shades.
+			for i in 3:
+				var y := 1.65+i*3.3
+				site._block(p,y,11.4,3.3,6.8,WHITE,a)
+				site._block(p-n*3.42,y+0.29,11.5,2.1,0.22,glass,a)
+				site._block(p-n*0.9,y+1.6,12.4,0.26,9.3,accent,a)
+				for k in 6:
+					site._block(p+d*(k-2.5)*1.95-n*4.68,y,0.19,3.3,0.19,WHITE,a)
+		21: # Desert pumpjack with walking beam and counterweight.
+			for k: int in [-1,1]:
+				for side: int in [-1,1]:
+					geo.beam(base+axis*2*k+out*side*1.35,base+Vector3.UP*5.7+out*side,0.28,STEEL)
+			var tip := base+axis*5.2+Vector3.UP*6.8
+			var pivot := base-axis*4+Vector3.UP*5.2
+			geo.beam(tip,pivot,0.57,ochre)
+			geo.beam(tip-Vector3.UP*1.4,base+axis*5.2,0.12,STEEL)
+			geo.beam(pivot,base-axis*3.6+Vector3.UP*1.8,0.36,STEEL)
+			site._block(p+d*5.2,6.49,1.3,2.6,1.2,ochre,a,0.53)
+			site._block(p-d*4,1.3,3.4,2.6,3,accent,a)
+		22: # Mountain rescue post with striped snow poles.
+			site._block(p,2,9,4,6,Color("c94246"),a)
+			site._block(p,4.84,10.6,2.02,7.4,WHITE,a,0.32)
+			site._block(p-n*3.06,2.2,0.57,2.1,0.2,WHITE,a)
+			site._block(p-n*3.06,2.2,2.1,0.57,0.21,WHITE,a)
+			for k: int in [-1,1]:
+				site._block(p+d*3*k,2.24,2.4,1.51,6.15,glass,a)
+				for stripe in 6:
+					site._block(p+d*5.45*k-n*3.7,0.4+stripe*0.8,0.18,0.8,0.18,WHITE if stripe%2 else accent,a)
+		23: # Neon theatre, tiered parapet and marquee.
+			var floors := rng.randi_range(2,5)
+			site._block(p,2*floors,11,4*floors,7.9,Color("654061"),a)
+			for i in floors:
+				site._block(p,2+i*4,11.1,2.1,8,glass,a)
+				site._block(p,3.2+i*4,11.3,0.17,8.1,LIGHT,a)
+			for k in 3: site._block(p-n*3,4*floors+k*0.72,10-k*2,0.8,2.3,accent,a)
+			site._block(p-n*4.9,3.1,11,1.3,3.1,accent,a)
+			site._block(p-n*4.9,3.1,11.13,0.67,3.18,LIGHT,a)
+		24: # Stilt lodges and timber jetties.
+			for k: int in [-1,1]:
+				for j: int in [-1,1]:
+					site._block(p+d*k*4+n*j*2.7,1.3,0.45,3,0.45,timber,a)
+			site._block(p-n,2.8,10,0.37,8.8,timber,a)
+			site._block(p,4.4,8.6,2.9,5.3,accent.lerp(timber,0.6),a)
+			site._block(p,6.5,9.4,1.7,6.1,STEEL,a,0.5)
+			site._block(p,4.64,8.65,0.92,5.4,glass,a)
+			for k in 6:
+				site._block(p-n*(4.1+k*0.46),2.45-k*0.44,2.3,0.4,0.49,timber,a)
+		25: # High-altitude radar domes.
+			site._block(p,3.75,7.1,7.5,7.1,STEEL,a,0.75)
+			site._block(p,7.65,8.8,0.47,8.8,accent,a)
+			for j in 4:
+				var width := 7.6-j*1.32
+				site._block(p,8.65+j*1.39,width,1.5,width,WHITE,a+j*0.15,1.0-1.11/width)
+			site._block(p+d*4.1,10.65,0.14,6,0.14,STEEL)
+			site._block(p+d*4.1,13.7,0.38,0.35,0.38,LIGHT)
+		26: # Basalt needles with distinct bands of volcanic rock.
+			for k in 4:
+				var tip := rng.randf_range(4,17)
+				var q := p+d*(k-1.5)*2.65+n*rng.randf_range(-2.2,2.2)
+				site._block(q,tip/2,4.1,tip,4.5,Color("53404d"),a+k,0.62)
+				site._block(q,tip+0.22,2.65,0.47,2.9,Color("c27653"),a+k)
+				site._block(q,tip+1.1,2.68,1.4,2.9,Color("755468"),a+k,0.63)
+		27: # Port gantry with a suspended container.
+			for k: int in [-1,1]:
+				site._block(p+d*5*k,6,0.9,12,4,ochre,a)
+				geo.beam(base+axis*5*k-out*1.9,base+axis*5*k+out*1.9+Vector3.UP*11,0.42,STEEL)
+			site._block(p,12,13,1.3,4.1,ochre,a)
+			site._block(p+d*4,11,2,2,4.6,glass,a)
+			for k: int in [-1,1]: site._block(p+d*2.9*k,9.3,0.13,4.2,0.13,STEEL)
+			site._block(p,6.1,7.7,2.4,2.65,accent,a)
+			for k in 9: site._block(p+d*(k-4)*0.82,6.1,0.13,2.35,2.74,accent.darkened(0.26),a)
+		28: # Cordwood stacks and a timber lookout.
+			for k: int in [-1,1]:
+				for j: int in [-1,1]:
+					var anchor := base+axis*2.4*k+out*2.4*j
+					geo.beam(anchor,anchor+Vector3.UP*10,0.44,timber)
+					geo.beam(anchor,anchor-axis*4.8*k+Vector3.UP*9,0.26,timber)
+			site._block(p,10,6.7,0.52,6.7,timber,a)
+			site._block(p,11.56,5.6,2.65,5.6,glass,a)
+			site._block(p,13.52,6.8,1.65,6.8,accent,a,0.45)
+			for j in 3:
+				for k in 4-j:
+					site._block(p-n*(3.25+j*0.4+k*0.87),0.42+j*0.81,10,0.79,0.79,timber.lightened(k*0.07),a)
+		29: # Headland beacons on the marathon loop.
+			var height := rng.randf_range(14,22)
+			for k in 4:
+				site._block(p,(k+0.5)*height/4,6.0-0.64*k,height/4,6.0-0.64*k,WHITE if k%2 else accent,a,0.89)
+			site._block(p,height,6,0.45,6,STEEL,a)
+			site._block(p,height+1.48,3.3,2.54,3.3,LIGHT,a)
+			site._block(p,height+3.32,5,1.41,5,STEEL,a,0.31)

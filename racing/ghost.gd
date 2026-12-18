@@ -2,7 +2,7 @@ extends RefCounted
 # Only a mesh replays the solo lap. No collision, AI, lights or fleet entry.
 const Car := preload("res://simulation/car.gd")
 const INTERVAL := 1.0/15
-const MAX_SAMPLES := 27001
+const MAX_SAMPLES := 108001 # Two hours at 15 Hz for multi-lap endurance races.
 const STRIDE := 7 # time, distance, X, Z, heading, wheel travel, rack
 const FORMAT := 1
 var enabled := true

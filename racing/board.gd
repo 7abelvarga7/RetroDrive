@@ -29,10 +29,21 @@ func _chart(h: Control,r: RefCounted,rect: Rect2,large: bool) -> void:
 	var scale := minf(fit.x,fit.y)
 	var origin := rect.get_center()-track.bounds.get_center()*scale
 	var line := PackedVector2Array()
-	for i in range(0,track.points.size(),3 if large else 6): line.append(origin+track.points[i]*scale)
+	# Keep points closer than two screen pixels on long courses. Colour
+	# mixed sections to match the elevation strip and the road surface.
+	var spacing := maxi(1,floori(1.75/(scale*track.step)))
+	var colors := PackedColorArray()
+	for i in range(0,track.points.size(),spacing):
+		line.append(origin+track.points[i]*scale)
+		if track.competition:
+			var surface := track.surfaces[i]
+			colors.append(_surface_color(surface))
 	line.append(line[0])
 	h.draw_polyline(line,DARK,9 if large else 5)
-	h.draw_polyline(line,MINT,4 if large else 2)
+	if colors.is_empty(): h.draw_polyline(line,MINT,4 if large else 2)
+	else:
+		colors.append(colors[0])
+		h.draw_polyline_colors(line,colors,4 if large else 2)
 	if large:
 		h.draw_circle(line[0],6,DARK)
 		h.draw_circle(line[0],4,GOLD)
@@ -51,6 +62,11 @@ func _chart(h: Control,r: RefCounted,rect: Rect2,large: bool) -> void:
 			var dot: Vector2 = origin+row.car.pos*scale
 			h.draw_circle(dot,4.5,DARK)
 			h.draw_circle(dot,3 if i else 4,PINK if i else GOLD)
+
+func _surface_color(surface: int) -> Color:
+	if surface==Route.Book.TARMAC: return MINT
+	if surface==Route.Book.WET: return Color("698cff")
+	return Color(Route.Book.ROAD[surface]).lightened(0.35)
 
 func _grid(h: Control,area: Rect2,accent: Color) -> void:
 	for i in 12:
@@ -162,7 +178,7 @@ func _hub(h: Control,r: RefCounted,pad: bool) -> void:
 		for k in 124:
 			var index := k*track.levels.size()/124
 			var rise := 3+roundi(19*(track.levels[index]-track.low)/maxf(1,track.high-track.low))
-			var shade := Color(Route.Book.ROAD[track.surfaces[index]]).lightened(0.35)
+			var shade := _surface_color(track.surfaces[index])
 			h.draw_rect(Rect2(355+k*2,226-rise,2,rise),shade)
 			h.draw_rect(Rect2(355+k*2,226-rise,2,2),GOLD if track.tunnels[index] else tint)
 		_text(h,480,233,"%s   /   +%d M"%[Route.Book.CLASS[r.choice][Language.selected],track.climb],WHITE,1,true)
@@ -175,6 +191,8 @@ func _hub(h: Control,r: RefCounted,pad: bool) -> void:
 	if r.amount==0:
 		footer += ("     RB  " if pad else "     G  ")+words("GHOST ","SZELLEM ")+(words("ON","BE") if r.ghost.enabled else words("OFF","KI"))
 	_text(h,480,291,footer,PINK,1,true)
+	var shortcuts := "LB   +10" if pad else "PGUP / PGDN   -10 / +10"
+	_text(h,172,307,shortcuts+"   "+words("CIRCUITS","PÁLYA"),GOLD,1,true)
 	_text(h,320,323,("DPAD  /  A  /  B    " if pad else words("ARROWS","NYILAK")+"  /  ENTER  /  ESC    ")+words("SETUP  /  SELECT  /  LEAVE","BEÁLLÍTÁS  /  KIVÁLASZTÁS  /  KILÉPÉS"),WHITE,1,true)
 
 func _engine(h: Control) -> void:
@@ -190,6 +208,7 @@ func _engine(h: Control) -> void:
 		var name: String = Route.Book.SURFACE[d.surface][Language.selected]
 		_text(h,577,55,"%s  %+.0f%%"%[name,d.grade*100],MINT if d.contact else GOLD,1,true)
 	var fill := clampi(roundi((road.RPM-780)/460),0,12)
+	if car.dynamics: fill = clampi(roundi(car.dynamics.box.rpm*12),0,12)
 	for i in 12:
 		var color := MINT if i<8 else (GOLD if i<10 else PINK)
 		h.draw_rect(Rect2(544+i*6.6,42,5,5),color if i<fill else Color("423f56"))
@@ -271,6 +290,13 @@ func draw(h: Control,r: RefCounted) -> void:
 	_chart(h,r,Rect2(21,264,101,76),false)
 	var s: float = r.racers[0].s
 	_engine(h)
+	if r.route.competition and r.state==r.RUN:
+		var change: Vector2 = r.route.next_surface(s)
+		if change.x<clampf(r.racers[0].speed*4.5,50,260) and change.x<r.route.total*r.laps-s:
+			var surface := int(change.y)
+			var label: String = Route.Book.SURFACE[surface][Language.selected]
+			h.draw_rect(Rect2(525,68,105,14),DARK)
+			_text(h,577,70,"> %s %d M"%[label,ceili(change.x)],_surface_color(surface),1,true)
 	var tip := words("WRONG WAY","ROSSZ IRÁNY") if h.game.riding.forward().dot(r.route.dir(s))<0 else ""
 	if r.state==r.GRID: tip = str(ceili(r.countdown))
 	elif r.timer<0.82: tip = words("GO!","RAJT!")

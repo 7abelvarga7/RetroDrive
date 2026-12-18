@@ -41,8 +41,12 @@ var crossfall := 0.0
 var power := 0.0
 var top := 0.0
 var max_brake := 0.0
-var gear := 1
-var shift_time := 0.0
+var box := preload("res://racing/transmission.gd").new()
+var wheel_slip := Vector4.ZERO
+var wheel_speed := Vector4.ZERO
+var spin := 0.0
+var loose := false
+var rolling := 0.0
 var steer_ratio := 1.0
 var grip := 1.0
 var damping := 1.0
@@ -82,14 +86,15 @@ func setup(c: Node,track: Course) -> void:
 		top *= 1.65
 		power *= 1.53
 		aero = 0.00115
+	box.setup(c.kind,top)
 	max_brake = (26.5 if formula else 15.5)*float(c.tune.get("brakes",1.0))
 	steer_ratio = float(spec.steer)*float(c.tune.get("steer",1.0))
 	grip = float(c.tune.get("grip",1.0))
 	damping = float(c.tune.get("damper",1.0))
 
 func coefficient(kind: int) -> float:
-	var loose := kind in [Book.SAND,Book.GRAVEL,Book.SNOW,Book.CLAY]
-	var tyre := (1.18 if dirt else (0.58 if formula else 0.83)) if loose else rubber
+	var unpaved := Book.loose(kind) or kind==Book.SNOW
+	var tyre := (1.18 if dirt else (0.58 if formula else 0.83)) if unpaved else rubber
 	return Book.MU[kind]*tyre*grip
 
 # Contact plane from the actual heading, including driving backwards or sideways.
@@ -98,6 +103,8 @@ func seat(c: Node,s: float,x: float,dt: float) -> void:
 	lane = x
 	var centre := road.station(s)
 	surface = road.surfaces[centre]
+	loose = Book.loose(surface) or surface==Book.SNOW
+	rolling = 0
 	var forward: Vector2 = c.forward()
 	var along := road.dir(s)
 	var f := forward.dot(along)
@@ -113,6 +120,7 @@ func seat(c: Node,s: float,x: float,dt: float) -> void:
 		heights[i] = road.road(dist,across)
 		var edge := smoothstep(road.width-1.55,road.width-0.32,absf(across))
 		traction[i] = coefficient(material)*(1-0.36*edge)
+		rolling += 0.25*(Book.DRAG[material]+0.62*edge)
 		floor_y += heights[i]*0.25
 	grade = (heights.x+heights.y-heights.z-heights.w)/(4*axle)
 	crossfall = (heights.x+heights.z-heights.y-heights.w)/(4*half_track)
@@ -147,16 +155,23 @@ func seat(c: Node,s: float,x: float,dt: float) -> void:
 			lift_rate = maxf(lift_rate,minf(road_rate,7.5))
 		var t := 1.0-exp(-dt*16*damping)
 		var flex := float(c.tune.get("roll",1.0))*cg
-		pitch = lerpf(pitch,-atan(grade)-clampf(surge*0.003*flex,-0.032,0.026),t)
-		roll = lerpf(roll,-atan(crossfall)+clampf(sway*0.005*flex,-0.046,0.046),t)
+		if contact:
+			pitch = lerpf(pitch,-atan(grade)-clampf(surge*0.003*flex,-0.032,0.026),t)
+			roll = lerpf(roll,-atan(crossfall)+clampf(sway*0.005*flex,-0.046,0.046),t)
+		else:
+			pitch = move_toward(pitch,0.09,dt*0.14)
 		for i in 4:
 			var z := axle if i<2 else -axle
 			var side := half_track if i%2==0 else -half_track
 			suspension[i] = clampf(heights[i]-ride+0.009+z*sin(pitch)+side*sin(roll),-travel,travel)
 			var ground_speed := (speed-side*yaw_rate)*cos(locks[i])
 			ground_speed += (c.velocity.dot(-forward.orthogonal())+z*yaw_rate)*sin(locks[i])
-			if i>1: ground_speed *= 1-c.slide_weight*0.94
-			rotation[i] = fposmod(rotation[i]+dt*ground_speed/radii[i],TAU)
+			if contact:
+				wheel_speed[i] = ground_speed+wheel_slip[i]
+			else:
+				wheel_speed[i] = move_toward(wheel_speed[i],0,dt*(12.0 if c.brakes else 0.45))
+			if i>1: wheel_speed[i] *= 1-c.slide_weight*0.94
+			rotation[i] = fposmod(rotation[i]+dt*wheel_speed[i]/radii[i],TAU)
 	last_floor = target
 	last_velocity = c.velocity
 	incline = forward*grade-forward.orthogonal()*crossfall
@@ -198,23 +213,24 @@ func drive(c: Node,dt: float,pedal: float,steer: float,drift: bool) -> void:
 	c.slide_weight = move_toward(c.slide_weight,float(drift),dt*8.0)
 	var braking := v*pedal<0 and absf(pedal)>0.01
 	c.brakes = braking or drift
-	var cap := top if pedal>=0 else minf(13,top*0.34)
-	# Use the same five gear intervals as engine audio. Hysteresis prevents
-	# repeated shifts when riding the limiter or braking through a corner.
-	shift_time = maxf(0,shift_time-dt)
-	var span := top/5.0
-	var target_gear := clampi(1+int(maxf(v,0)/span),1,5)
-	if not shift_time and (target_gear>gear or (target_gear<gear and v<(gear-1.14)*span)):
-		shift_time = 0.055 if formula else 0.135
-		gear = target_gear
-	var torque := 0.32 if shift_time>0 else 1.0
-	var drive_force := torque*power*pedal*minf(1,21.0/maxf(1,speed))*clampf((cap-speed)/4,0,1)
+	var drive_force := power*box.update(dt,v,pedal,contact,spin)
 	if braking: drive_force = -signf(v)*max_brake*absf(pedal)
-	elif pedal<0: drive_force *= 0.54
 	var grip_load := G+aero*speed*speed
-	var front := clampf(0.52-surge*cg/(wheelbase*G),0.25,0.77)
-	var outer := clampf(0.5-sway*cg/(2*half_track*G),0.16,0.84)
+	# A wing loads the contact patches as speed builds. Stiffness grows
+	# sublinearly, so the tyres can use that load without enormous slip.
+	var rigidity := sqrt(grip_load/G)
+	# Aerodynamic load acts at the floor. Mechanical weight transfer acts
+	# through the centre of mass. A diagonal bump twists the contact plane
+	# and takes load from the two opposing hubs without creating extra grip.
+	var front := clampf(0.52-surge*cg/(wheelbase*grip_load),0.25,0.77)
+	var outer := clampf(0.5-sway*cg/(2*half_track*grip_load),0.16,0.84)
 	load = Vector4(front*outer,front*(1-outer),(1-front)*outer,(1-front)*(1-outer))
+	var twist := (heights.x-heights.y-heights.z+heights.w)*0.043/travel
+	twist = clampf(twist,-minf(load.x,load.w),minf(load.y,load.z))
+	load += Vector4(twist,-twist,-twist,twist)
+	var bias := clampf(0.48*front+0.52*(0.565 if formula else 0.63),0.53,0.73)
+	var share := bias if braking else front_drive
+	var excess := 0.0
 	var rear_grip: float = 1.0-0.72*c.slide_weight
 	var forward_force := 0.0
 	var side_force := 0.0
@@ -231,25 +247,36 @@ func drive(c: Node,dt: float,pedal: float,steer: float,drift: bool) -> void:
 		var lateral := vy*cs-vx*sn
 		var longitudinal := vx*cs+vy*sn
 		var slip_angle := atan2(lateral,maxf(absf(longitudinal),8.0))
-		var capacity := grip_load*normal*traction[i]*load[i] if contact else 0.0
-		var share := (0.62 if braking else front_drive)
+		var sensitivity := clampf(1.0-(load[i]*4.0-1)*0.078,0.9,1.08)
+		var capacity := grip_load*normal*traction[i]*load[i]*sensitivity if contact else 0.0
 		var fx := drive_force*(share if i<2 else 1-share)*0.5
 		if i>=2 and drift: fx = -signf(v)*minf(speed*5.0,capacity*0.87)
-		var fy := -slip_angle*load[i]*(112.0 if i<2 else 128.0*rear_grip)
-		# Combined friction circle. Braking and turning share each tyre's load.
+		# Progressive shoulder and breakaway. A loose surface needs a
+		# larger slip angle to build lateral force than a slick on asphalt.
+		var stiffness := (132.0 if i<2 else 151.0*rear_grip)*clampf(traction[i],0.56,1.54)
+		var demand_y := -slip_angle*load[i]*stiffness*rigidity
+		var ratio := demand_y/maxf(0.0001,capacity)
+		var fy := capacity*sin(1.44*atan(ratio/1.44))
+		# Brake modulation and traction control share a friction circle
+		# with the cornering force. Each tyre has its own residual slip.
+		var request := fx
 		if not drift:
-			# ABS and traction control reserve lateral force on a loaded tyre.
 			var reserve := minf(absf(fy),capacity*0.94)
 			var remaining := sqrt(maxf(0,capacity*capacity-reserve*reserve))
 			fx = clampf(fx,-remaining,remaining)
 		var demand := sqrt(fx*fx+fy*fy)
 		var limit := minf(1,capacity/maxf(0.0001,demand))
-		slip = maxf(slip,1.0-limit)
+		var loss := (request-fx*limit)/maxf(0.05,absf(request))
+		var tread := loss*(minf(speed*0.13,3.8) if braking else (4.4 if loose else 2.2))
+		wheel_slip[i] = lerpf(wheel_slip[i],tread,1-exp(-dt*22))
+		excess += absf(wheel_slip[i])*(front_drive if i<2 else 1-front_drive)*0.5
+		slip = maxf(slip,maxf(absf(loss),smoothstep(1.42,4,absf(ratio))))
 		var along := (fx*cs-fy*sn)*limit
 		var across := (fy*cs+fx*sn)*limit
 		forward_force += along
 		side_force += across
 		moment += z*across-side*along
+	spin = excess
 	var drag := (0.00115 if formula else 0.00136)*v*speed
 	var grade_force := G*grade/sqrt(1+grade*grade)
 	var ax := forward_force-drag-(grade_force if contact else 0.0)
@@ -257,7 +284,8 @@ func drive(c: Node,dt: float,pedal: float,steer: float,drift: bool) -> void:
 	surge = lerpf(surge,forward_force,1.0-exp(-12*dt))
 	sway = lerpf(sway,side_force,1.0-exp(-12*dt))
 	var next := v+ax*dt
-	next = move_toward(next,0,Book.DRAG[surface]*dt+(0.72*dt if absf(pedal)<0.02 else 0.0))
+	if contact:
+		next = move_toward(next,0,dt*(rolling+(box.engine_brake if absf(pedal)<0.02 else 0.0)))
 	if braking and next*v<0: next = 0
 	var across := u+ay*dt
 	if drift and contact and absf(pedal)<0.02 and speed<0.7:

@@ -1,21 +1,33 @@
 extends RefCounted
 # Entries 0..9 extend the original club loops. All positions are in metres.
-enum {TARMAC, GRAVEL, SAND, WET, SNOW, CLAY}
-const SURFACE := [["ASPHALT","ASZFALT"],["GRAVEL","MURVA"],["SAND","HOMOK"],["WET","VIZES"],["SNOW","HÓ"],["CLAY","AGYAG"]]
-const MU := [1.32,0.83,0.64,0.92,0.56,0.77]
-const DRAG := [0.14,0.46,1.31,0.22,0.51,0.73]
-const ROAD := ["525265","af906c","dca65e","424961","bed7df","a65640"]
-const STYLE := [0,1,2,3,4,5,6,7,8,9,3,2,5,9,6,5,1,8,2,4]
+enum {TARMAC, GRAVEL, SAND, WET, SNOW, CLAY, MUD, ROCK}
+const SURFACE := [["ASPHALT","ASZFALT"],["GRAVEL","MURVA"],["SAND","HOMOK"],["WET","VIZES"],["SNOW","HÓ"],["CLAY","AGYAG"],["MUD","SÁR"],["ROCK","KŐ"]]
+const MU := [1.32,0.83,0.64,0.92,0.56,0.77,0.52,0.87]
+const DRAG := [0.14,0.46,1.31,0.22,0.51,0.73,1.08,0.61]
+const ROAD := ["525265","af906c","dca65e","424961","bed7df","a65640","754c38","827678"]
+const STYLE := [0,1,2,3,4,5,6,7,8,9,3,2,5,9,6,5,1,8,2,4,0,2,5,4,1,3,2,6,5,8]
 const GRID := ["rally","rally","rally","talon","coupe","rally","muscle","drift","supercar","talon",
-	"formula","offroad","rally","buggy","coupe","rally","offroad","muscle","pickup","supercar"]
+	"formula","offroad","rally","buggy","coupe","rally","offroad","muscle","pickup","supercar",
+	"formula","offroad","rally","formula","offroad","formula","buggy","supercar","pickup","talon"]
+const DIRT_GRID := ["rally","offroad","pickup","buggy"]
+const GT_GRID := ["talon","supercar","coupe","rally"]
+const OFF_ROAD := [11,12,13,16,18,21,22,24,26,28]
+const MOUNTAIN := [2,5,11,12,15,18,19,21,22,25,26,28,29]
+const DESERT := [2,9,11,13,18,21,26]
+
+static func loose(surface_id: int) -> bool:
+	return surface_id in [GRAVEL,SAND,CLAY,MUD,ROCK]
 const CLASS := [
 	["COASTAL GT","PARTI GT"],["VINEYARD CUP","SZŐLŐKUPA"],["CANYON RUN","KANYON"],["AIRFIELD","REPTÉR"],
 	["OLD TOWN","ÓVÁROS"],["ALPINE GP","HEGYI GP"],["DOCK SPRINT","KIKÖTŐ"],["NIGHT CUP","ÉJSZAKAI KUPA"],
 	["LAGOON GT","LAGÚNA GT"],["RIDGE RUN","HEGYGERINC"],["FORMULA","FORMULA"],["BAJA 4X4","BAJA 4X4"],
 	["SNOW RALLY","HÓRALI"],["DUNE RAID","DŰNERALI"],["RAIN GT","ESŐS GT"],["HILLCLIMB","HEGYIVERSENY"],
-	["RALLYCROSS","RALIKROSSZ"],["BANKED OVAL","DÖNTÖTT OVÁL"],["QUARRY TRUCK","BÁNYAKUPA"],["ENDURANCE","HOSSZÚTÁV"]]
-const WIDTH := [8.6,7.8,7.6,9.4,6.8,7.1,8.0,7.7,8.2,8.0,9.8,8.2,7.1,9.4,8.1,6.8,8.8,12.4,9.1,9.2]
-const TURN := [88,81,73,104,57,62,69,76,80,89,101,77,68,99,67,61,65,194,75,92]
+	["RALLYCROSS","RALIKROSSZ"],["BANKED OVAL","DÖNTÖTT OVÁL"],["QUARRY TRUCK","BÁNYAKUPA"],["ENDURANCE","HOSSZÚTÁV"],
+	["FORMULA GP","FORMULA GP"],["DESERT 4X4","SIVATAG 4X4"],["ICE RALLY","JÉGRALI"],
+	["NIGHT FORMULA","ÉJSZAKAI FORMULA"],["MUD CROSS","SÁRRALI"],["ALPINE FORMULA","ALPESI FORMULA"],
+	["BUGGY RAID","BUGGY RALI"],["STORM GT","VIHAR GT"],["FOREST TRUCK","ERDEI KUPA"],["MARATHON","MARATON"]]
+const WIDTH := [8.6,7.8,7.6,9.4,6.8,7.1,8.0,7.7,8.2,8.0,9.8,8.2,7.1,9.4,8.1,6.8,8.8,12.4,9.1,9.2,10.8,9.3,7.8,8.0,9.1,10.2,9.5,8.7,8.6,9.7]
+const TURN := [88,81,73,104,57,62,69,76,80,89,101,77,68,99,67,61,65,194,75,92,155,94,83,78,101,178,132,113,91,144]
 const SCALE := [2.28,1.95,1.94,2.22,1.84,2.02,1.88,2.05,1.89,1.91]
 # Outbound detours inserted on the start straight, before the old sector.
 const EXT := [
@@ -52,7 +64,17 @@ const HEIGHTS := [
 	[0,34,72,95,54,24,-6,13,33,12,0],[0,15,7,30,10,-7,14,38,9,20,0],
 	[0,2,6,1,9,2,0,1,7,3,0],[0,45,97,145,180,167,109,51,6,-23,0],
 	[0,15,10,6,-5,9,23,5,3,10,0],[0,1,3,2,1,0,1,3,2,1,0],
-	[0,28,58,18,-16,-54,-34,-62,-23,5,0],[0,35,66,34,-8,40,87,132,100,38,0]]
+	[0,28,58,18,-16,-54,-34,-62,-23,5,0],[0,35,66,34,-8,40,87,132,100,38,0],
+	[0,12,25,17,5,14,39,47,19,4,0],
+	[0,29,100,152,88,15,-52,-12,62,18,0],
+	[0,76,151,226,268,221,143,58,-16,11,0],
+	[0,7,9,31,16,8,-7,11,23,2,0],
+	[0,2,13,21,14,3,-8,18,27,6,0],
+	[0,60,159,257,339,282,194,71,35,-12,0],
+	[0,45,-64,40,161,46,-46,-95,-33,64,0],
+	[0,9,35,3,16,29,61,44,21,9,0],
+	[0,77,137,69,-46,3,94,179,128,47,0],
+	[0,37,106,228,275,204,62,-8,28,131,75,-6,0]]
 # Start fractions for each material. The same schedule drives visuals and tyres.
 const SECTORS := {
 	2:[0,TARMAC,0.52,GRAVEL,0.69,TARMAC],
@@ -60,9 +82,20 @@ const SECTORS := {
 	12:[0,SNOW,0.21,GRAVEL,0.32,SNOW,0.67,WET,0.81,SNOW],
 	13:[0,SAND,0.36,GRAVEL,0.46,SAND,0.83,CLAY,0.93,SAND],
 	14:[0,WET],16:[0,TARMAC,0.15,CLAY,0.36,GRAVEL,0.54,TARMAC,0.69,CLAY,0.88,TARMAC],
-	18:[0,GRAVEL,0.33,CLAY,0.60,GRAVEL,0.81,TARMAC],19:[0,TARMAC,0.33,WET,0.48,TARMAC]}
+	18:[0,GRAVEL,0.33,CLAY,0.60,GRAVEL,0.81,TARMAC],19:[0,TARMAC,0.33,WET,0.48,TARMAC],
+	21:[0,GRAVEL,0.18,ROCK,0.31,SAND,0.48,GRAVEL,0.63,CLAY,0.83,SAND,0.94,GRAVEL],
+	22:[0,SNOW,0.28,GRAVEL,0.35,SNOW,0.75,WET,0.89,SNOW],
+	24:[0,CLAY,0.14,MUD,0.22,TARMAC,0.35,GRAVEL,0.48,MUD,0.63,CLAY,0.78,TARMAC,0.93,CLAY],
+	26:[0,SAND,0.17,ROCK,0.29,GRAVEL,0.41,SAND,0.67,CLAY,0.78,ROCK,0.92,SAND],
+	27:[0,WET,0.39,TARMAC,0.57,WET],
+	28:[0,GRAVEL,0.18,MUD,0.28,GRAVEL,0.45,ROCK,0.62,CLAY,0.81,GRAVEL],
+	29:[0,TARMAC,0.23,WET,0.34,TARMAC,0.58,GRAVEL,0.68,TARMAC,0.79,WET,0.89,TARMAC]}
 const TUNNELS := {2:[0.18,0.24],4:[0.62,0.68],5:[0.22,0.28,0.69,0.76],9:[0.75,0.82],
-	12:[0.34,0.41],14:[0.42,0.48],15:[0.28,0.35,0.49,0.56,0.77,0.83],18:[0.39,0.45],19:[0.18,0.24,0.68,0.77]}
+	12:[0.34,0.41],14:[0.42,0.48],15:[0.28,0.35,0.49,0.56,0.77,0.83],18:[0.39,0.45],19:[0.18,0.24,0.68,0.77],
+	20:[0.64,0.69],21:[0.51,0.55],22:[0.13,0.18,0.40,0.45,0.64,0.69],
+	23:[0.16,0.20,0.73,0.78],25:[0.18,0.22,0.36,0.43,0.65,0.72,0.88,0.91],
+	26:[0.19,0.23,0.79,0.82],27:[0.40,0.46],28:[0.29,0.33,0.69,0.73],
+	29:[0.15,0.18,0.31,0.36,0.53,0.56,0.71,0.77]}
 
 static func surface(id: int,u: float) -> int:
 	if not SECTORS.has(id): return TARMAC

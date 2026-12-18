@@ -35,8 +35,8 @@ func plan(layout: Route,skill: int) -> void:
 	wheel_rate = _curve(2.5,3.8,4.95,6.1,7.8)
 	build = {"engine":_curve(0.32,0.68,0.94,1.29,2.1),"grip":_curve(0.79,0.94,1.08,1.26,1.74),
 		"brakes":_curve(0.68,0.91,1.04,1.26,1.77),"gears":_curve(0.82,1,1.08,1.28,1.64)}
+	var formula: bool = layout.competition and Route.Book.GRID[layout.index]=="formula"
 	if layout.competition:
-		var formula := layout.index==10
 		top = _curve(21,30,44,55,72)*(1.26 if formula else 1.0)
 		lateral = _curve(3.8,5.6,7.0,8.05,9.25)*(1.28 if formula else 1.0)
 		brake = _curve(3.8,4.6,5.3,6.0,6.7)*(1.35 if formula else 1.0)
@@ -50,7 +50,13 @@ func plan(layout: Route,skill: int) -> void:
 		pace[i] = minf(top,minf(sqrt(lateral/k),turn_rate/k))
 		if layout.competition:
 			var available: float = lateral*Route.Book.MU[layout.surfaces[i]]-9.81*layout.banks[i]*signf(curve)
-			pace[i] = minf(top,sqrt(maxf(2,available)/k))
+			# Reduce the lateral budget where the road falls away. The
+			# single-seaters can sustain more speed on broad sweepers.
+			var crest := maxf(0,(2*layout.levels[i]-layout.elevation(s-16)-layout.elevation(s+16))/256)
+			var wing: float = 0.00265*Route.Book.MU[layout.surfaces[i]] if formula else 0.00029
+			var effective := maxf(0.52*k,k+crest*0.79-wing)
+			pace[i] = minf(top,sqrt(maxf(2,available)/effective))
+			if crest>0.001: pace[i] = minf(pace[i],sqrt(8.15/crest))
 		apex[i] = clampf(curve*24,-1,1)*minf(layout.width*0.26,1.8)
 	for i in range(count*2-1,-1,-1):
 		var next := pace[(i+1)%count]

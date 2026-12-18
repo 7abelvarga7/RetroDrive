@@ -1,13 +1,18 @@
 extends RefCounted
 # Each venue has its own racing line, environment, race hour, verge and kerbs.
+const Expansion := preload("res://racing/expansion.gd")
 const Book := preload("res://racing/roadbook.gd")
 const NAMES := ["CORAL PROMENADE","MANGO ESTATE","RED MESA","AERO CLUB","PALAZZO VECCHIO",
 	"PINE RIDGE","PORT MERIDIAN","CARNIVAL BAY","LAGUNA PALMS","SOLAR VALLEY",
 	"APEX INTERNATIONAL","COPPER BAJA","FROSTLINE","SUNSEA DUNES","NEON QUAYS",
-	"SUMMIT PASS","CYPRESS CROSS","MARLIN SPEEDWAY","IRON PIT","CROWN ENDURANCE"]
-const HOURS := [1040,540,970,730,870,490,1010,1110,630,925,805,945,545,1020,1140,960,748,1070,906,1027]
-const GROUND := ["d8b27f","8eb65b","ce835f","86a67a","caaa87","689668","98919a","647967","f0cf93","c7b068","769850","b48052","c1d5e0","e1b671","62617b","50745c","7c9344","729556","a2735c","778352"]
-const ACCENT := ["24dfd3","ffc353","ff664c","3988df","ee826c","85d563","ef9d39","fa599b","5acafa","ffc43c","ef414a","ffbd43","62baff","e25b3c","ff52bc","a6e057","53ebc5","e64040","ffc14c","bd85ff"]
+	"SUMMIT PASS","CYPRESS CROSS","MARLIN SPEEDWAY","IRON PIT","CROWN ENDURANCE",
+	"SAPPHIRE GP","DEVIL'S WASH","POLAR SWITCH","BELLA NOTTE","BLACKWATER",
+	"SKYLINE 300","TWIN CALDERA","BREAKWATER GT","TIMBERLINE","SUNSET TWELVE"]
+const HOURS := [1040,540,970,730,870,490,1010,1110,630,925,805,945,545,1020,1140,960,748,1070,906,1027,754,1005,493,1150,646,912,973,1070,477,1029]
+const GROUND := ["d8b27f","8eb65b","ce835f","86a67a","caaa87","689668","98919a","647967","f0cf93","c7b068","769850","b48052","c1d5e0","e1b671","62617b","50745c","7c9344","729556","a2735c","778352",
+	"589665","c59761","b7d3de","998589","517a4f","639073","ab6c4a","70958e","688448","cba077"]
+const ACCENT := ["24dfd3","ffc353","ff664c","3988df","ee826c","85d563","ef9d39","fa599b","5acafa","ffc43c","ef414a","ffbd43","62baff","e25b3c","ff52bc","a6e057","53ebc5","e64040","ffc14c","bd85ff",
+	"27bbff","ff693c","36cbd9","f85481","d5e256","ef593a","fdb642","44eecc","e87a35","b188ff"]
 const LINES := [
 	[0,0, 130,0, 205,50, 205,133, 140,190, -65,190, -142,120, -142,44, -90,0],
 	[0,0, 95,0, 196,75, 196,155, 124,204, 65,175, 65,88, -12,88, -12,210, -114,210, -175,111, -115,0],
@@ -32,6 +37,7 @@ var high := 0.0
 var points := PackedVector2Array()
 # Distance to apex, signed bend angle and peak curvature.
 var corners := PackedVector3Array()
+var changes := PackedInt32Array()
 var total := 0.0
 var step := 1.0
 var bounds := Rect2()
@@ -78,10 +84,14 @@ func venue(id: int) -> void:
 		for j in range(2,LINES[id].size(),2):
 			plan.append(Vector2(LINES[id][j],LINES[id][j+1])*float(Book.SCALE[id]))
 	else:
-		var plan_data: Array = Book.EXTRA[id-LINES.size()]
+		var plan_data: Array = Book.EXTRA[id-LINES.size()] if id<Expansion.EDGES.size() else Expansion.PLANS[id-Expansion.EDGES.size()]
 		for j in range(0,plan_data.size(),2):
 			plan.append(Vector2(plan_data[j],plan_data[j+1]))
-	_bake(plan,Book.TURN[id])
+	var radius: float = Book.TURN[id]
+	if id<Expansion.EDGES.size():
+		plan = Expansion.extend(plan,id)
+		radius *= 1.64 if id==17 else 1.23
+	_bake(plan,radius)
 	_profile()
 
 func streets(town: int,ids: PackedInt32Array) -> bool:
@@ -213,26 +223,47 @@ func _profile() -> void:
 	low = 0
 	high = 0
 	var stations: Array = Book.HEIGHTS[index]
+	changes.clear()
+	var relief := PackedFloat32Array()
+	relief.resize(count)
 	for i in count:
+		surfaces[i] = Book.surface(index,float(i)/count)
+		match surfaces[i]:
+			Book.ROCK: relief[i] = 1.24
+			Book.MUD: relief[i] = 1.07
+			Book.SAND: relief[i] = 0.92
+			Book.GRAVEL,Book.CLAY: relief[i] = 0.7
+			Book.SNOW: relief[i] = 0.36
+	for i in count:
+		if surfaces[i]!=surfaces[i-1]: changes.append(i)
 		var s := i*step
 		var u := s/total
 		var t := u*(stations.size()-1)
 		var j := floori(t)
 		var fade := smoothstep(56,158,minf(s,total-s))
 		var y := cubic_interpolate(stations[j],stations[j+1],stations[maxi(0,j-1)],stations[mini(j+2,stations.size()-1)],t-j)
-		var surface := Book.surface(index,u)
-		var rough := surface in [Book.GRAVEL,Book.SAND,Book.CLAY]
-		if rough: y += (sin(s*0.134)*0.115+sin(s*0.323)*0.019)*smoothstep(0,0.12,minf(t-j,1+j-t))
+		# Ease corrugations and changing crossfall through each material seam.
+		# Geometry, tyres, suspension and AI see exactly the same profile.
+		var rough := 0.0
+		for k in range(-6,7): rough += relief[(i+k+count)%count]*(7-absi(k))/49.0
+		if index<Expansion.EDGES.size(): y *= 1.48
+		y += (sin(s*0.134)*0.117+sin(s*0.323)*0.019)*rough
 		levels[i] = y*fade
-		surfaces[i] = surface
 		tunnels[i] = int(Book.covered(index,u))
 		low = minf(low,levels[i])
 		high = maxf(high,levels[i])
 		if i: climb += maxf(0,levels[i]-levels[i-1])
 		var sweep := dir(s-25).angle_to(dir(s+25))/50.0
-		var bank := clampf(-sweep*(54 if index==17 else 5.3),-0.31 if index==17 else -0.082,0.31 if index==17 else 0.082)
-		banks[i] = bank*fade*(0.62 if rough else 1.0)
+		var bank := clampf(-sweep*(95 if index==17 else 5.3),-0.31 if index==17 else -0.082,0.31 if index==17 else 0.082)
+		banks[i] = fade*(bank*(1.0-0.35*rough)+rough*(0.012*sin(s*0.163)+0.006*cos(s*0.282)))
 	climb += maxf(0,-levels[-1])
+
+# Distance and material at the next tyre transition, wrapping the line.
+func next_surface(s: float) -> Vector2:
+	if changes.is_empty(): return Vector2(INF,0)
+	var j := changes.bsearch(station(s)+1)%changes.size()
+	var k := changes[j]
+	return Vector2(fposmod(k*step-s,total),surfaces[k])
 
 func station(s: float) -> int:
 	return posmod(floori(s/step),points.size())
@@ -247,7 +278,7 @@ func elevation(s: float,x := 0.0) -> float:
 func kerb(s: float,x: float) -> float:
 	if not competition or absf(x)<width-1.6: return 0
 	var i := station(s)
-	if surfaces[i] in [Book.SAND,Book.CLAY,Book.GRAVEL]: return 0.012
+	if Book.loose(surfaces[i]): return 0.012
 	return smoothstep(width-1.6,width-0.85,absf(x))*(0.054+0.013*cos(PI*s/step))
 
 func road(s: float,x: float) -> float:

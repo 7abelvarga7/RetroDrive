@@ -141,6 +141,20 @@ func grand_prix_views() -> void:
 	row.car.sync()
 	r.tick(g,0.016)
 	await capture(g,"summit_tunnel")
+	r.leave(g)
+	for id in [24,25]:
+		r.choice = id
+		r.model = r.GARAGE.find(r.Route.Book.GRID[id])
+		r._preview()
+		r.start(g)
+		g.view._select(g,2 if id==25 else 0)
+		row = r.racers[0]
+		row.s = r.route.total*(0.175 if id==24 else 0.06)
+		r._pose(row)
+		row.car.sync()
+		r.tick(g,0.016)
+		await capture(g,"blackwater" if id==24 else "skyline_formula")
+		if id==24: r.leave(g)
 	g.view._select(g,0)
 	r.leave(g)
 	r.amount = 5
