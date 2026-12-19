@@ -13,11 +13,12 @@ var rand := RandomNumberGenerator.new()
 var accent: Color
 var base: Color
 
-func make(r: Match,mat: Material) -> ArrayMesh:
-	rand.seed = 88421+r.mode
+func make(r: Match,mat: Material,theme := -1) -> ArrayMesh:
+	if theme<0: theme = r.mode
+	rand.seed = 88421+theme
 	var g := Geo.new()
-	accent = Color(PAINT[r.mode])
-	base = Color(FIELD[r.mode])
+	accent = Color(PAINT[theme])
+	base = Color(FIELD[theme])
 	var w := r.width
 	var d := r.depth
 	var c := Match.Car.CURVE
@@ -58,28 +59,28 @@ func make(r: Match,mat: Material) -> ArrayMesh:
 				g.face(p,p+Z*side*0.75,p+UP*1.4+Z*side*1.57,p+UP*1.4+Z*side*0.82,paint)
 		for j in 22:
 			var p := Vector3(side*(w+12),0,(j-10.5)*(2*d+11)/22)
-			_scenery(g,p,side,j,r.mode)
+			_scenery(g,p,side,j,theme)
 		for j in 11:
 			var p := Vector3((j-5)*(w+6)/5.5,0,side*(d+16))
-			_scenery(g,p,side,j,r.mode,true)
+			_scenery(g,p,side,j,theme,true)
 		var tint := Kit.lit(Kit.MINT if side>0 else Kit.ROSE)
-		if r.mode in [Match.DUEL,Match.SAVE,Match.LAB]:
+		if not r.rush and r.mode in [Match.DUEL,Match.SAVE,Match.LAB]:
 			var end := Vector3(0,0,side*d)
 			for s: int in [-1,1]:
-				var post := end+X*s*Match.GOAL_W
-				g.beam(post,post+UP*Match.GOAL_H,0.51,tint)
+				var post := end+X*s*r.goal_w
+				g.beam(post,post+UP*r.goal_h,0.51,tint)
 				g.beam(post,post+Z*side*4+UP*5,0.24,INK)
-				g.beam(post+UP*Match.GOAL_H,post+Z*side*4+UP*5,0.24,INK)
-			g.box(end+UP*Match.GOAL_H,Vector3(24.6,0.52,0.55),tint)
+				g.beam(post+UP*r.goal_h,post+Z*side*4+UP*5,0.24,INK)
+			g.box(end+UP*r.goal_h,Vector3(2*r.goal_w+0.6,0.52,0.55),tint)
 			for i in 17:
-				var p := end+X*(i-8)*1.5
+				var p := end+X*(i-8)*r.goal_w/8.0
 				g.beam(p+Z*side*4,p+UP*5+Z*side*4,0.049,Kit.ICE)
-				g.beam(p+UP*5+Z*side*4,p+UP*Match.GOAL_H,0.049,Kit.ICE)
-			for i in 5: g.box(end+Z*side*4+UP*(i+0.5),Vector3(24,0.044,0.044),Kit.ICE)
-			g.box(end-Z*side*0.7,Vector3(24,0.07,0.44),tint)
+				g.beam(p+UP*5+Z*side*4,p+UP*r.goal_h,0.049,Kit.ICE)
+			for i in 5: g.box(end+Z*side*4+UP*(i+0.5),Vector3(2*r.goal_w,0.044,0.044),Kit.ICE)
+			g.box(end-Z*side*0.7,Vector3(2*r.goal_w,0.07,0.44),tint)
 			for s: int in [-1,1]:
-				g.box(end+X*s*(w+12)*0.5,Vector3(w-12,2.1,0.23),base.darkened(0.25))
-				g.box(end+X*s*(w+12)*0.5+UP*1.11,Vector3(w-12,0.15,0.24),tint)
+				g.box(end+X*s*(w+r.goal_w)*0.5,Vector3(w-r.goal_w,2.1,0.23),base.darkened(0.25))
+				g.box(end+X*s*(w+r.goal_w)*0.5+UP*1.11,Vector3(w-r.goal_w,0.15,0.24),tint)
 		else:
 			var a := Vector3(-side*w,0,side*d)
 			var b := Vector3(side*w,0,side*d)
@@ -95,20 +96,23 @@ func make(r: Match,mat: Material) -> ArrayMesh:
 			g.box(p+UP*24,Vector3(0.9,3,9),INK)
 			for k in 7:
 				g.box(p+Vector3(-0.49*side,24,(k-3)*1.2),Vector3(0.12,2.07,0.90),Kit.lit(Kit.ICE))
-	if r.mode==Match.LAB:
+	if r.mode==Match.LAB and not r.rush:
 		# The Hangar's runway ticks are one reference metre apart.
 		for j in range(-int(d/Match.Car.Profile.S)+2,int(d/Match.Car.Profile.S)-1):
 			for side in [-1,1]:
 				var p := Vector3(side*3.4,0.02,j*Match.Car.Profile.S)
 				g.box(p,Vector3(1.05 if j%5==0 else 0.41,0.027,0.095),accent if j%5==0 else base.lightened(0.15))
 		Kit.ring(g,r.start+UP*0.036,X,Z,1.88,0.10,Kit.lit(Kit.MINT),28,true)
-		Kit.ring(g,r.start-Z*12+UP*0.036,X,Z,2.52,0.10,Kit.lit(Kit.GOLD),36,true)
+		Kit.ring(g,(Vector3.ZERO if r.full_pitch else r.start-Z*12)+UP*0.036,X,Z,2.52,0.10,Kit.lit(Kit.GOLD),36,true)
 	var line := base.lerp(Kit.ICE,0.52)
 	Kit.ring(g,UP*0.022,X,Z,9,0.16,line,48)
 	Kit.ring(g,UP*0.02,X,Z,8.35,0.12,accent,48,true)
 	for side: int in [-1,1]:
 		g.box(Vector3(side*(lane+9)*0.5,0,0),Vector3(lane-9,0.07,0.19),line)
-	for point in r.pads: Kit.ring(g,point+UP*0.02,X,Z,1.64,0.1,INK,16)
+	for i in r.pads.size():
+		var big := r.full_pitch and i<6
+		var radius := (2.66 if big else 1.38) if r.full_pitch else 1.64
+		Kit.ring(g,r.pads[i]+UP*0.023,X,Z,radius,0.14,Kit.GOLD if big else INK,20)
 	for point in r.springs:
 		Kit.ring(g,point+UP*0.04,X,Z,3.98,0.17,Kit.lit(Kit.BLUE),30,true)
 		for i in [-1,0,1]:

@@ -214,7 +214,7 @@ func grand_prix_views() -> void:
 	await capture(g,"afterburn_menu")
 	g.arcade.key(g,KEY_F8)
 	await capture(g,"shore_garage")
-	for i in 6: g.arcade.key(g,KEY_E)
+	for i in 9: g.arcade.key(g,KEY_E)
 	await capture(g,"shore_kart")
 	g.arcade.key(g,KEY_ENTER)
 	for index in [0,4,7]:

@@ -11,7 +11,7 @@ const PREFS := {
 	"fov":[110,80,120,1],"distance":[2.7,1.8,5.0,0.1],"height":[1.0,0.5,2.5,0.05],"pitch":[-4,-20,6,1],
 	"stiffness":[0.45,0.05,1,0.05],"swivel":[5,1,10,0.5],"transition":[1.3,0.5,3.0,0.1],
 	"invert":[0,0,1,1],"invert_air":[0,0,1,1],"vibrate":[0,0,1,1],"horizon":[1,0,1,1],
-	"shake":[0,0,1,1],"speed_fov":[0,0,1,1],"paint":[0,0,5,1]}
+	"shake":[0,0,1,1],"speed_fov":[0,0,1,1],"paint":[0,0,5,1],"look_dead":[0.22,0.06,0.45,0.01]}
 var options := {}
 var keys := KEYS.duplicate()
 var pad := PAD.duplicate()
@@ -84,7 +84,7 @@ func clear(axes := {}) -> void:
 
 func release_zone(id: int) -> float:
 	if id in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]: return 0.05
-	if id in [JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y]: return 0.15
+	if id in [JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y]: return options.look_dead
 	return maxf(0.01,minf(options.dead,options.shore_dead))
 
 func radial(raw: Vector2) -> Vector2:
@@ -130,7 +130,10 @@ func strength(value: float,dead: float) -> float:
 
 func direction(raw: Vector2,shore: bool) -> Vector2:
 	var keyboard := Vector2(int(down(RIGHT))-int(down(LEFT)),int(down(REVERSE))-int(down(FORWARD)))
-	if not shore: return keyboard.limit_length(1) if not keyboard.is_zero_approx() else radial(raw)
+	if not shore:
+		# Keyboard throttle is independent of steering. A diagonal must
+		# retain full lock, including below 1.4 steering sensitivity.
+		return keyboard if not keyboard.is_zero_approx() else radial(raw)
 	var dead: float = options.shore_dead
 	# Independent action strengths preserve simultaneous full steer and pitch.
 	return Vector2(keyboard.x if keyboard.x else strength(raw.x,dead),
@@ -154,14 +157,19 @@ func consume(tick: int,axes: Dictionary,shore := false,chase := false) -> Dictio
 	var raw := direction(Vector2(axis(axes,JOY_AXIS_LEFT_X),axis(axes,JOY_AXIS_LEFT_Y)),shore)
 	var rt := axis(axes,JOY_AXIS_TRIGGER_RIGHT)
 	var lt := axis(axes,JOY_AXIS_TRIGGER_LEFT)
-	if shore:
-		rt = strength(maxf(0,rt),0.05)
-		lt = strength(maxf(0,lt),0.05)
+	rt = strength(maxf(0,rt),0.05)
+	lt = strength(maxf(0,lt),0.05)
 	if down(FORWARD) or down(PEDAL_UP): rt = 1.0
 	if down(REVERSE) or down(PEDAL_DOWN): lt = 1.0
 	var gas := clampf(rt-lt,-1,1)
 	var look := Vector2(axis(axes,JOY_AXIS_RIGHT_X),axis(axes,JOY_AXIS_RIGHT_Y))
-	if not chase: look = radial(look)
+	# Camera drift and steering have independent thresholds. Suppress
+	# noise on each axis, including horizontal leakage on vertical look.
+	var dead: float = options.look_dead
+	if chase:
+		if absf(look.x)<dead: look.x = 0
+		if absf(look.y)<dead: look.y = 0
+	else: look = Vector2(strength(look.x,dead),strength(look.y,dead))
 	if mouse_time>0:
 		look = orbit
 		mouse_time -= Profile.STEP
@@ -171,7 +179,7 @@ func consume(tick: int,axes: Dictionary,shore := false,chase := false) -> Dictio
 
 func apply(c: RefCounted,data: Dictionary,allow_jump: bool) -> void:
 	var mask: int = data.held
-	c.stick = (data.raw*float(options.steer if c.grounded else options.air)).limit_length(1)
+	c.stick = (data.raw*float(options.steer if c.grounded else options.air)).clamp(Vector2(-1,-1),Vector2.ONE)
 	if c.shore:
 		var sensitivity := float(options.steer if c.grounded else options.air)/1.4
 		c.stick = (data.raw*sensitivity).clamp(Vector2(-1,-1),Vector2.ONE)
@@ -180,10 +188,10 @@ func apply(c: RefCounted,data: Dictionary,allow_jump: bool) -> void:
 	c.roll = int(bool(mask & (1<<RIGHT_ROLL)))-int(bool(mask & (1<<LEFT_ROLL)))
 	c.slide_lock = bool(mask & ((1<<LEFT_ROLL)|(1<<RIGHT_ROLL)))
 	c.jump = bool(mask & (1<<JUMP))
-	c.boost = bool(mask & (1<<BOOST))
+	c.boost = bool((mask|data.pressed) & (1<<BOOST))
 	c.slide = bool(mask & (1<<SLIDE))
 	c.threshold = options.shore_dodge if c.shore else options.dodge
 	if allow_jump and data.jump!=Vector2.INF:
 		var dir: Vector2 = data.jump
-		if c.shore and options.invert_air and not c.grounded: dir.y *= -1
+		if options.invert_air and not c.grounded: dir.y *= -1
 		c.jump_tap(dir)

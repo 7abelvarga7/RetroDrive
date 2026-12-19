@@ -5,15 +5,39 @@ func verify(t: SceneTree,g: Node) -> void:
 	var l: RefCounted = r.league
 	var old: String = r.config.encode_to_text()
 	var slot: int = r.choice
+	var legacy := ConfigFile.new()
+	r.config = legacy
+	legacy.set_value("grid","skill",25)
+	l.signin(r,0)
+	t.check(r.level==199,"legacy 25 keeps its old pace")
+	for choice in [1,100,199,200]:
+		legacy.set_value("grid","skill200",choice)
+		l.signin(r,0)
+		t.check(r.level==choice-1,"retain saved casual level "+str(choice))
+	l.put("skill300",267)
+	l.signin(r,0)
+	t.check(r.level==266,"new setting supersedes old selection")
+	var ordered := true
+	for i in 300:
+		ordered = ordered and l.level_for(roundi(l.rating_for(i)))==i
+	t.check(ordered and l.level_for(2000)==199 and l.level_for(3000)==299,"ranked scale extends without moving the old cap")
+	l.put("rating",2600)
+	t.check(l.skill(0)==259 and l.progress(2600)<1,"champion can progress beyond level 200")
+	l.put("rating",3000)
+	l.put("form0",150)
+	t.check(l.skill(0)==299 and l.progress(3000)==1,"ranked caps at 300")
+	r.config = ConfigFile.new()
+	r.config.parse(old)
+	l.open(g,r)
 	r.choice = 0
 	r._preview()
 	r.selection = 3
 	t.press(g,KEY_END)
-	t.check(r.level==199,"shortcut to impossible")
+	t.check(r.level==299,"shortcut to impossible")
 	t.tap(g,JOY_BUTTON_LEFT_SHOULDER)
-	t.check(r.level==191,"skip eight steps on controller")
+	t.check(r.level==291,"skip eight steps on controller")
 	t.press(g,KEY_E)
-	t.check(r.level==199,"skip eight steps on keyboard")
+	t.check(r.level==299,"skip eight steps on keyboard")
 	r.amount = 0
 	r.laps = 1
 	r.start(g)
@@ -100,7 +124,7 @@ func verify(t: SceneTree,g: Node) -> void:
 	t.check(l.active==2 and l.points()==950 and l.number("dnf")==1,"abandoned session counts only once")
 	t.check(l.points(1)==rank,"first driver preserved")
 	l.signin(r,0)
-	t.check(r.level==199 and not r.amount and r._record_key()==guest,"guest choice restored")
+	t.check(r.level==299 and not r.amount and r._record_key()==guest,"guest choice restored")
 	r.config.clear()
 	r.config.parse(old)
 	l.open(g,r)

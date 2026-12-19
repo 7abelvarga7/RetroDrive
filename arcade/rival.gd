@@ -11,6 +11,7 @@ var stall := 0.0
 var attack := false
 var flanking := 0.0
 var setting_up := false
+var shot_x := 0.0
 var forecast := Orb.new(Orb.PULSE,Vector3.ZERO)
 
 # Predict a rebound with the same spin, drag, corner and goal geometry as the
@@ -21,7 +22,7 @@ func intercept(b: Orb,horizon: float,width: float,depth: float) -> Vector3:
 	forecast.goals = b.goals
 	forecast.goal_size = b.goal_size
 	var steps := clampi(ceili(horizon*30),1,36)
-	for i in steps: forecast.step(horizon/steps,width,depth,31)
+	for i in steps: forecast.step(horizon/steps,width,depth,20.48*Car.Profile.S)
 	return forecast.p
 
 func drive(c: Car,dt: float) -> void:
@@ -85,7 +86,7 @@ func _approach(c: Car,b: Orb,point: Vector3,line: Vector3,width: float,depth: fl
 	aim.x = clampf(aim.x,-width+3.3,width-3.3)
 	aim.z = clampf(aim.z,-depth+3.3,depth-3.3)
 
-func duel(c: Car,b: Orb,dt: float,t: float,width: float,depth: float) -> void:
+func duel(c: Car,b: Orb,dt: float,t: float,width: float,depth: float,opponent: Car = null) -> void:
 	decision -= dt
 	var dist := c.p.distance_to(b.p)
 	if decision<=0:
@@ -97,7 +98,16 @@ func duel(c: Car,b: Orb,dt: float,t: float,width: float,depth: float) -> void:
 			predicted = intercept(b,horizon,width,depth)
 		predicted.x = clampf(predicted.x,-width+4,width-4)
 		predicted.z = clampf(predicted.z,-depth+2,depth-2)
-		var line := Vector3(0,0,depth)-predicted
+		# Aim across a blocking defender. Commit to one side until
+		# the passing lane is clear so the approach does not oscillate.
+		if opponent and skill>=0.25:
+			var eta := clampf((opponent.p.z-b.p.z)/maxf(22,c.v.length()*1.5),0,1.4)
+			var keeper := opponent.p.x+opponent.v.x*eta
+			var covers := opponent.p.z>b.p.z and absf(keeper)<b.goal_size.x*0.49
+			if not covers: shot_x = 0
+			elif shot_x==0 or keeper*signf(shot_x)>5:
+				shot_x = (-1 if keeper>0 else 1)*b.goal_size.x*0.33
+		var line := Vector3(shot_x,0,depth)-predicted
 		line.y = 0
 		line = line.normalized()
 		var behind := (predicted-c.p).dot(line)
@@ -128,10 +138,11 @@ func duel(c: Car,b: Orb,dt: float,t: float,width: float,depth: float) -> void:
 			elif not attack and behind<0:
 				# Get clear of the ball's lane before driving back.
 				aim = predicted-line*minf(13,5+dist*0.4)+flank*6
-		if b.last<0 and b.p.z==0 and c.p.z<0 and skill>0.42:
-			# Cut across the starting diagonal early to arrive nose-on.
-			var lead := clampf((-c.p.z-9.0)*0.39,0,8.0)
-			aim = b.p-Vector3.BACK*lead
+		if b.last<0 and b.p.z==0 and c.p.z<0 and skill>0.22:
+			# Approach on the shot line, then drive through contact.
+			var lead := clampf((-c.p.z-7.0)*0.54,2.95,15.0)
+			if is_zero_approx(shot_x): lead = clampf((-c.p.z-9.0)*0.39,0,8.0)
+			aim = b.p-line*lead
 		aim.x = clampf(aim.x,-width+2,width-2)
 		aim.z = clampf(aim.z,-depth+2,depth-2)
 		pace = lerpf(9.0,45.0,skill)

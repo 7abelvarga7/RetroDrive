@@ -180,7 +180,7 @@ func draw(h: Control,r: RefCounted,order: Array,pad: bool) -> void:
 	h.draw_rect(Rect2(0,322,640,38),Board.DARK)
 	_checks(h,Vector2(19,8),6,6,tint)
 	h.font.text(h,Vector2(69,10),"GRAND PRIX",Board.WHITE,2)
-	h.font.text(h,Vector2(551,13),Board.words("DIFFICULTY","NEHÉZSÉG")+"  %03d/200"%[r.level+1],Board.GOLD,1,true)
+	h.font.text(h,Vector2(551,13),Board.words("DIFFICULTY","NEHÉZSÉG")+"  %03d/%d"%[r.level+1,Board.Pilot.LEVELS],Board.GOLD,1,true)
 	if r.league.ranked:
 		var l: RefCounted = r.league
 		var lang := Board.Language.selected
@@ -197,8 +197,8 @@ func draw(h: Control,r: RefCounted,order: Array,pad: bool) -> void:
 		h.font.text(h,Vector2(159,104),badge,Board.GOLD,2,true)
 		h.font.text(h,Vector2(159,134),"%d RP    %+d"%[l.points(),l.delta],Board.MINT if l.delta>=0 else Board.PINK,2,true)
 		h.draw_rect(Rect2(39,162,240,6),Board.PANEL)
-		h.draw_rect(Rect2(39,162,240*(l.points()-tier*250)/250.0,6),Board.MINT)
-		h.font.text(h,Vector2(159,181),Board.words("NEXT LEVEL   ","KÖVETKEZŐ SZINT   ")+"%d / 200"%(l.skill(r.choice)+1),Board.WHITE,1,true)
+		h.draw_rect(Rect2(39,162,240*l.progress(l.points()),6),Board.MINT)
+		h.font.text(h,Vector2(159,181),Board.words("NEXT LEVEL   ","KÖVETKEZŐ SZINT   ")+"%d / %d"%[l.skill(r.choice)+1,Board.Pilot.LEVELS],Board.WHITE,1,true)
 		var note := Board.words("CLEAN FINISH","TISZTA FUTAM") if not r.hit_wall and not r.resets else Board.words("RESETS  ","VISSZAÁLLÍTÁS  ")+str(r.resets)
 		h.font.text(h,Vector2(159,203),Board.words("SAVE FAILED","SIKERTELEN MENTÉS") if r.save_error else note,Board.GOLD,1,true)
 	var x := 329+roundi(340*(1.0-smoothstep(DURATION,DURATION+0.38,t)))

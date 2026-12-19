@@ -8,6 +8,10 @@ const ROWS := [
 	["ENGINE","MOTOR"],["GEARING","ÁTTÉTEL"],["BRAKES","FÉK"],["LOCK","KORMÁNYZÁS"],
 	["RESPONSE","REAKCIÓ"],["GRIP","TAPADÁS"],["DOWNFORCE","LESZORÍTÁS"],["AERIAL","LÉGI FORGÁS"]]
 const BASES := [Color("4ff8d8"),Color("ffbf43"),Color("5fcfff"),Color("9477ff"),Color("ff6431"),Color("fff3dc")]
+# The street and Grand Prix use the road builds. A previously saved
+# street chassis must never silently switch the arena to road gravity.
+var stadium := false
+const ARENA := "arena_v4"
 var live := Shore.new()
 var selection := 0
 var loan: Node
@@ -20,15 +24,25 @@ var active_rows := []
 var model: int:
 	get: return live.values[Shore.CAR]
 
-func load_from(cfg: ConfigFile) -> void:
-	var index: Variant = cfg.get_value("shore","current",cfg.get_value("setup","body",3))
-	select(cfg,clampi(index,0,29) if index is int else 3)
+func load_from(cfg: ConfigFile,in_arena := false) -> void:
+	stadium = in_arena
+	var index: Variant = cfg.get_value(ARENA,"current",0) if stadium else cfg.get_value("shore","current",cfg.get_value("setup","body",3))
+	select(cfg,clampi(index,0,29) if index is int else (0 if stadium else 3))
 
 func select(cfg: ConfigFile,index: int) -> void:
 	var stock := Shore.INITIAL.duplicate()
 	stock[0] = index
 	var data: Variant = cfg.get_value("shore",Catalog.CARS[index][0],stock)
 	if not Shore.valid(data) or data[0]!=index: data = stock
+	if stadium:
+		# Carry over the old colours, rims, rider and optional tuning values.
+		var saved: Variant = cfg.get_value(ARENA,Catalog.CARS[index][0],[])
+		if Shore.valid(saved) and saved[0]==index:
+			data = saved
+		else:
+			data = data.duplicate()
+			data[Shore.DRIVE] = 0
+			data[Shore.CAMERA] = 0
 	live = Shore.new(data)
 	rows()
 
@@ -40,8 +54,9 @@ func rows() -> void:
 	if not selection in active_rows: selection = 0
 
 func store_setup(cfg: ConfigFile) -> void:
-	cfg.set_value("shore","current",model)
-	cfg.set_value("shore",live.spec[Catalog.ID],live.values.duplicate())
+	var section := ARENA if stadium else "shore"
+	cfg.set_value(section,"current",model)
+	cfg.set_value(section,live.spec[Catalog.ID],live.values.duplicate())
 
 func open(g: Node) -> void:
 	selection = 0
@@ -130,6 +145,9 @@ func key(g: Node,k: Key) -> void:
 	elif k==KEY_R:
 		var data := Shore.INITIAL.duplicate()
 		data[0] = model
+		if stadium:
+			data[Shore.DRIVE] = 0
+			data[Shore.CAMERA] = 0
 		live = Shore.new(data)
 		rows()
 		refresh(g)

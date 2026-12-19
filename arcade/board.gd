@@ -37,6 +37,7 @@ const ALERT := {"STUNT":["AIR GATE","LÉGI KAPU"],"RESET":["FLIP RESET","ÚJ SZA
 	"MISS":["BEATEN","GÓLT KAPTÁL"],"NEXT":["NEXT GOAL WINS","ARANYGÓL"],"AIR":["AERIAL","LÉGI ÉRINTÉS"],
 	"POCKET":["POCKET!","TALÁLAT!"],"DUNK":["SWISH!","KOSÁR!"],"FLIP":["FLIP HIT","SZALTÓ"],
 	"GATE":["CHECKPOINT","KAPU"],"CHAIN":["JUGGLE","DEKÁZÁS"],"BREAK":["SHATTER","TÖRÉS"]}
+var jet := preload("res://arcade/rush_board.gd").new()
 var hu := 0
 
 func t(en: String,hungarian: String) -> String:
@@ -89,7 +90,7 @@ func _hub(h: Control,a: RefCounted,pad: bool) -> void:
 	rect(h,19,18,602,324,INK)
 	rect(h,19,18,602,3,accent)
 	label(h,32,31,"AFTERBURN",PAPER,3)
-	label(h,211,39,t("LEONIDA  /  AIR SPORTS","LEONIDA  /  LÉGI SPORT"),accent)
+	if not a.lesson: label(h,211,39,("VIEW" if pad else "F1")+"   JET RALLY  >",accent)
 	label(h,408,39,("L3" if pad else "F9")+("   "+t("EVENTS","ESEMÉNYEK") if a.lesson else "   "+t("SCHOOL","ISKOLA")),GOLD)
 	if not a.lesson:
 		rect(h,510,30,99,23,PANEL)
@@ -160,7 +161,7 @@ func _radar(h: Control,r: Match) -> void:
 	h.draw_line(center-Vector2(ext.x,0),center+Vector2(ext.x,0),Color("544c6f"))
 	if r.mode in [Match.DUEL,Match.SAVE,Match.LAB]:
 		for side in [-1,1]:
-			rect(h,center.x-12*scale,center.y+ext.y*side-1,24*scale,2,ROSE if side<0 else MINT)
+			rect(h,center.x-r.goal_w*scale,center.y+ext.y*side-1,2*r.goal_w*scale,2,ROSE if side<0 else MINT)
 	for i in r.marks.size():
 		if r.park or r.cleared[i]: continue
 		var m := r.marks[i]
@@ -209,6 +210,9 @@ func draw(h: Control,a: RefCounted) -> void:
 	if a.state==a.SETUP:
 		tools.settings(h,self,a.controls,pad)
 		return
+	if a.rush_menu:
+		jet.draw(h,self,a,pad)
+		return
 	if a.state==a.HUB:
 		_hub(h,a,pad)
 		return
@@ -218,7 +222,7 @@ func draw(h: Control,a: RefCounted) -> void:
 	var title: String = Match.TITLES[id]
 	var str_score := "%02d / %02d"%[r.score,Match.GOALS[id]]
 	if r.school: title = School.TITLE[a.lesson][hu]
-	elif id==Match.LAB: title += "   "+t("RINGS ","GYŰRŰ ")+str(r.rings)
+	elif id==Match.LAB and not r.marks.is_empty(): title += "   "+t("RINGS ","GYŰRŰ ")+str(r.rings)
 	if r.school:
 		str_score = "%d / %d"%[r.score,r.school.count]
 		if a.lesson==School.SLALOM and r.school.drift>=0.15: str_score += "  +"
@@ -259,10 +263,10 @@ func draw(h: Control,a: RefCounted) -> void:
 		h.draw_line(center+n*31,center+n*38,GOLD if c.fuel>4*i else Color("443c61"),4)
 	label(h,576,286,"%03d"%ceili(c.fuel),PAPER,2,true)
 	label(h,576,305,t("BOOST","TURBÓ"),GOLD,1,true)
-	label(h,576,335,"%d KM/H"%roundi(c.v.length()*3.6),PAPER,1,true)
+	label(h,576,335,"%d KM/H"%roundi(c.v.length()*3.6/(1.0 if c.shore else Match.Car.Profile.S)),PAPER,1,true)
 	if not c.grounded:
 		label(h,576,237,t("DODGE","SZALTÓ") if c.dodge>0 else t("IN AIR","REPÜLÉS"),MINT,1,true)
-		rect(h,544,247,64*c.dodge/1.65,3,MINT)
+		rect(h,544,247,64*clampf(c.dodge/1.25,0,1),3,MINT)
 	if r.ball() and r.ball().live: _pointer(h,a,r.ball().p,Kit.ICE,t("BALL","LABDA"))
 	if id!=Match.LAB or (r.school and not r.ball().live): _pointer(h,a,r.target(),GOLD,t("TARGET","CÉL"))
 	var prompt: String = GOALS[id][hu]
@@ -359,7 +363,7 @@ func _school(h: Control,a: RefCounted,pad: bool) -> void:
 	var medals := [PANEL,Color("d59065"),Color("c2d2ec"),GOLD]
 	for i in range(1,School.TITLE.size()):
 		var y := 62+(i-1)*50
-		var medal := clampi(int(a.config.get_value("medal","school-%d-%d"%[i,a.body],0)),0,3)
+		var medal := clampi(int(a.config.get_value("medal","school-v4-%d-%d"%[i,a.body],0)),0,3)
 		rect(h,29,y,208,47,accent if id==i else PANEL)
 		var ink := INK if i==id else PAPER
 		label(h,40,y+11,"%02d   "%i+School.TITLE[i][hu],ink)

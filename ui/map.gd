@@ -383,7 +383,11 @@ func _draw() -> void:
 			game.hud.font.text(self,local(landmark[1]),landmark[0],Color.WHITE,1,true,true)
 	if large:
 		var stop: Variant = stops.find_key(game.life.gps)
-		if stop!=null:
+		if game.arcade.tour.pinned(game):
+			draw_rect(Rect2(111,281,336,18),INK)
+			var event: String = game.arcade.tour.TITLES[game.arcade.tour.index]
+			game.hud.font.text(self,Vector2(279,286),"JET RALLY   /   "+event,GOLD,1,true)
+		elif stop!=null:
 			draw_rect(Rect2(111,281,336,18),INK)
 			game.hud.font.text(self,Vector2(279,286),str(stop)+"   /   "+game.Language.get_text(("UP  BUS" if game.pad.active else "F  BUS ON FOOT") if can_travel() else ("EXIT VEHICLE FOR BUS" if game.riding else "BUS UNAVAILABLE")),GOLD,1,true)
 	if large and game.pad.active:

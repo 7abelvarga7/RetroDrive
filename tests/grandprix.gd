@@ -46,22 +46,31 @@ func verify(t: SceneTree,full_laps := false) -> void:
 	t.tap(g,JOY_BUTTON_START)
 	t.tap(g,JOY_BUTTON_X)
 	t.check(r.state==r.HUB and not g.settings.active,"controller starts race session")
-	# Check all 200 notches and both end stops using the actual menu path.
+	# Check all 300 notches and both end stops using the actual menu path.
 	r.selection = 3
 	t.check(r.level==99,"default to club")
 	for j in 102: t.tap(g,JOY_BUTTON_DPAD_LEFT)
 	t.check(r.level==0,"difficulty stops at 1")
 	var last := 0.0
-	for k in 200:
+	for k in 300:
 		r.pilot.plan(r.route,r.level)
 		var peak := 0.0
 		for speed in r.pilot.pace: peak = maxf(peak,speed)
-		t.check(r.level==k and r.Board.skill_at(118+k)==k and peak>last,"distinct selectable pace "+str(k+1))
+		t.check(r.level==k and r.Board.skill_at(22+k)==k and peak>last and not r.Board.skill_name(k).is_empty(),"distinct selectable pace "+str(k+1))
 		last = peak
 		t.tap(g,JOY_BUTTON_DPAD_RIGHT)
-	t.check(r.level==199,"difficulty stops at 200")
+	t.check(r.level==299 and r.Board.skill_at(640)==299,"difficulty stops at 300")
 	for j in 100: t.press(g,KEY_LEFT)
-	t.check(r.level==99 and r.Board.skill_name(r.level)!="","keyboard returns to midpoint")
+	r.pilot.plan(r.route,r.level)
+	var old_build: Dictionary = r.pilot.build.duplicate()
+	var base: PackedFloat32Array = r.pilot.pace.duplicate()
+	t.check(r.level==199 and old_build.engine==2.34 and old_build.grip==1.90 and old_build.brakes==1.84 and old_build.gears==1.65,"unchanged level 200 competition build")
+	r.pilot.plan(r.route,200)
+	t.check(r.pilot.pace[0]>base[0] and r.pilot.build.engine>old_build.engine,"first extended level above previous cap")
+	r.pilot.plan(r.route,199)
+	t.check(base==r.pilot.pace and old_build==r.pilot.build and r.pilot.speed_scale==1.0,"return from extended plan without carrying tuning")
+	for j in 100: t.press(g,KEY_LEFT)
+	t.check(r.level==99 and r.Board.skill_name(r.level)!="","keyboard returns to club")
 	r.selection = 0
 	t.press(g,KEY_PAGEUP)
 	t.check(r.choice==20 and r.route.index==20 and r.GARAGE[r.model]=="formula","jump to Sapphire GP")
@@ -127,7 +136,7 @@ func verify(t: SceneTree,full_laps := false) -> void:
 			t.check(r.racers.all(func(row: Dictionary) -> bool: return row.car.dynamics.formula),"single-seater field")
 		if not i:
 			t.check(g.riding.tune.engine>1 and g.riding.tune.gears>1 and is_instance_valid(g.riding.trim) and g.riding.finish>=128,"race build and paint persist")
-		t.check(r.config.get_value("grid","skill200")==r.level+1,"selected race skill stored")
+		t.check(r.config.get_value("grid","skill300")==r.level+1,"selected race skill stored")
 		var start := g.riding.pos
 		r.tick(g,0.5)
 		t.check(start==g.riding.pos and r.timer==0,"grid held")
@@ -142,7 +151,7 @@ func verify(t: SceneTree,full_laps := false) -> void:
 		for j in 6: r.tick(g,0.5)
 		t.check(r.state==r.RUN,"countdown completes")
 		var times: Array[float] = []
-		for difficulty in [0,99,199]:
+		for difficulty in [0,99,199,299]:
 			r.level = difficulty
 			r._grid(g)
 			r.state = r.RUN
@@ -155,7 +164,7 @@ func verify(t: SceneTree,full_laps := false) -> void:
 				if r.racers[1].finish>0 and (not full_laps or r.racers.slice(1).all(func(row: Dictionary) -> bool: return row.finish>0)): break
 			if full_laps: t.check(r.racers.slice(1).all(func(row: Dictionary) -> bool: return row.finish>0),"all five finish %d at tier %d"%[i,difficulty+1])
 			times.append(r.racers[1].finish)
-		t.check(times[2]>0 and times[2]<times[1] and times[1]<times[0],"faster rivals at higher skill "+str(i))
+		t.check(times[3]>0 and times[3]<times[2] and times[2]<times[1] and times[1]<times[0],"faster rivals at higher skill "+str(i))
 		r.racers[0].s = layout.total-0.2
 		g.riding.pos = layout.at(layout.total-0.2)
 		g.riding.velocity = Vector2.RIGHT*12
@@ -166,7 +175,7 @@ func verify(t: SceneTree,full_laps := false) -> void:
 		t.check(g.pos==position and g.cars.size()==fleet and g.riding==original and g.daylight.seconds==time and original.visible,"world restored")
 	g.atelier.config.clear()
 	t.check(layouts.size()==30,"unique circuit layouts")
-	print("Grand Prix: 30 venues, ",roundi(distances)," metres, 200 difficulty settings")
+	print("Grand Prix: 30 venues, ",roundi(distances)," metres, 300 difficulty settings")
 	t.check(not Route.valid(0,PackedInt32Array([0,5,4,0])),"reject diagonal and repeated pins")
 	for city in 3:
 		r.town = city

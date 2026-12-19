@@ -8,6 +8,39 @@ In cars, use the left stick for steering and RT / LT for acceleration and brake 
 
 Set a waypoint on the map for upcoming turns, distance to the junction, arrival and wrong-way guidance. The highlighted route advances along your road and recalculates after a diversion. Boats and aircraft use direct distances.
 
+## Jet Rally
+
+Press **F1** on the street or in Grand Prix setup. On a controller use **Start → L3** from the street, **L3** in Grand Prix setup or **View** in the Afterburn menu. Pick a Grand Prix driver with **F6 → F2** before you start if you want a separate stamp book. Guest has its own progress.
+
+Each region contains four races, a freestyle park, a full Grand Prix podium challenge against opponents and an Afterburn win. The races follow the compact practice roads and rounded city loops. The street GPS leads to the corresponding motor park or neighbourhood. Launching an event freezes the street scene and loads its closed-course version. Your street position and traffic return when you leave.
+
+| Region | Races | Park | Grand Prix | Afterburn |
+| --- | --- | --- | --- | --- |
+| South Coast | Coast Kick, Key Lento Express, Mango Minute, Runway 09 | Tidal Basin | Coral Promenade | Sunset Circuit |
+| High Country | Dust Devil, Swamp Freight, Canopy Run, Solar Eclipse | The Quarry | Red Mesa | Glassworks |
+| City Lights | Crane Chase, Night Mail, Big Top, Bella Finale | Free Port | Port Meridian | Tideline Duel |
+
+- **Drive** through the checkpoints in order. **Pink** means shoot the ball across the gate first. The rails guide a forward shot through bends. Hit the centre in under 1.6 seconds for a power shot. Missing the ball resets the attempt while the clock runs.
+- **Blue** arrows launch you. Hit the blue ring in the air or cut across the lane through a mint ring for a clean gate. Three clean gates in a row give 2.4 seconds of free boost. Draft close behind the pace car or hold a controlled powerslide to refill.
+- **Pace Duel** pits you against a non-contact pace car. Clean gates briefly slow it down. **Ball Relay** alternates shots with flying gates. **Time Bank** starts with a partial clock and pays time at each crossing. **Slalom** rewards switching lanes and taking launch pads. Each has seven pace settings.
+- **Freestyle** has unlimited boost and no time limit. Fly through blue rings and shoot balls through pink rings. Chain hits within 5.5 seconds for up to 8× points. Score 1,000 for the park stamp. The Quarry adds bumpers and Free Port puts three balls in play. Completing a region's seven stamps changes the high-speed trail for Jet Rally and Afterburn.
+- **Records** are per driver, route, pace, vehicle and applicable handling tune. Jet Rally never changes competitive RP. Pick the next round from the finish screen or retry immediately.
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Pick event / adjust pace | Up, down / left, right | D-pad |
+| Change car / open garage | Q, E / F8 | LB, RB / R3 |
+| Route to event on street GPS | M | Start |
+| Take selected build to regional Grand Prix | F6 | Y |
+| Select regional Afterburn event | F9 | L3 |
+| Start / pause | Enter / Esc | A / Start |
+| Recover car and missed shot | R | R3 |
+| Cycle, recall or lob park ball | T, F, G | D-pad left, up, right |
+| Retry / next event at finish | Enter / N | A / Y |
+| Return to tour from pause or finish | Backspace | B |
+
+Use the Afterburn driving controls below. Run `godot --headless --path . -s tests/rush.gd` for full runs at Sport pace, controller navigation, park scoring, profile checks and street restoration.
+
 ## Shore Drive
 
 Open **F10 → F8**, or **Start → View → click the right stick**. This garage has 27 vehicles adapted from WorldCraft alongside Manta, Talon and Pickup. Rotate the preview with the right stick. Choose a car with **Q / E** or **LB / RB**. Use arrows or the D-pad to change rows and values. Changes save per vehicle when you leave with Enter, Esc, A or B. R or X resets just the current car.
@@ -16,7 +49,7 @@ Open **F10 → F8**, or **Start → View → click the right stick**. This garag
 - Tune engine, gearing, brakes, steering lock and response, grip, downforce and aerial agility. The eight sliders apply to Shore handling. Paint, accent and rim options depend on the model. The board and eleven small vehicles also take any of twelve riders with independent fur colours.
 - **Grand Prix** has a vehicle slot for the current Shore garage build. Go left from Rally to find it. Press F8 or X on that slot to change cars and tune the build. Its lap records and ghosts are separate. Cosmetic changes keep existing times.
 - **Mode 2** lets you take a loan car onto the street. Open the Shore garage while on foot outdoors and press **F4 / Y**. This reuses one loan car and checks for space around the player. The original street controls apply. Stop to tune the loan car with F8.
-- **Shore camera** starts in chase view in all ten events. Tap **Tab / Y** for ball or gate tracking. Hold **V / D-pad down** to look behind. RT and LT drive, A jumps, B boosts, X slides or rolls in the air. Use the left stick for pitch and yaw. Tapes preserve the handling and vehicle used at recording time.
+- **Chase view** is the default in all ten events. Afterburn and Jet Rally start with the Manta and Precision controls. The arena garage stores handling and camera choices separately from road builds. On first selection it carries across saved colours and tuning values. R or X in this garage restores Precision for that vehicle. Tap **Tab / Y** for ball or gate tracking. Hold **V / D-pad down** to look behind. RT and LT drive, A jumps, B boosts, X slides or rolls in the air. Use the left stick for pitch and yaw. Tapes preserve the handling and vehicle used at recording time.
 
 ### Shore Run
 
@@ -54,7 +87,7 @@ For a short competition car, choose **Manta**. It has a short wheelbase, a wide 
 | Powerslide or free air roll | X and steer | Ctrl and steer |
 | Roll left / right | LB / RB | Q / E or C |
 | Switch between follow and ball or gate camera | Y | Tab |
-| Look around / hold rear view | Right stick / D-pad down | Mouse / V |
+| Look around / hold rear view | Right stick / D-pad down | Middle-button drag / V |
 | Car recovery / Hangar ball reset | Right stick click / D-pad up | R / F |
 | Hangar full reset | View | Backspace |
 | Hangar lob / change ball | D-pad right / left | G / T |
@@ -70,7 +103,7 @@ For a double jump, press jump again with the stick centred. Hold a direction on 
 
 | Event | Objective |
 | --- | --- |
-| The Hangar | Practise wall launches and air gates with unlimited fuel. Keep a five-ball selection on hand and beat your longest uninterrupted juggle. |
+| The Hangar | Practise wall launches and aerial shots with unlimited fuel. Keep a five-ball selection on hand and beat your longest uninterrupted juggle. |
 | Tideline Duel | Score in the pink goal against a rival. First to three or lead at 150 seconds. A tie goes to sudden death. |
 | Mango Relay | Take the heavy Core through six zones in order. |
 | Pinball Pier | Bank the Comet off spring bumpers and break six targets on two levels. |
@@ -103,8 +136,8 @@ After choosing a circuit and vehicle, open the **Garage** row or press **F8 / X*
 Press **F6** or choose **Grand Prix** from Pause. On a controller press **Start**, then **X**. Use the arrows, D-pad or left stick to select a row and change its value. Choose **Start race** with **Enter** or **A**. Pick one of eleven cars or the current Shore build, one to five laps and up to five opponents. Changing circuits selects a recommended car. You can override it on the vehicle row. Choose zero for a time trial.
 
 - **Driver profiles — F2 / View.** Select an empty slot and enter a name with the keyboard, mouse or D-pad. On a controller use **A** to type, **X** to delete and **Y** to save. Sign in by selecting a driver. The last active driver is remembered. The six local profiles keep independent results, records, ghost runs and casual settings in this installation. Guest keeps earlier records. Cars and custom tracks are shared. There is no network account or password.
-- **Casual — F3 / R3 toggles mode.** Pick any of 200 levels across 25 named bands. Use left/right to adjust by one, **Q / E** or **LB / RB** on the difficulty row to jump eight, **Home / End** for the endpoints or drag the bar. Level 200 uses high-performance rivals with stronger engines, brakes and tyres. Rivals plan braking from the road ahead and run their own pace throughout the race. Starting a race remembers your choice. Casual racing and test drives never change your rating.
-- **Competitive** requires a named driver. Race five rivals on any of the 30 permanent circuits. Five placement races lead into eight ranks, Bronze to Champion, with a 0–2,000 point rating. Each finish updates the next race using your position, expected performance, gap to the fastest rival and recoveries. Your recent road, Formula and rally results adjust each discipline separately by up to 15 levels. The profile shows recent races, your peak rating, wins, podiums, clean runs, streak and retirements. Leaving or restarting after the green light costs 50 points, including a game closed mid-race. Custom courses and time trials use Casual. Opening the builder switches back to Casual.
+- **Casual — F3 / R3 toggles mode.** Pick any of 300 levels. The original 200 retain their original performance. Ten more bands add 100 steps above Grandmaster, ending with Impossible at 300. Use left/right to adjust by one, **Q / E** or **LB / RB** on the difficulty row to jump eight, **Home / End** for the endpoints or drag the bar. Level 200 uses high-performance rivals with stronger engines, brakes and tyres. Rivals plan braking from the road ahead and run their own pace throughout the race. Starting a race remembers your choice. Casual racing and test drives never change your rating.
+- **Competitive** requires a named driver. Race five rivals on any of the 30 permanent circuits. Five placement races lead into eight ranks, Bronze to Champion, with a 0–3,000 point rating. Each finish updates the next race using your position, expected performance, gap to the fastest rival and recoveries. Your recent road, Formula and rally results adjust each discipline separately by up to 15 levels. The profile shows recent races, your peak rating, wins, podiums, clean runs, streak and retirements. Leaving or restarting after the green light costs 50 points, including a game closed mid-race. Custom courses and time trials use Casual. Opening the builder switches back to Casual.
 
 In a time trial, complete a clean run to save a translucent, collision-free ghost. The next run on the same route, lap count, car and tuning shows your time difference. A negative split means you are ahead. Toggle playback with **G / RB** in setup with zero opponents. Each lap has three timed sectors. The results show your final lap against the previous ghost. Using recovery or exceeding the two-hour recording limit leaves your saved ghost untouched. These local recordings live in separate `user://gp-*.dat` files. The extended circuits have separate records. The original times stay in the local save, and custom street loops keep their previous times and ghosts.
 
@@ -131,7 +164,7 @@ Use **Page Up / Page Down** to go back or forward ten events. **LB** cycles forw
 
 **Driving the expanded circuits.** The Vortex F uses an eight-speed sequential automatic. Road and rally cars have different six-speed gearing. Pickups and 4×4s run a five-speed box. A shift briefly cuts drive, and lifting the throttle gives stronger engine braking higher in the rev range. The audio and rev bar follow the gearbox. On descents, leave extra braking room. Each tyre shares its grip between braking and cornering, so ease off the brakes as you turn in. A wheel over the shoulder loses grip independently. Suspension and body attitude follow the road at all four wheels, including the changing crossfall of rough tracks.
 
-The racing model uses a track height profile and horizontal collision boundaries, with assisted steering, brake modulation and traction control. Custom city loops retain the street handling model. Full-distance checks run five rivals at levels 1, 100 and 200 on all 30 circuits with `godot --headless --path . -s tests/endurance.gd`. The short suite checks stopping and turning on different surfaces, gear sequences, wheelspin, airtime and layout continuity.
+The racing model uses a track height profile and horizontal collision boundaries, with assisted steering, brake modulation and traction control. Custom city loops retain the street handling model. Full-distance checks run five rivals at levels 1, 100, 200 and 300 on all 30 circuits with `godot --headless --path . -s tests/endurance.gd`. The short suite checks stopping and turning on different surfaces, gear sequences, wheelspin, airtime and layout continuity.
 
 ### Circuit builder
 
@@ -321,4 +354,4 @@ The mission script and color palettes are JSON. GDScript generates the original 
 
 ### Highlands road and opponent survey
 
-Run `godot --headless --path . -s tests/highlands.gd` for the longer check. It loads the ten motor parks, samples the roads, checks pit access and times five AI cars at 60 Hz across 200 difficulties and 33 routes (33,000 finishes). The player stays on the grid to test overtaking a stopped car.
+Run `godot --headless --path . -s tests/highlands.gd` for the longer check. It loads the ten motor parks, samples the roads, checks pit access and times five AI cars at 60 Hz across 300 difficulties and 33 routes (49,500 finishes). The player stays on the grid to test overtaking a stopped car.

@@ -5,9 +5,12 @@ const Car := preload("res://simulation/car.gd")
 var pace := PackedFloat32Array()
 var apex := PackedFloat32Array()
 var route: Route
-const BANDS := 25
 const STEPS := 8
-const LEVELS := BANDS*STEPS
+const ORIGINAL := 25*STEPS
+const EXTRA := 100
+const LEVELS := ORIGINAL+EXTRA
+const EXTRA_STEPS := 10
+var speed_scale := 1.0
 const DEFAULT := 99
 var level := DEFAULT
 var lane_rate := 0.0
@@ -19,7 +22,7 @@ var build := {}
 # No teleporting, position bonuses or dependence on the player's speed.
 func _curve(rookie: float,novice: float,club: float,pro: float,elite: float) -> float:
 	var values := [rookie,novice,club,pro,elite]
-	var position := level*4.0/(LEVELS-1)
+	var position := mini(level,ORIGINAL-1)*4.0/(ORIGINAL-1)
 	var i := mini(floori(position),3)
 	return lerpf(values[i],values[i+1],position-i)
 
@@ -85,7 +88,7 @@ func plan(layout: Route,skill: int,open_wheel := false) -> void:
 			# below propagates the reduced speed into the approach.
 			if patch.z>0 and absf(patch.x)<patch.y+2.6:
 				var avoid := patch.z*(1-smoothstep(0.8,2.6,absf(patch.x)-patch.y))
-				apex[i] -= signf(patch.x)*avoid*(0.62+level*0.0035)
+				apex[i] -= signf(patch.x)*avoid*(0.62+mini(level,ORIGINAL-1)*0.0035)
 				pace[i] *= 1.0-0.13*avoid
 	for i in range(count*2-1,-1,-1):
 		var next := pace[(i+1)%count]
@@ -98,6 +101,45 @@ func plan(layout: Route,skill: int,open_wheel := false) -> void:
 			if oval: decel *= 0.89
 			if formula and layout.high-layout.low>200: decel *= 0.89
 		pace[j] = minf(pace[j],sqrt(next*next+2*decel*layout.step))
+
+	speed_scale = 1.0
+	if level>=ORIGINAL:
+		_extend(formula,oval)
+
+# Build on the exact level-200 braking plan. Increase power, grip and
+# braking together so the extra straight-line pace survives the bends.
+# Only the AI setup changes. Progress still comes from wheel contact.
+func _extend(formula: bool,oval: bool) -> void:
+	var fraction := (level+1-ORIGINAL)/float(EXTRA)
+	var dirt := route.competition and route.index in Route.Book.OFF_ROAD
+	var increase := 0.24
+	if formula or oval: increase = 0.16
+	elif dirt: increase = 0.21
+	elif route.city>=0: increase = 0.18
+	# Reserve more grip for changes of direction than for a straight.
+	# Running the two at identical limits pushed the leader into the
+	# runoff on the faster single-seater and banked circuits.
+	var package := 1.0+fraction*increase
+	var margin := 0.06 if formula or oval else (0.02 if dirt else 0.045)
+	speed_scale = 1.0+fraction*(increase-margin)
+	var force := package*package
+	build.engine *= force*package
+	build.gears *= package
+	build.brakes *= force
+	build.grip *= force
+	lane_rate *= speed_scale
+	wheel_rate *= speed_scale
+	if route.competition:
+		build.response *= speed_scale
+		build.wing += fraction*(1.8 if formula else 3.2)
+		build.damper = 1.0+fraction*0.13
+		build.corner_stiffness = force
+		build.steer = 1.0+fraction*0.12
+		build.stability = fraction
+	else:
+		build.steer = speed_scale
+	for i in pace.size():
+		pace[i] *= speed_scale
 
 func start(row: Dictionary) -> void:
 	row.wheel = 0.0
@@ -114,14 +156,16 @@ func step(row: Dictionary,field: Array[Dictionary],dt: float) -> void:
 	var s: float = row.s
 	var speed: float = row.speed
 	var lane: float = row.lane
-	var look := clampf(4.0+speed*0.31,4,19) if route.city<0 else clampf(2.6+speed*0.23,3.8,10)
+	var approach := speed/speed_scale
+	var look := clampf(4.0+approach*0.31,4,19) if route.city<0 else clampf(2.6+approach*0.23,3.8,10)
 	if car.dynamics:
 		# At racing speed look through the bend. A 32 m ceiling led to
 		# alternating full-lock corrections at the elevated top speeds.
-		look = clampf(4.5+speed*0.48,5,54)
+		look = clampf(4.5+approach*0.48,5,54)
 	var goal_index := posmod(roundi((s+look)/route.step),pace.size())
 	var reaction := (0.32 if car.dynamics.formula else 0.21) if car.dynamics else 0.085
-	var limit := pace[posmod(roundi((s+speed*reaction)/route.step),pace.size())]
+	if car.dynamics: reaction *= 1.0+0.65*(speed_scale-1.0)
+	var limit := pace[posmod(roundi((s+approach*reaction)/route.step),pace.size())]
 	var target: float = limit*(1.015-0.017*row.id)
 	# In the first sector keep the second file staggered. A dive down
 	# the outside on cold tyres costs both lanes their braking margin.
@@ -195,7 +239,7 @@ func step(row: Dictionary,field: Array[Dictionary],dt: float) -> void:
 	var angle := car.forward().angle_to(car.pos.direction_to(aim))
 	# Pursuit curvature = 2 sin(error) / lookahead, in radians per metre.
 	var rack: float = 2.32*float(car.Fleet.registry[car.kind].steer)*(1.0-0.28*speed/(car.speed_limit*1.46*car.tune.gears))
-	var steer := clampf(2.0*sin(angle)*maxf(speed,7.5)/(look*rack)+angle*0.31,-1,1)
+	var steer := clampf(2.0*sin(angle)*maxf(approach,7.5)/(look*rack)+angle*0.31,-1,1)
 	if car.dynamics:
 		var turn := atan(2*sin(angle)*car.dynamics.wheelbase/maxf(car.pos.distance_to(aim),3))
 		var slip := car.forward().angle_to(car.velocity) if speed>8 else 0.0

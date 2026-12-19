@@ -13,8 +13,11 @@ const GOALS := [0,3,6,6,20,7,18,3,3,12]
 const GOLD := [0,70,42,49,32,10,35,38,55,32]
 const SILVER := [0,112,70,81,49,9,55,75,90,54]
 const KINDS := [0,0,2,3,-1,0,2,4,0,-1]
-const GOAL_W := 12.0
-const GOAL_H := 8.5
+# Pitch, goal mouth and pad distances use the same metre as the car.
+const SCALE := Car.Profile.S
+var full_pitch := false
+var goal_w := 12.0
+var goal_h := 8.5
 const HOOP := Vector3(0,6,-32)
 const RIM := 6.5
 const STEP := Car.Profile.STEP
@@ -55,6 +58,7 @@ var notice_color := Color.WHITE
 var touches := 0
 var best_chain := 0
 var chain := 0
+var rush: RefCounted
 var park: RefCounted
 var rings := 0
 var ring_lock := 0.0
@@ -68,25 +72,46 @@ var recovery := 0.0
 var assisted := false
 var home := Vector3.ZERO
 
-func _init(id: int,skill: int,body: int,kind := 0) -> void:
+func _init(id: int,skill: int,body: int,kind := 0,compact := false) -> void:
 	mode = id
 	level = skill
 	width = SIZES[id].x
 	depth = SIZES[id].y
+	full_pitch = mode==DUEL or (mode==LAB and not compact)
+	if full_pitch:
+		width = 40.96*SCALE
+		depth = 51.2*SCALE
+		roof = 20.48*SCALE
+		goal_w = 8.92755*SCALE
+		goal_h = 6.42775*SCALE
 	player = Car.new(body)
 	pilot.skill = (level-1)/24.0
 	if mode in [DUEL,SPRINT]:
 		bot = Car.new(0)
 	start = Vector3(0,0,depth*0.57)
-	for side: int in [-1,1]:
-		for z in [-0.73,0.0,0.73]:
-			pads.append(Vector3(side*(width-10),0,depth*z))
-		for z in [-0.36,0.36]:
-			pads.append(Vector3(width*side*0.32,0,depth*z))
+	if full_pitch:
+		start.z = 38.4*SCALE
+		# Six full cells around the perimeter and 28 smaller ones in
+		# staggered lanes. No small pad directly under the kickoff cars.
+		for x in [-1,1]:
+			for z in [-1,0,1]:
+				pads.append(Vector3(x*(30.7 if z else 35.8),0,z*40.9)*SCALE)
+		for z in [-1,1]:
+			for x in [-1,1]:
+				for lane: Vector2 in [Vector2(7,8),Vector2(23,11),Vector2(10,21),Vector2(29,25),Vector2(17,34),Vector2(9,43)]:
+					pads.append(Vector3(x*lane.x,0,z*lane.y)*SCALE)
+			for d in [14,29]: pads.append(Vector3(0,0,z*d)*SCALE)
+	else:
+		for side: int in [-1,1]:
+			for z in [-0.73,0.0,0.73]:
+				pads.append(Vector3(side*(width-10),0,depth*z))
+			for z in [-0.36,0.36]:
+				pads.append(Vector3(width*side*0.32,0,depth*z))
 	match mode:
 		LAB:
-			springs.assign([Vector3(-19,0,-14),Vector3(19,0,14)])
-			marks.assign([Vector3(-19,10,-33),Vector3(19,10,33)])
+			if not full_pitch:
+				springs.assign([Vector3(-19,0,-14),Vector3(19,0,14)])
+				marks.assign([Vector3(-19,10,-33),Vector3(19,10,33)])
 		RELAY:
 			start.z = 49
 			marks.assign([Vector3(0,0,24),Vector3(-10,0,6),Vector3(8,0,-10),
@@ -132,7 +157,7 @@ func _init(id: int,skill: int,body: int,kind := 0) -> void:
 	for b in balls:
 		b.world = world
 		b.goals = mode in [DUEL,SAVE,LAB]
-		b.goal_size = Vector2(GOAL_W,GOAL_H)
+		b.goal_size = Vector2(goal_w,goal_h)
 	reset_serve()
 	countdown = 0.0 if mode==LAB else 2.45
 
@@ -147,13 +172,19 @@ func reset_serve() -> void:
 			var yaw := atan2(kick.x,kick.z)
 			player.spawn(kick,yaw)
 			bot.spawn(-kick,PI+yaw)
+			player.fuel = 33
+			bot.fuel = 33
+			recharge.fill(0)
+			pilot.setting_up = false
+			pilot.stall = 0
+			pilot.shot_x = 0
 		else: bot.spawn(start+Vector3.RIGHT*8)
 		pilot.decision = 0
 		pilot.reversing = 0
 		pilot.locked = 0
 	if not balls.is_empty(): balls[0].reset(Vector3.ZERO)
 	match mode:
-		LAB: balls[0].reset(start+Vector3.FORWARD*12)
+		LAB: balls[0].reset(Vector3.ZERO if full_pitch else start+Vector3.FORWARD*12)
 		RELAY: balls[0].reset(start+Vector3.FORWARD*7)
 		SMASH: balls[0].reset(start+Vector3.FORWARD*10)
 		POOL:
@@ -175,7 +206,7 @@ func switch_ball() -> void:
 		balls[0] = Orb.new((ball().kind+1)%Orb.NAMES.size(),Vector3.ZERO)
 		ball().world = world
 		ball().goals = true
-		ball().goal_size = Vector2(GOAL_W,GOAL_H)
+		ball().goal_size = Vector2(goal_w,goal_h)
 		reset_serve()
 		chain = 0
 	elif mode==POOL:
@@ -234,6 +265,7 @@ func recover() -> void:
 	recovery = 0.35
 
 func target() -> Vector3:
+	if rush: return rush.target(self)
 	if park: return park.points[park.index] if not park.editing and not park.finished else player.p+player.face()*10
 	if school and not ball().live: return gate(mini(score,marks.size()-1))
 	match mode:
@@ -274,11 +306,14 @@ func _finish(success: bool) -> void:
 	notify("FINISH" if success else "TIME",player.p,Color("ffc353") if success else Color("ff6476"),"jingle" if success else "impact")
 
 func _power(c: Car) -> void:
-	if c.p.y>2.2: return
+	if c.p.y>3.53 or (c.fuel>=100 and springs.is_empty()): return
 	for i in pads.size():
-		if recharge[i]>0 or c.fuel>=99 or flat(pads[i],c.p)>2.35: continue
-		recharge[i] = 4.2
-		c.fuel = minf(100,c.fuel+54)
+		if recharge[i]>0 or c.fuel>=100: continue
+		var large := full_pitch and i<6
+		var reach := (2.08 if large else 1.44)*SCALE if full_pitch else 2.35
+		if flat(pads[i],c.p)>reach or c.p.y>(1.68 if large else 1.65)*SCALE: continue
+		recharge[i] = (10.0 if large else 4.0) if full_pitch else 4.2
+		c.fuel = minf(100,c.fuel+((100 if large else 12) if full_pitch else 54))
 		if c==player: feedback.emit("ui",-14,1.4,c.p,Color("ffbb32"))
 	if c.pad_lock<=0:
 		for pos in springs:
@@ -297,7 +332,7 @@ func _goal(b: Orb,dir: int) -> bool:
 	if dir*b.p.z<depth+b.radius or dir*b.prev.z>=depth+b.radius: return false
 	var t := inverse_lerp(dir*b.prev.z,dir*b.p.z,depth+b.radius)
 	var point := b.prev.lerp(b.p,t)
-	if point.y+b.radius>=GOAL_H or absf(point.x)+b.radius>=GOAL_W: return false
+	if point.y+b.radius>=goal_h or absf(point.x)+b.radius>=goal_w: return false
 	scored = true
 	return true
 
@@ -416,8 +451,8 @@ func _orb(b: Orb) -> void:
 		touches += 1
 		chain += 1
 		best_chain = maxi(chain,best_chain)
-		if mode==LAB and not school: score = best_chain
-		if mode==LAB and chain>1: notify("CHAIN",b.p)
+		if mode==LAB and not school and not rush: score = best_chain
+		if mode==LAB and not rush and chain>1: notify("CHAIN",b.p)
 		elif player.kick>0: notify("FLIP",b.p,Color("ffcf59"),"impact")
 		elif player.air>0.29: notify("AIR",b.p,Color("59ffe1"),"ring")
 		else: feedback.emit("impact",clampf(-25+power*0.35,-24,-10),1.2,b.p,Color("fff1ba"))
@@ -426,7 +461,7 @@ func _orb(b: Orb) -> void:
 	if b.bounce>4 and time>noise_time:
 		noise_time = time+0.12
 		feedback.emit("pop",-22,0.82,b.p,Color.TRANSPARENT)
-	_resolve(b)
+	if not rush: _resolve(b)
 
 func _bump() -> void:
 	var delta := bot.p-player.p
@@ -474,6 +509,9 @@ func step() -> void:
 		return
 	time += STEP
 	for i in pads.size(): recharge[i] = maxf(0,recharge[i]-STEP)
+	if rush:
+		rush.tick(self)
+		return
 	var free := mode in [LAB,FLIGHT,SAVE]
 	player.step(STEP,width,depth,roof,free)
 	if player.pressed: feedback.emit("hydraulic",-20,1.6 if player.flip>0 else 1.12,player.p,Color("cee9fa"))
@@ -481,7 +519,7 @@ func step() -> void:
 	_power(player)
 	if not bumpers.is_empty(): _deflect(player)
 	if bot:
-		if mode==DUEL: pilot.duel(bot,ball(),STEP,time,width,depth)
+		if mode==DUEL: pilot.duel(bot,ball(),STEP,time,width,depth,player)
 		else: pilot.circuit(bot,gate(against),gate(against+1),STEP)
 		bot.step(STEP,width,depth,roof)
 		_power(bot)

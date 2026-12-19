@@ -82,8 +82,14 @@ func _draw() -> void:
 		var region: String = outer.DISTRICTS[outer.zone(game.pos)]
 		if park>=0:
 			region = game.race.Route.NAMES[park]+"  /  "+("START + X" if game.pad.active else "F6")+"  GRAND PRIX"
+		if park>=0: region += "    "+("START + L3  JET RALLY" if game.pad.active else "F1  JET RALLY")
 		panel(Rect2(10,246,region.length()*6+12,14),INK)
 		font.text(self,Vector2(16,251),region,GOLD if park<0 else Color("72ebd1"))
+	var rally: RefCounted = game.arcade.tour
+	if rally.pinned(game) and game.pos.distance_squared_to(game.life.gps)<55*55:
+		var title: String = rally.TITLES[rally.index]+"   /   "+("START + L3" if game.pad.active else "F1")+"   JET RALLY"
+		panel(Rect2(10,226,title.length()*6+12,16),INK)
+		font.text(self,Vector2(16,231),title,GOLD)
 	if game.family:
 		var tip := "WALK TO A STOPPED CAR"
 		var car: Car = null if game.riding else game.nearest()

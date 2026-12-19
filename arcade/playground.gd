@@ -30,7 +30,7 @@ static func admissible(p: Vector3,previous: Vector3) -> bool:
 	return p.is_finite() and absf(p.x)<=34 and absf(p.z)<=47 and p.y>=0.3 and p.y<=23 and p.distance_squared_to(previous)>=64
 
 func _key(a: RefCounted) -> String:
-	return "course-%d-%d"%[hash(points),a.body]+a.garage.live.key_suffix()
+	return "course-v4-%d-%d"%[hash(points),a.body]+a.garage.live.key_suffix()
 
 func setup(a: RefCounted) -> void:
 	var r: RefCounted = a.run

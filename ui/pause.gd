@@ -27,7 +27,7 @@ func handle(game: Node, key: Key) -> void:
 		game.hud.map.resize_map(false)
 		game.audio.motor(false,0)
 	elif key in [KEY_UP,KEY_DOWN,KEY_W,KEY_S]:
-		selection = posmod(selection+(1 if key in [KEY_DOWN,KEY_S] else -1),10)
+		selection = posmod(selection+(1 if key in [KEY_DOWN,KEY_S] else -1),11)
 	elif key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D,KEY_ENTER]:
 		var step := -1 if key in [KEY_LEFT,KEY_A] else 1
 		match selection:
@@ -58,6 +58,8 @@ func handle(game: Node, key: Key) -> void:
 				if key==KEY_ENTER: game.change_family()
 			9:
 				if key==KEY_ENTER: game.arcade.open(game)
+			10:
+				if key==KEY_ENTER: game.arcade.jet(game)
 	game.hud.queue_redraw()
 
 func draw(hud: Control) -> void:
@@ -78,7 +80,7 @@ func draw(hud: Control) -> void:
 		hud.font.text(hud,Vector2(62,261),"ESC   /   LEONIDA",hud.GOLD)
 		return
 	hud.draw_rect(Rect2(0,0,640,360),Color("17152db5"))
-	hud.panel(Rect2(175,31,290,276),Color("22203d"))
+	hud.panel(Rect2(175,31,290,286),Color("22203d"))
 	hud.draw_rect(Rect2(175,31,290,4),Color("55dcc3"))
 	hud.font.text(hud,Vector2(194,49),"LEONIDA",hud.CREAM,2)
 	hud.font.text(hud,Vector2(349,52),"L3  CAMERA" if hud.game.pad.active else "F4  CAMERA",hud.GOLD)
@@ -86,8 +88,8 @@ func draw(hud: Control) -> void:
 	hud.font.text(hud,Vector2(320,340),"PSX CHARACTER CREATOR FREE BY HEYHEYTHERE  /  CC BY 4.0",hud.CREAM,1,true)
 	if hud.game.atelier.accepts(hud.game.riding):
 		hud.font.text(hud,Vector2(350,74),"LB  TUNING" if hud.game.pad.active else "F8  TUNING",hud.GOLD)
-	var names := ["RESUME","VSYNC","LIGHT PREVIEW","DAY CYCLE","PROFILER","LANGUAGE","WEATHER","GRAND PRIX","MODE 2","AFTERBURN"]
-	var values := ["",MODE_NAMES[vsync],LIGHTING[time_slot],"HELD" if rate==0 else "%dX"%RATES[rate],"ON" if hud.profiler else "OFF",Language.NAMES[Language.selected],["AUTO","CLEAR","STORM"][hud.game.weather.mode],"A" if hud.game.pad.active else "ENTER",("ON" if hud.game.family else "OFF")+(" / A" if hud.game.pad.active else " / ENTER"),"VIEW" if hud.game.pad.active else "F10"]
+	var names := ["RESUME","VSYNC","LIGHT PREVIEW","DAY CYCLE","PROFILER","LANGUAGE","WEATHER","GRAND PRIX","MODE 2","AFTERBURN","JET RALLY"]
+	var values := ["",MODE_NAMES[vsync],LIGHTING[time_slot],"HELD" if rate==0 else "%dX"%RATES[rate],"ON" if hud.profiler else "OFF",Language.NAMES[Language.selected],["AUTO","CLEAR","STORM"][hud.game.weather.mode],"A" if hud.game.pad.active else "ENTER",("ON" if hud.game.family else "OFF")+(" / A" if hud.game.pad.active else " / ENTER"),"VIEW" if hud.game.pad.active else "F10","L3" if hud.game.pad.active else "F1"]
 	for i in names.size():
 		var y := 95+19*i
 		var tint: Color = hud.CREAM

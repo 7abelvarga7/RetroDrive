@@ -37,7 +37,7 @@ func check_fleet(t: SceneTree,g: Node) -> void:
 	cfg.set_value("shore","cat_kart",[9,999])
 	garage.load_from(cfg)
 	t.check(garage.model==9 and Shore.valid(garage.live.values),"reject incomplete setup")
-	garage.load_from(g.arcade.config)
+	garage.load_from(g.arcade.config,true)
 
 func _physics(t: SceneTree) -> void:
 	var c := Car.new(1)
@@ -106,10 +106,13 @@ func garage_ui(t: SceneTree,g: Node) -> void:
 	t.tap(JOY_BUTTON_RIGHT_STICK)
 	t.check(a.state==a.GARAGE and a.garage.view.own_world_3d,"R3 garage")
 	await t.render("SHORE DRIVE")
-	for i in 5: t.tap(JOY_BUTTON_RIGHT_SHOULDER)
+	for i in 8: t.tap(JOY_BUTTON_RIGHT_SHOULDER)
 	t.check(a.garage.model==8 and a.body==0,"Volt Cat selected")
 	g.Language.selected = 1
-	for i in 6: t.tap(JOY_BUTTON_DPAD_DOWN)
+	t.tap(JOY_BUTTON_DPAD_DOWN)
+	t.tap(JOY_BUTTON_DPAD_RIGHT)
+	t.check(a.garage.live.values[Shore.DRIVE]==1,"opt in to Shore tuning")
+	for i in 5: t.tap(JOY_BUTTON_DPAD_DOWN)
 	t.tap(JOY_BUTTON_DPAD_RIGHT)
 	t.check(a.garage.live.values[Shore.PET]==1,"rider edit")
 	await t.render("BUNDA")
@@ -121,10 +124,10 @@ func garage_ui(t: SceneTree,g: Node) -> void:
 	t.tap(JOY_BUTTON_RIGHT_SHOULDER)
 	t.tap(JOY_BUTTON_LEFT_SHOULDER)
 	t.check(a.garage.live.values[Shore.POWER]==1 and a.garage.live.values[Shore.PET]==1,"per-car memory")
-	for i in 5: t.tap(JOY_BUTTON_LEFT_SHOULDER)
+	for i in 8: t.tap(JOY_BUTTON_LEFT_SHOULDER)
 	t.tap(JOY_BUTTON_B)
 	g.Language.selected = 0
-	t.check(a.state==a.HUB and not a.garage.view and a.garage.model==3,"dispose preview")
+	t.check(a.state==a.HUB and not a.garage.view and a.garage.model==0,"dispose preview")
 
 func roads(t: SceneTree,g: Node) -> void:
 	var a: RefCounted = g.arcade
@@ -145,6 +148,10 @@ func roads(t: SceneTree,g: Node) -> void:
 	t.key(KEY_ESCAPE)
 	t.key(KEY_F10)
 	t.key(KEY_F8)
+	t.key(KEY_DOWN)
+	t.key(KEY_DOWN)
+	t.key(KEY_RIGHT)
+	t.check(a.garage.live.values[Shore.CAMERA]==1,"choose Shore chase for road test")
 	t.key(KEY_F4)
 	t.check(not a.active and g.riding and g.riding.shore_setup!=null,"Mode 2 test drive")
 	if not g.riding: return

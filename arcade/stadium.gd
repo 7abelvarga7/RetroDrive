@@ -47,7 +47,7 @@ func setup(g: Node,r: Match) -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(Venue.SKY[r.mode])
 	cam.environment = env
-	cam.set_perspective(68,0.08,180)
+	cam.set_perspective(68,0.08,310 if r.full_pitch else 180)
 	add_child(cam)
 	cam.current = true
 	var light := DirectionalLight3D.new()
@@ -65,7 +65,8 @@ func setup(g: Node,r: Match) -> void:
 	var ink := piece(quad,cam)
 	ink.position.z = -1
 	ink.extra_cull_margin = 200
-	piece(Venue.new().make(r,paint))
+	if r.rush: r.rush.scene.build(self,r,r.rush)
+	else: piece(Venue.new().make(r,paint))
 	runner = _car(g,r.player,false)
 	if r.bot: opponent = _car(g,r.bot,true)
 	var geo := Geo.new()
@@ -87,6 +88,9 @@ func setup(g: Node,r: Match) -> void:
 	for p in r.pads:
 		var pad := piece(mesh)
 		pad.position = p+Vector3.UP*0.52
+		if r.full_pitch:
+			pad.scale = Vector3.ONE*(1.34 if pads.size()<6 else 0.67)
+			if pads.size()<6: pad.position.y = 0.84
 		pads.append(pad)
 	for i in r.marks.size(): marks.append(_marker(r,i))
 	geo = Geo.new()
@@ -110,7 +114,10 @@ func setup(g: Node,r: Match) -> void:
 		var positions := PackedVector3Array()
 		history.append(positions)
 		geo = Geo.new()
-		geo.box(Vector3.ZERO,Vector3.ONE,Kit.lit(Kit.MINT if index==0 else Kit.GOLD))
+		var trail: Color = Kit.MINT
+		for group in 3:
+			if g.arcade.tour.stars(group)==7: trail = [Kit.BLUE,Kit.GOLD,Kit.ROSE][group]
+		geo.box(Vector3.ZERO,Vector3.ONE,Kit.lit(trail if index==0 else Kit.GOLD))
 		mesh = geo.build(paint)
 		for j in 8:
 			var segment := piece(mesh)
@@ -134,7 +141,7 @@ func _car(g: Node,c: Car,enemy: bool) -> MeshInstance3D:
 	rolling.set_shader_parameter("rolling",true)
 	node.material_override = rolling
 	var jet := piece(Kit.jets(paint,tint),node)
-	jet.position = Vector3(0,c.half.y,-c.half.z)
+	jet.position = Vector3(0,c.half.y,-c.half.z)/c.shell_scale
 	if c.body==0: jet.position.y = 0.42
 	jets.append(jet)
 	var geo := Geo.new()
@@ -216,10 +223,10 @@ func _streak(index: int,point: Vector3,on: bool) -> void:
 func _pose(node: MeshInstance3D,c: Car,i: int) -> void:
 	var pose := Transform3D(c.previous_frame.slerp(c.frame,alpha),c.prev.lerp(c.p,alpha))
 	poses[i] = pose
-	node.transform = Transform3D(pose.basis*Basis(Vector3.UP,PI),pose.origin-pose.basis.y*c.half.y)
+	node.transform = Transform3D(pose.basis*Basis.from_scale(c.shell_scale)*Basis(Vector3.UP,PI),pose.origin-pose.basis.y*c.half.y)
 	node.material_override.set_shader_parameter("suspension",true)
 	node.material_override.set_shader_parameter("spin_angles",c.wheels.angles)
-	node.material_override.set_shader_parameter("compression",c.wheels.compression)
+	node.material_override.set_shader_parameter("compression",c.wheels.compression/c.shell_scale.y)
 	node.material_override.set_shader_parameter("locks",c.wheels.lock)
 	node.material_override.set_shader_parameter("braking",c.gas*c.face().dot(c.v)<-0.5 or c.slide)
 	node.material_override.set_shader_parameter("travel_steer",Vector2(c.travel,c.steer*0.49))
@@ -236,7 +243,7 @@ func update_scene(dt: float,lock: bool,look: Vector2,celebrate: float) -> void:
 	scene_time += dt
 	_pose(runner,r.player,0)
 	_streak(0,r.player.p-r.player.face()*r.player.half.z,r.player.v.length()>38 and not r.finished)
-	if r.ball(): _streak(1,r.ball().p,r.ball().v.length()>23 and not r.finished)
+	if r.ball(): _streak(1,r.ball().p,r.ball().live and r.ball().v.length()>23 and not r.finished)
 	if r.bot: _pose(opponent,r.bot,1)
 	for i in orbs.size():
 		var b := r.balls[i]
@@ -271,6 +278,7 @@ func update_scene(dt: float,lock: bool,look: Vector2,celebrate: float) -> void:
 			node.scale *= 1.0+dt*10.0
 			if node.scale.x>4.55: node.hide()
 	if r.park: r.park.present(r)
+	if r.rush: r.rush.scene.present(self,r,r.rush)
 	var point := r.target()
 	var racing := r.mode in [Match.SPRINT,Match.FLIGHT]
 	target.visible = racing or r.mode==Match.SAVE

@@ -229,6 +229,10 @@ func input(g: Node,event: InputEvent) -> void:
 	if state==EDIT:
 		_edit(g,key)
 	elif state==HUB:
+		if key==KEY_F1:
+			state = OFF
+			g.arcade.jet(g,choice)
+			return
 		if key in [KEY_ESCAPE,KEY_F6]:
 			state = OFF
 			g.pad.quarantine()
@@ -357,7 +361,7 @@ func test_draft(g: Node,track: Route,s: float) -> void:
 func start(g: Node) -> void:
 	if route.total<=0 or site: return
 	if not league.ranked and draft_return.is_empty():
-		league.put("skill200",level+1)
+		league.put("skill300",level+1)
 		league.put("opponents",amount)
 		_persist(g)
 	saved = {"pos":g.pos,"riding":g.riding,"cars":g.cars,"aboard":g.stream.aboard,"focus":g.focus,
@@ -684,6 +688,9 @@ func tick(g: Node,dt: float) -> void:
 			ceremony.begin(g,self)
 			_settle(g,false)
 			ghost.finish(self,g.testing)
+			if amount>0 and draft_return.is_empty() and g.arcade.Tour.CLUB.has(choice) and standings().find(racers[0])<3:
+				g.arcade.tour.sync_driver(g)
+				g.arcade.tour.stamp(g,g.arcade.Tour.GP+g.arcade.Tour.CLUB.find(choice))
 			personal_best = record==0 or timer<record
 			if personal_best:
 				record = timer

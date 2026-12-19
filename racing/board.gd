@@ -129,32 +129,45 @@ func _editor(h: Control,r: RefCounted,pad: bool) -> void:
 	_text(h,320,323,words("GOLD LINE   CLOSE LOOP     /     ESC OR B   CANCEL","ARANY VONAL   KÖR BEZÁRÁSA     /     ESC VAGY B   MÉGSE"),GOLD,1,true)
 
 const Pilot := preload("res://racing/pilot.gd")
-const SKILL_RECT := Rect2(118,195,200,23)
+const SKILL_RECT := Rect2(22,195,Pilot.LEVELS,23)
 const BANDS := [
 	["VERY SLOW ROOKIE","LASSÚ ÚJONC"],["ROOKIE","ÚJONC"],["BEGINNER","KEZDŐ"],["LEARNER","TANULÓ"],
 	["NOVICE","ÚJ VERSENYZŐ"],["SUNDAY","HÉTVÉGI"],["LOCAL","HELYI"],["STREET","UTCAI"],
 	["AMATEUR","AMATŐR"],["SPRINT","SPRINT"],["TOURING","TÚRA"],["CLUB","KLUB"],["CLUB PLUS","KLUB PLUSZ"],
 	["REGIONAL","TERÜLETI"],["EXPERT","SZAKÉRTŐ"],["NATIONAL","ORSZÁGOS"],["SEMI PRO","FÉLPROFI"],
 	["PRO","PROFI"],["PRO PLUS","PROFI PLUSZ"],["ELITE","ELIT"],["MASTER","MESTER"],["ACE","ÁSZ"],
-	["CHAMPION","BAJNOK"],["SUPER PRO","SZUPERPROFI"],["IMPOSSIBLE","LEHETETLEN"]]
+	["CHAMPION","BAJNOK"],["SUPER PRO","SZUPERPROFI"],["GRANDMASTER","NAGYMESTER"]]
+const EXTRA_BANDS := [
+	["WORLD CLASS","VILÁGKLASSZIS"],["WORLD CHAMPION","VILÁGBAJNOK"],["LEGEND","LEGENDA"],
+	["ALL-TIME GREAT","ÖRÖK LEGENDA"],["IMMORTAL","HALHATATLAN"],["SUPERHUMAN","EMBERFELETTI"],
+	["RELENTLESS","KÍMÉLETLEN"],["UNSTOPPABLE","MEGÁLLÍTHATATLAN"],["INVINCIBLE","LEGYŐZHETETLEN"],
+	["BEYOND LIMITS","HATÁROKON TÚL"]]
+const FINAL := ["IMPOSSIBLE","LEHETETLEN"]
 
 static func skill_at(x: float) -> int:
 	return clampi(floori((x-SKILL_RECT.position.x)*Pilot.LEVELS/SKILL_RECT.size.x),0,Pilot.LEVELS-1)
 
 static func skill_name(level: int) -> String:
+	if level==Pilot.LEVELS-1: return FINAL[Language.selected]
+	if level>=Pilot.ORIGINAL: return EXTRA_BANDS[(level-Pilot.ORIGINAL)/Pilot.EXTRA_STEPS][Language.selected]
 	return BANDS[level/Pilot.STEPS][Language.selected]
 
 func _difficulty(h: Control,level: int,sel: bool,ranked: bool) -> void:
 	var ink := DARK if sel else GOLD
-	var label := "%03d/200  %s"%[level+1,skill_name(level)]
+	var label := "%03d/%d  %s"%[level+1,Pilot.LEVELS,skill_name(level)]
 	_text(h,218,198,(label if ranked else "< "+label+" >"),ink,1,true)
-	h.draw_rect(Rect2(117,209,202,7),DARK)
-	for i in Pilot.BANDS:
-		var tint := MINT.lerp(GOLD,i/12.0) if i<=12 else GOLD.lerp(PINK,(i-12)/12.0)
-		h.draw_rect(Rect2(118+8*i,210,7,5),Color("484360"))
-		var width := clampi(level-i*8+1,0,7)
-		if width>0: h.draw_rect(Rect2(118+8*i,210,width,5),tint)
-	h.draw_rect(Rect2(118+level,208,1,9),WHITE)
+	# A full row gives each level one selectable pixel at 640×360.
+	var x := SKILL_RECT.position.x
+	h.draw_rect(Rect2(x-1,209,SKILL_RECT.size.x+2,7),DARK)
+	for i in BANDS.size()+EXTRA_BANDS.size():
+		var size := Pilot.STEPS if i<BANDS.size() else Pilot.EXTRA_STEPS
+		var start := i*size if i<BANDS.size() else Pilot.ORIGINAL+(i-BANDS.size())*size
+		var t := float(start)/Pilot.LEVELS
+		var tint := MINT.lerp(GOLD,t*2) if t<=0.5 else GOLD.lerp(PINK,2*t-1)
+		h.draw_rect(Rect2(x+start,210,size-1,5),Color("484360"))
+		var width := clampi(level-start+1,0,size-1)
+		if width>0: h.draw_rect(Rect2(x+start,210,width,5),tint)
+	h.draw_rect(Rect2(x+level,208,1,9),WHITE)
 
 func _hub(h: Control,r: RefCounted,pad: bool) -> void:
 	var l: RefCounted = r.league
@@ -179,7 +192,7 @@ func _hub(h: Control,r: RefCounted,pad: bool) -> void:
 		var sel: bool = r.selection==i
 		h.draw_rect(Rect2(18,y,308,22),MINT if sel else (Color("383154") if i>=6 else PANEL))
 		if i>=6: h.draw_rect(Rect2(18,y,3,22),GOLD if i==6 else PINK)
-		_text(h,30,y+7,rows[i],DARK if sel else WHITE)
+		_text(h,30,y+(3 if i==3 else 7),rows[i],DARK if sel else WHITE)
 		if i==3:
 			_difficulty(h,r.level,sel,l.ranked)
 			continue
@@ -290,7 +303,8 @@ func draw(h: Control,r: RefCounted) -> void:
 		h.draw_rect(Rect2(0,0,640,360),DARK)
 		_text(h,20,22,"LEONIDA",MINT,2)
 		_text(h,118,22,"GRAND PRIX",WHITE,2)
-		for i in 13:
+		if r.state==r.HUB: _text(h,369,26,("L3" if pad else "F1")+" JET RALLY",MINT)
+		for i in 6:
 			var x := 263+i*16
 			h.draw_rect(Rect2(x,22,12,12),DARK.lerp(PINK,0.25+i*0.05))
 			h.draw_rect(Rect2(x,22 if i%2 else 28,12,6),Color("513657"))
@@ -315,7 +329,7 @@ func draw(h: Control,r: RefCounted) -> void:
 		var caption := words("PAUSED","SZÜNET")
 		_text(h,320,65,caption+"   "+clock(r.timer),GOLD,2,true)
 		if r.amount:
-			_text(h,320,86,words("DIFFICULTY","NEHÉZSÉG")+"  %03d / 200   %s"%[r.level+1,skill_name(r.level)],MINT,1,true)
+			_text(h,320,86,words("DIFFICULTY","NEHÉZSÉG")+"  %03d / %d   %s"%[r.level+1,Pilot.LEVELS,skill_name(r.level)],MINT,1,true)
 		for i in order.size():
 			var row: Dictionary = order[i]
 			var who: String = r.DRIVERS[row.id] if row.id else words("YOU","TE")

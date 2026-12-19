@@ -9,7 +9,11 @@ const HALF := [Vector3(0.89,0.414,1.239),Vector3(1.04,0.59,2.27),Vector3(1.08,0.
 const CURVE := Surface.R
 const MAX_SPEED := Profile.MAX_SPEED
 const GRAVITY := Profile.G
-const FLIP_TIME := 0.62
+const FLIP_TIME := 0.65
+const BOOST_TICKS := 12
+var boost_left := 0
+var dodge_ticks := 0
+var shell_scale := Vector3.ONE
 const Shore := preload("res://simulation/afterburn/shore.gd")
 var setup: Shore
 var shore: Shore
@@ -73,6 +77,18 @@ func install(snapshot: Array) -> void:
 	setup = Shore.new(snapshot)
 	shore = setup if setup.values[Shore.DRIVE] else null
 	threshold = sqrt(0.13) if shore else 0.70
+	# Street meshes have almost twice the Manta wheelbase. Bring the
+	# collision envelope, tyre travel and artwork into arena units together.
+	var on_floor := p.y-half.y
+	shell_scale = Vector3.ONE
+	if not shore and body!=0:
+		shell_scale = Vector3(0.80,0.70,0.60) if body==1 else Vector3(0.80,0.64,0.57)
+	half = HALF[body]*shell_scale
+	inverse_inertia = Profile.inertia_inv(half)
+	wheels.configure(body,shell_scale)
+	if grounded:
+		p.y = on_floor+half.y
+		snap_pose()
 
 func spawn(at: Vector3,heading := 0.0) -> void:
 	p = at
@@ -84,7 +100,7 @@ func spawn(at: Vector3,heading := 0.0) -> void:
 	previous_frame = frame
 	grounded = true
 	wheels = Wheels.new()
-	wheels.configure(body)
+	wheels.configure(body,shell_scale)
 	wheels.mask = 15
 	travel = 0
 	drift = 0
@@ -107,6 +123,9 @@ func spawn(at: Vector3,heading := 0.0) -> void:
 	reset_lock = 0
 	reset_touch = false
 	fuel = 100
+	boost_left = 0
+	dodge_ticks = 0
+	axis = Vector3.ZERO
 	pad_lock = 0
 	pressed = false
 	sliding = false
@@ -159,15 +178,22 @@ func _jump() -> void:
 			v += frame.y*Profile.JUMP
 		else:
 			var dir := dodge_input.normalized()
-			var thrust := frame*Vector3(dir.x,0,dir.y)
+			# The dodge impulse is horizontal even when the nose points
+			# up. Spin is in local axes. Do not mix the two coordinate frames.
+			var ahead := face().slide(Vector3.UP)
+			if ahead.length_squared()<0.0001: ahead = Vector3.UP.cross(frame.x)
+			ahead = ahead.normalized()
+			var across := ahead.cross(Vector3.UP)
+			var forward := v.dot(face())
+			var speed := clampf(absf(forward)/MAX_SPEED,0,1)
+			var backwards := dir.y>0 if absf(forward)<1 else dir.y*forward>0
+			var gain := (1.0+1.5*speed)*(16.0/15.0) if backwards else 1.0
+			var impulse := across*dir.x*(1+0.9*speed)-ahead*dir.y*gain
+			v += impulse*5.0*Profile.S
 			axis = Vector3(dir.y,0,-dir.x)
 			flip = FLIP_TIME
+			dodge_ticks = 78
 			kick = 0.42
-			var speed := absf(v.dot(face()))/MAX_SPEED
-			var factor := lerpf(1.0,1.0+speed*0.68,dir.x*dir.x)
-			if dir.y>0: factor += dir.y*speed*0.34
-			v += thrust*5.0*Profile.S*factor
-			if v.y<0: v.y *= 0.28
 	else: return
 	pressed = true
 
@@ -195,9 +221,17 @@ func _road(dt: float) -> void:
 	elif pedal*along<0:
 		v -= front*signf(along)*minf(speed,Profile.BRAKE*dt)
 	else:
-		var ratio := 1.07 if body==1 else 1.0
-		var amount := absf(pedal)*Profile.drive(speed/ratio)*dt
-		v += front*signf(pedal)*clampf(Profile.CRUISE*ratio-speed,0,amount)
+		var amount := absf(pedal)*Profile.drive(speed)*dt
+		v += front*signf(pedal)*clampf(Profile.CRUISE-speed,0,amount)
+		# Sustained lock scrubs speed even at full throttle. Blend the
+		# measured cornering envelope into the straight-line drive curve.
+		var lock := steer*steer*(1.0-drift)
+		if lock>0 and speed>0:
+			var corner := 12.34*Profile.S
+			var desired := speed+(corner-speed)*(1-exp(-dt/0.74704))
+			if speed>corner: desired = move_toward(speed,corner,minf(3.55*Profile.S,(speed-corner)*1.45)*dt)
+			var scrub := maxf(0.0,absf(v.dot(front))-desired)
+			v -= front*signf(along)*scrub*lock
 	v += (Vector3.DOWN*GRAVITY+wheels.force).slide(frame.y)*dt
 	if wheels.mask!=15 and spin.length_squared()>0.0001:
 		var tilt := Vector3(spin.x,0,spin.z)
@@ -219,7 +253,7 @@ func _aerial(dt: float) -> void:
 		input.y = 0
 	if flip>0:
 		# Cancel only the pitch component. Independent roll remains available.
-		if axis.x*stick.y< -0.5 and flip<FLIP_TIME-0.085:
+		if axis.x*stick.y< -0.5 and flip<=FLIP_TIME-0.041:
 			axis.x = 0
 			spin.x = 0
 			if absf(axis.z)<0.05: flip = 0
@@ -227,9 +261,16 @@ func _aerial(dt: float) -> void:
 			var step := minf(dt,flip)
 			var angle := TAU*step/FLIP_TIME
 			frame = frame*Basis(axis.normalized(),angle*axis.length())
-			flip -= step
+			flip = maxf(0,flip-step)
+			if flip<0.00001: flip = 0
 			input.x = 0
 			input.y = 0
+	if dodge_ticks>0:
+		# Vertical damping starts 150 ms into the dodge. After the short
+		# initial window it only arrests downward motion, allowing takeoff.
+		var elapsed := 78-dodge_ticks
+		if elapsed>=18 and (elapsed<25 or v.y<0): v.y *= 0.65
+		dodge_ticks -= 1
 	var damping := Profile.DAMP*Vector3(1-absf(input.x),1-absf(input.y),1)
 	spin = (spin+(Profile.TORQUE*input-damping*spin)*dt).limit_length(Profile.MAX_SPIN)
 	if spin.length_squared()>0.000001: frame = frame*Basis(spin.normalized(),spin.length()*dt)
@@ -276,6 +317,7 @@ func _surface(dt: float,width: float,depth: float,ceiling: float) -> void:
 			grounded = true
 			grace = 0.08 if shore else 0.065
 			dodge = 0
+			dodge_ticks = 0
 			hold = 0
 			hold_ticks = 0
 			release_charge = false
@@ -332,7 +374,10 @@ func step(dt: float,width: float,depth: float,ceiling: float,unlimited := false)
 	if not shore and hold_ticks<=0 and not release_charge and not pressed:
 		dodge = maxf(0,dodge-dt)
 		if dodge<0.00001: dodge = 0
-	boosting = boost and (unlimited or fuel>0)
+	if not shore and boost and not boosting and (unlimited or fuel>0):
+		boost_left = BOOST_TICKS
+	boosting = (boost or boost_left>0) and (unlimited or fuel>0)
+	if boost_left>0: boost_left -= 1
 	if grounded:
 		if shore: shore.drive(self,dt)
 		else: _road(dt)
