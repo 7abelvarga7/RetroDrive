@@ -39,6 +39,8 @@ var pace := 3
 var slot := -1
 var hu := 0
 var preview := Garage.new()
+const Card := preload("res://ui/tour_card.gd")
+var card: Card
 var chart: Tour.Route
 var snapshot := {}
 var pinned := -1
@@ -83,7 +85,7 @@ func open(g: Node,keep := false) -> void:
 	g.guard_street_input()
 	preview.slot = slot
 	preview.load_from(g.arcade.config,true)
-	preview.open(g)
+	if not book: preview.open(g)
 	_select(selection)
 	g.hud.queue_redraw()
 
@@ -100,6 +102,7 @@ func _close(g: Node,where := NONE) -> void:
 func _launch(g: Node,mode: int) -> void:
 	match mode:
 		BOOK:
+			preview.close()
 			book = true
 			_select(selection)
 		STREETS: _close(g)
@@ -132,7 +135,8 @@ func _select(i: int) -> void:
 	selection = posmod(i,Tour.ORDER.size())
 	var bit: int = Tour.ORDER[selection]
 	chart = null
-	if not book or (bit>=Tour.AIR and bit<Tour.CITY): return
+	card = null
+	if not book: return
 	if bit>=Tour.GP and bit<Tour.AIR:
 		chart = Tour.Route.new()
 		chart.venue(Tour.CLUB[bit-Tour.GP])
@@ -140,7 +144,8 @@ func _select(i: int) -> void:
 		var city: int = Tour.CITY_ORDER[bit-Tour.CITY]
 		chart = Tour.Route.new()
 		chart.streets(city,PackedInt32Array(Tour.CITY_PINS[city]))
-	elif Tour.RULE[_site(bit)]!=Tour.PARK: chart = Tour.road(_site(bit))
+	elif (bit<Tour.GP or bit==Tour.FINAL) and Tour.RULE[_site(bit)]!=Tour.PARK: chart = Tour.road(_site(bit))
+	card = Card.new(bit,_site(bit),chart,hu)
 
 func _fixed(bit: int) -> bool:
 	return (bit<Tour.GP and Tour.RULE[bit]==Tour.PARK) or bit==Tour.AIR+1
@@ -251,6 +256,7 @@ func key(g: Node,k: Key) -> void:
 	if k in [KEY_ESCAPE,KEY_BACKSPACE,KEY_F12]:
 		if book:
 			book = false
+			preview.open(g)
 		else: _close(g)
 	elif k==KEY_F8: _launch(g,BUILD)
 	elif k==KEY_F2: _launch(g,DRIVERS)
@@ -306,15 +312,15 @@ func input(g: Node,event: InputEvent) -> void:
 			if selection!=idx: _select(idx)
 			if click: key(g,KEY_ENTER)
 	elif click and p.x>=300:
-		if p.y>=279:
+		if p.y>=276:
 			if p.x<415: key(g,KEY_F8)
 			elif p.x<507: key(g,KEY_M)
 			else: key(g,KEY_ENTER)
-		elif p.y>=245: key(g,KEY_LEFT if p.x<462 else KEY_RIGHT)
+		elif p.y>=242: key(g,KEY_LEFT if p.x<462 else KEY_RIGHT)
 
 func tick(g: Node,dt: float) -> void:
 	elapsed += dt
-	preview.tick(g,dt)
+	if preview.view: preview.tick(g,dt)
 
 func prompt(g: Node,pad: bool,pause := false) -> String:
 	var go := ("X" if pad else "R") if pause else ("A" if pad else "ENTER")
@@ -469,8 +475,8 @@ func _draw_book(h: Control,tour: Tour,pad: bool) -> void:
 		var tint := INK if idx==selection else PAPER
 		_rect(h,21,y,265,25,accent if idx==selection else PANEL)
 		_text(h,30,y+9,"%02d"%(idx+1),tint)
-		_text(h,58,y+9,_name(id),tint)
-		_text(h,162,y+9,_type(id),INK if idx==selection else SOFT)
+		_text(h,53,y+9,_name(id),tint)
+		_text(h,174,y+9,_type(id),INK if idx==selection else SOFT)
 		_rect(h,266,y+8,9,9,INK)
 		if tour.has(id): _rect(h,268,y+10,5,5,accent)
 	if page==3:
@@ -485,30 +491,13 @@ func _draw_book(h: Control,tour: Tour,pad: bool) -> void:
 	_rect(h,299,83,319,3,accent)
 	_text(h,459,98,_name(bit),PAPER,2,true)
 	_text(h,459,120,_type(bit)+"   /   "+Tour.place(_site(bit)),accent,1,true)
-	_rect(h,310,137,297,75,INK)
-	if chart and chart.total>0:
-		var bounds := chart.bounds
-		var scale := minf(270/maxf(1,bounds.size.x),61/maxf(1,bounds.size.y))
-		var outline := PackedVector2Array()
-		for j in 201: outline.append((chart.at(chart.total*j/200.0)-bounds.get_center())*scale+Vector2(459,174))
-		h.draw_polyline(outline,accent,2)
-		var p := outline[int(elapsed*36)%200]
-		_rect(h,int(p.x)-2,int(p.y)-2,5,5,PAPER)
-		_text(h,316,199,"%d M"%roundi(chart.total),SOFT)
-	else:
-		h.draw_rect(Rect2(381,144,155,60),accent,false,2)
-		_rect(h,458,144,2,60,accent)
-		h.draw_arc(Vector2(459,174),18,0,TAU,32,accent,1)
-		for i in 2:
-			_rect(h,376+155*i,162,10,24,[TEAL,PINK][i])
-			_rect(h,417+i*75,168+roundi(sin(elapsed*2+i*PI)*17),9,12,[TEAL,PINK][i])
-		h.draw_circle(Vector2(459+sin(elapsed*2)*28,174+cos(elapsed*3)*11),5,GOLD)
+	if card: card.draw(h,accent,elapsed)
 	_text(h,459,223,_goal(bit),PAPER,1,true)
 	var fixed := _fixed(bit)
 	var speed := t("FIXED CHALLENGE","RÖGZÍTETT FELADAT") if fixed else "<    "+t("PACE","TEMPÓ")+"   %d/7   "%pace+str(Jet.LEVEL[pace-1])+"    >"
 	_text(h,459,251,speed,GOLD,1,true)
 	_text(h,359,286,("X" if pad else "F8")+t("  GARAGE","  GARÁZS"),PAPER,1,true)
-	_text(h,460,286,("R3" if pad else "M")+"  GPS",PAPER,1,true)
+	_text(h,460,286,("R3" if pad else "M")+"  GPS",SOFT if locked else PAPER,1,true)
 	_rect(h,509,276,109,29,SOFT if locked else accent)
 	_text(h,563,286,t("LOCKED","ZÁRVA") if locked else ("A" if pad else "ENTER")+t("  START","  RAJT"),INK,1,true)
 	_bar(h,306,314,tour)

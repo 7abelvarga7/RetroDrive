@@ -76,6 +76,7 @@ func verify() -> void:
 	check(h.active and not g.scene.visible and not h.book and h.preview.view!=null,"boot hub")
 	tap(JOY_BUTTON_A)
 	await render("COAST KICK")
+	check(h.preview.view==null,"no hidden showroom in event book")
 	tap(JOY_BUTTON_RIGHT_SHOULDER)
 	check(h.selection==8,"jump district")
 	tap(JOY_BUTTON_X)
@@ -99,7 +100,12 @@ func verify() -> void:
 	for i in Tour.ORDER.size():
 		h._select(i)
 		await render(h._name(Tour.ORDER[i]))
-		if h.chart: check(h.chart.total>0,"charted route "+str(i))
+		check(h.card!=null and h.card.info.size()==3 and not h.card.spots.is_empty(),"event card "+str(i))
+		if h.chart: check(h.chart.total>0 and h.card.path.size()==241,"charted route "+str(i))
+		if Tour.ORDER[i]<Tour.GP or Tour.ORDER[i]==Tour.FINAL:
+			check(h.card.spots.size()==Tour.SECTORS[h._site(Tour.ORDER[i])],"linked gate count "+str(i))
+		for p in h.card.spots:
+			check(Rect2(313,138,193,73).has_point(p),"card marker inside bounds "+str(i))
 	h._select(Tour.FINAL)
 	key(KEY_ENTER)
 	check(h.active and not a.active,"locked finale")
@@ -152,6 +158,7 @@ func verify() -> void:
 	key(KEY_ENTER)
 	check(h.active and a.tour.slot==0 and a.tour.total()==0 and h.preview.model==model,"switch to guest")
 	key(KEY_ESCAPE)
+	check(h.preview.view!=null,"showroom restored on return to HQ")
 	for mode in [h.SETTINGS,h.GRID,h.ARENA,h.RALLY]:
 		h.item = mode
 		key(KEY_ENTER)
