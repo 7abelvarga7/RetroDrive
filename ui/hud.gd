@@ -82,6 +82,7 @@ func _draw() -> void:
 		var region: String = outer.DISTRICTS[outer.zone(game.pos)]
 		if park>=0:
 			region = game.race.Route.NAMES[park]+"  /  "+("START + X" if game.pad.active else "F6")+"  GRAND PRIX"
+		if park>=0: region += "    "+("START  JET RALLY" if game.pad.active else "F1  JET RALLY")
 		panel(Rect2(10,246,region.length()*6+12,14),INK)
 		font.text(self,Vector2(16,251),region,GOLD if park<0 else Color("72ebd1"))
 	if game.family:

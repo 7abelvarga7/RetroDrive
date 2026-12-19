@@ -3,7 +3,10 @@ extends RefCounted
 const Route := preload("res://racing/courses.gd")
 const SLOTS := 6
 const PLACEMENTS := 5
-const CEILING := 2000
+const Pilot := preload("res://racing/pilot.gd")
+const ORIGINAL_CAP := 2000
+const POINTS_PER_LEVEL := 10
+const CEILING := ORIGINAL_CAP+Pilot.EXTRA*POINTS_PER_LEVEL
 const RANKS := [["BRONZE","BRONZ"],["SILVER","EZÜST"],["GOLD","ARANY"],["PLATINUM","PLATINA"],
 	["DIAMOND","GYÉMÁNT"],["MASTER","MESTER"],["ELITE","ELIT"],["CHAMPION","BAJNOK"]]
 const DISCIPLINES := [["ROAD","ORSZÁGÚT"],["FORMULA","FORMULA"],["RALLY","RALI"]]
@@ -53,9 +56,25 @@ static func rank_name(rating: int,lang: int) -> String:
 	var name: String = RANKS[tier(rating)][lang]
 	return name if tier(rating)==7 else name+" "+["III","II","I"][mini(2,rating%250*3/250)]
 
+static func progress(rating: int) -> float:
+	var start := tier(rating)*250
+	var stop := CEILING if tier(rating)==RANKS.size()-1 else start+250
+	return inverse_lerp(start,stop,rating)
+
+# Preserve the old rating-to-level relationship up to 2,000 points.
+# The additional 100 levels extend the Champion range.
+static func level_for(rating: int) -> int:
+	if rating<=ORIGINAL_CAP:
+		return roundi(maxi(0,rating)*float(Pilot.ORIGINAL-1)/ORIGINAL_CAP)
+	return mini(Pilot.LEVELS-1,Pilot.ORIGINAL-1+roundi(float(rating-ORIGINAL_CAP)/POINTS_PER_LEVEL))
+
+static func rating_for(level: int) -> float:
+	if level<Pilot.ORIGINAL: return level*ORIGINAL_CAP/float(Pilot.ORIGINAL-1)
+	return ORIGINAL_CAP+(level+1-Pilot.ORIGINAL)*POINTS_PER_LEVEL
+
 func skill(index: int,id := -1) -> int:
 	var bonus := clampi(number("form"+str(discipline(index)),id),-150,150)
-	return clampi(roundi((points(id)+bonus)*199.0/CEILING),0,199)
+	return level_for(points(id)+bonus)
 
 func signin(r: RefCounted,id: int) -> void:
 	config = r.config
@@ -64,7 +83,8 @@ func signin(r: RefCounted,id: int) -> void:
 	ranked = false
 	pending = false
 	warning = false
-	manual = clampi(number("skill200",-1,0)-1, -1,199)
+	manual = clampi(number("skill300")-1,-1,Pilot.LEVELS-1)
+	if manual<0: manual = clampi(number("skill200")-1,-1,Pilot.ORIGINAL-1)
 	if manual<0:
 		# Preserve the old endpoints and place each saved band on the new scale.
 		manual = roundi((clampi(number("skill"),1,25)-1)*199.0/24) if number("skill")>0 else 99
@@ -141,7 +161,7 @@ func finish(r: RefCounted,retired := false) -> void:
 		margin = clampf(-lead*6.0,-1.0,1.0)
 	var expected := 0.0
 	for i in 5:
-		var rival := opponents*CEILING/199.0+(2-i)*32
+		var rival := rating_for(opponents)+(2-i)*32
 		expected += 0.2/(1.0+pow(10,(rival-strength)/380.0))
 	var score := (6-place)/5.0
 	var scale := 285.0 if total<PLACEMENTS else (125.0 if total<15 else 87.0)

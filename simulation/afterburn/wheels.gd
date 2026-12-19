@@ -18,10 +18,13 @@ var support := Vector3.UP
 var force := Vector3.ZERO
 var torque := Vector3.ZERO
 
-func configure(body: int) -> void:
+func configure(body: int,scale := Vector3.ONE) -> void:
 	var x: float = [0.71,0.9682,0.94554][body]
 	var z: float = [0.815,1.42141,1.519][body]
 	var r: float = [0.314,0.325,0.412][body]
+	x *= scale.x
+	z *= scale.z
+	r *= scale.y
 	radii = Vector4.ONE*r
 	hubs.clear()
 	for i in 4:

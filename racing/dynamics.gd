@@ -62,6 +62,8 @@ var pressure_drag := 0.00136
 var steer_ratio := 1.0
 var grip := 1.0
 var damping := 1.0
+var corner_stiffness := 1.0
+var stability := 0.0
 var wheelbase := 2.8
 var load := Vector4.ONE*0.25
 
@@ -108,6 +110,8 @@ func setup(c: Node,track: Course) -> void:
 	steer_ratio = float(spec.steer)*float(c.tune.get("steer",1.0))
 	grip = float(c.tune.get("grip",1.0))
 	damping = float(c.tune.get("damper",1.0))
+	corner_stiffness = float(c.tune.get("corner_stiffness",1.0))
+	stability = float(c.tune.get("stability",0.0))
 
 func coefficient(kind: int) -> float:
 	var unpaved := Book.loose(kind) or kind==Book.SNOW
@@ -357,7 +361,7 @@ func drive(c: Node,dt: float,pedal: float,steer: float,drift: bool) -> void:
 		if i>=2 and drift: fx = -signf(v)*minf(speed*5.0,capacity*0.87)
 		# Progressive shoulder and breakaway. A loose surface needs a
 		# larger slip angle to build lateral force than a slick on asphalt.
-		var stiffness := (132.0 if i<2 else 151.0*rear_grip)*clampf(traction[i],0.56,1.54)
+		var stiffness := (132.0 if i<2 else 151.0*rear_grip)*clampf(traction[i],0.56*corner_stiffness,1.54*corner_stiffness)
 		var demand_y := -slip_angle*load[i]*stiffness*rigidity
 		var ratio := demand_y/maxf(0.0001,capacity)
 		var fy := capacity*sin(1.44*atan(ratio/1.44))
@@ -412,7 +416,7 @@ func drive(c: Node,dt: float,pedal: float,steer: float,drift: bool) -> void:
 		# Stability assist damps excess yaw under trail braking.
 		var limit_yaw := grip_load*(traction.x*support.x+traction.y*support.y)*0.5/maxf(speed,5)
 		var request := clampf(tan(angle)*v/wheelbase,-limit_yaw,limit_yaw)
-		yaw_rate = lerpf(yaw_rate,request,1.0-exp(-dt*5.0))
+		yaw_rate = lerpf(yaw_rate,request,1.0-exp(-dt*(5.0+10.0*stability)))
 	if speed<6 and contact:
 		# Near rest the dynamic slip equations become singular. Blend into
 		# no-slip bicycle kinematics, including signed reverse steering.

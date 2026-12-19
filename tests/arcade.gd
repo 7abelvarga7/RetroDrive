@@ -159,7 +159,7 @@ func simulations() -> void:
 	r.ball().reset(Vector3(0,3,-r.depth-r.ball().radius+0.03),Vector3.FORWARD*12)
 	r.step()
 	check(r.won,"overtime ends at next point")
-	var practice := Match.new(0,1,0)
+	var practice := Match.new(0,1,0,0,true)
 	practice.player.spawn(practice.pads[0])
 	practice.player.fuel = 1
 	practice.step()
@@ -244,6 +244,8 @@ func camera_checks() -> void:
 	var r := a.run
 	var cam := a.arena.cam
 	var c := r.player
+	var stock := c.setup
+	c.setup = Car.Shore.new()
 	var start := c.p
 	for p in [start,Vector3(0,8,2),Vector3(r.width-c.half.y,14,0),Vector3(0,r.roof-c.half.y,1),Vector3(0,6,r.depth-1)]:
 		c.p = p
@@ -260,7 +262,6 @@ func camera_checks() -> void:
 		check(clip.w>=0.43 and absf(cam.position.z)<r.depth and cam.transform.is_finite(),"lens stays inside arena")
 		check(not cam.is_position_behind(c.p),"car stays in front of lens")
 	check(cam.keep_aspect==Camera3D.KEEP_WIDTH and cam.fov>90 and cam.fov<110,"Shore camera FOV")
-	var stock := c.setup
 	c.setup = null
 	a.arena.snap = true
 	a.arena.update_scene(1.0/60,false,Vector2.ZERO,0)
@@ -315,6 +316,7 @@ func verify() -> void:
 	tap(JOY_BUTTON_BACK)
 	check(a.active and a.menu() and not g.settings.active,"pause shortcut")
 	await render("AFTERBURN")
+	preload("res://tests/arena_response.gd").new().verify(self,g)
 	await preload("res://tests/shore.gd").new().garage_ui(self,g)
 	tap(JOY_BUTTON_X)
 	await render("PIT SETUP")
@@ -420,7 +422,7 @@ func verify() -> void:
 		await render(Match.TITLES[id])
 		key(KEY_ENTER)
 		check(a.state==a.PLAY and a.choice==id,"start "+str(id))
-		check(not a.lock,"Shore chase start "+str(id))
+		check(not a.lock,"car camera start "+str(id))
 		g._physics_process(1.0/60)
 		await render("TURBÓ" if id%2 else "BOOST")
 		if id==Match.LAB:

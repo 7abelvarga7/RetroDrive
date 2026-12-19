@@ -130,11 +130,11 @@ func _card(h: Control,l: League,id: int,lang: int,p: Vector2) -> void:
 	f.text(h,p+Vector2(16,14),label,tone,2)
 	f.text(h,p+Vector2(294,17),"%d RP"%rating,WHITE)
 	h.draw_rect(Rect2(p+Vector2(16,38),Vector2(350,5)),INK)
-	h.draw_rect(Rect2(p+Vector2(16,38),Vector2(350*(rating-rank*250)/250.0,5)),tone)
+	h.draw_rect(Rect2(p+Vector2(16,38),Vector2(350*League.progress(rating),5)),tone)
 	f.text(h,p+Vector2(16,56),("FUTAM %d   GYŐZELEM %d   DOBOGÓ %d   CSÚCS %d" if hu else "RACES %d   WINS %d   PODIUMS %d   PEAK %d")%[races,l.number("wins",id),l.number("podiums",id),l.number("peak",id,1000)],WHITE)
 	f.text(h,p+Vector2(16,74),("SOROZAT %d   TISZTA %d   FELADVA %d" if hu else "STREAK %d   CLEAN %d   RETIRED %d")%[l.number("streak",id),l.number("clean",id),l.number("dnf",id)],WHITE)
 	for i in 3:
-		f.text(h,p+Vector2(16+i*121,96),League.DISCIPLINES[i][lang]+"  %d/200"%(l.skill([0,10,11][i],id)+1),MINT)
+		f.text(h,p+Vector2(16+i*121,96),League.DISCIPLINES[i][lang]+"  %d/%d"%[l.skill([0,10,11][i],id)+1,League.Pilot.LEVELS],MINT)
 	f.text(h,p+Vector2(16,120),"UTOLSÓ FUTAMOK            HELY    SZINT     RP" if hu else "RECENT RACES              PLACE   LEVEL     RP",GOLD)
 	var j := 0
 	for entry: Array in l.results(id):

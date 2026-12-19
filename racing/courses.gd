@@ -119,7 +119,7 @@ func venue(id: int) -> void:
 	_bake(plan,radius)
 	_profile()
 
-func streets(town: int,ids: PackedInt32Array) -> bool:
+func streets(town: int,ids: PackedInt32Array,radius := 9.0) -> bool:
 	if not valid(town,ids): return false
 	competition = false
 	index = NAMES.size()+town
@@ -135,7 +135,7 @@ func streets(town: int,ids: PackedInt32Array) -> bool:
 			first = i
 	plan.append(pin(town,ids[first-1]).lerp(pin(town,ids[first]),0.5))
 	for i in ids.size(): plan.append(pin(town,ids[(i+first)%ids.size()]))
-	_bake(plan,9.0)
+	_bake(plan,radius)
 	return true
 
 func _bake(plan: PackedVector2Array,radius: float) -> void:

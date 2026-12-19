@@ -435,6 +435,9 @@ func route_input(event: InputEvent) -> void:
 		if motor_pool.shop:
 			if event.pressed: motor_pool.shop_key(self,event.keycode)
 			return
+		if event.keycode==KEY_F1 and event.pressed and settings.report.is_empty():
+			arcade.jet(self)
+			return
 		if event.keycode==KEY_F10 and event.pressed and settings.report.is_empty():
 			arcade.open(self)
 			return

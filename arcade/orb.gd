@@ -15,7 +15,11 @@ enum {PULSE,FOAM,CORE,COMET,ORBIT}
 const NAMES := ["PULSE","FOAM","CORE","COMET","ORBIT"]
 const TINT := [Color("ffba43"),Color("52eece"),Color("e081ff"),Color("ff644a"),Color("95ccff")]
 const SIZE := [Profile.RADIUS,2.1,1.48,1.36,1.68]
-const BOUNCE := [0.64,0.70,0.39,0.89,0.56]
+const SPIN_CAP := 6.0
+# Ball-only impulse multiplier against relative centre speed (m/s).
+# Fit to https://www.smish.dev/rocket_league/ball_simulation_3/
+const SHOT := [Vector2(0,0.65),Vector2(4.6,0.55),Vector2(23,0.30)]
+const BOUNCE := [0.60,0.70,0.39,0.89,0.56]
 const GRAVITY := [Profile.G,9.0,19.5,14.4,10.0]
 const POWER := [1.0,1.10,0.76,1.17,0.96]
 var kind: int
@@ -59,6 +63,18 @@ func reflect(n: Vector3,gap: float) -> void:
 	p -= n*gap
 	var approach := -v.dot(n)
 	if approach<0: return
+	if kind==PULSE:
+		# Friction acts at the contact point. At roll without slip the
+		# linear and rotational terms cancel, including along a bank.
+		# https://www.smish.dev/rocket_league/ball_simulation_1/
+		var slip := v.slide(n)+radius*n.cross(spin)
+		var friction := -slip*0.285*minf(1,2*approach/maxf(slip.length(),0.00001))
+		var rebound: float = BOUNCE[kind] if approach>0.25*Profile.S else 0.0
+		v += n*approach*(1+rebound)+friction
+		spin = (spin-n.cross(friction)*(2.5/radius)).limit_length(SPIN_CAP)
+		bounce = maxf(bounce,approach)
+		if n.y>0.85: floor_hit = true
+		return
 	var roll := n.cross(v)/radius
 	var slow := approach<1.6
 	v += n*approach*(1.0 if slow else 1.0+BOUNCE[kind])
@@ -120,7 +136,7 @@ func step(dt: float,width: float,depth: float,ceiling: float,one: Car = null,two
 	impacts = Vector2.ZERO
 	pad_lock = maxf(0,pad_lock-dt)
 	v.y -= GRAVITY[kind]*dt
-	v += spin.cross(v).limit_length(520)*0.004*dt
+	if kind!=PULSE: v += spin.cross(v).limit_length(520)*0.004*dt
 	v = (v*exp(-dt*0.03056)).limit_length(Profile.MAX_BALL)
 	var start := 0.0
 	var visited := 0
@@ -180,9 +196,19 @@ func step(dt: float,width: float,depth: float,ceiling: float,one: Car = null,two
 		v = v.limit_length(Profile.MAX_BALL)
 		if start>=0.99999: break
 		if attempt==5: exhausted += 1
-	spin *= exp(-0.3*dt)
+	if kind!=PULSE: spin *= exp(-0.3*dt)
+	else: spin = spin.limit_length(SPIN_CAP)
 	if spin.length_squared()>0.0001:
 		frame = (Basis(spin.normalized(),spin.length()*dt)*frame).orthonormalized()
+
+# Change in relative velocity at contact from one unit of impulse.
+# A supported car transmits the downward component into the tyres.
+func _effect(j: Vector3,n: Vector3,rot: Basis,arm: Vector3,car: Car) -> Vector3:
+	var dv := (j+2.5*j.slide(n))/Profile.BALL
+	if car.grounded and n.dot(rot.y)>0:
+		return dv+j.slide(rot.y)/Profile.MASS
+	var angular := rot*((rot.transposed()*arm.cross(j))*car.inverse_inertia)
+	return dv+j/Profile.MASS+angular.cross(arm)
 
 func touch(car: Car,id: int,t := 1.0) -> float:
 	var rot := car.previous_frame.slerp(car.frame,t)
@@ -211,12 +237,32 @@ func touch(car: Car,id: int,t := 1.0) -> float:
 	var inv := 1.0/Profile.BALL+1.0/Profile.MASS
 	var cross := rot.transposed()*arm.cross(n)
 	if not car.grounded: inv += cross.dot(cross*car.inverse_inertia)
-	var restitution: float = BOUNCE[kind]*smoothstep(1.0,7.0,closing) if fresh else 0.0
+	# Body contact and the extra ball-only shot are separate. Using
+	# wall restitution here too robbed the car of momentum at kickoff.
+	var restitution: float = BOUNCE[kind]*smoothstep(1.0,7.0,closing) if fresh and kind!=PULSE else 0.0
 	var impulse := closing*(1+restitution)/inv
 	var tangent := (rel.slide(n)*Profile.BALL*0.19).limit_length(impulse*0.23)
+	if kind==PULSE:
+		var response := Basis(_effect(Vector3.RIGHT,n,rot,arm,car),
+			_effect(Vector3.UP,n,rot,arm,car),_effect(Vector3.BACK,n,rot,arm,car))
+		# A hard strike still needs a little separation at the bumper.
+		# Fade this out for catches and repeated roof contact.
+		var recoil := 0.045*smoothstep(32,55,closing/Profile.S) if fresh else 0.0
+		var solution := response.inverse()*(rel+n*(closing*recoil))
+		impulse = maxf(0,solution.dot(n))
+		tangent = solution.slide(n).limit_length(impulse*0.285)
 	base_impulse += impulse
 	var extra := 0.0
-	if fresh and closing>3:
+	var aim := n
+	if fresh and kind==PULSE:
+		var relative := car.v.distance_to(v)
+		var away := p-origin
+		away.y *= 0.35
+		var forward := -rot.z
+		aim = (away-forward*away.dot(forward)*0.35).normalized()
+		extra = relative*Profile.sample(SHOT,relative/Profile.S)*smoothstep(0.35,2.1,closing)
+		correction += extra*Profile.BALL
+	elif fresh and closing>3:
 		var nose := maxf(0,car.face().dot(n))
 		var lever := clampf(1-absf(nearest.x)/car.half.x,0,1)
 		extra = minf(9.0,closing*(0.05+0.10*nose*lever)+minf(car.kick*14,5))
@@ -224,8 +270,9 @@ func touch(car: Car,id: int,t := 1.0) -> float:
 		extra *= POWER[kind]
 		correction += extra*Profile.BALL
 	var force := n*impulse+tangent
-	v = (v+force/Profile.BALL+n*extra).limit_length(Profile.MAX_BALL)
-	spin = (spin-n.cross(tangent)*2.5/(radius*Profile.BALL)).limit_length(17)
+	v = (v+force/Profile.BALL+aim*extra).limit_length(Profile.MAX_BALL)
+	spin = (spin-n.cross(tangent)*2.5/(radius*Profile.BALL)).limit_length(SPIN_CAP if kind==PULSE else 17)
+	if kind==PULSE and car.grounded and force.dot(rot.y)>0: force = force.slide(rot.y)
 	car.v = (car.v-force/Profile.MASS).limit_length(Profile.MAX_SPEED)
 	if not car.grounded:
 		car.spin = (car.spin-(rot.transposed()*arm.cross(force))*car.inverse_inertia).limit_length(Profile.MAX_SPIN)
