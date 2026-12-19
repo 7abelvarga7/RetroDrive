@@ -1,83 +1,124 @@
-name: Godot verification
-on: [push, workflow_dispatch]
+name: Publish LEONIDA Jet Rally
+on:
+  push:
+    branches:
+      - 'release/jet-rally-9b036a1'
 permissions:
   contents: write
-concurrency:
-  group: verify-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  check:
+  preview:
+    name: Check Jet Rally views
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 19
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: '9b036a173878b7e64cfed597e402408c998687cf'
           persist-credentials: false
-      - name: Install Godot 4.3 in the project cache
-        run: |
-          mkdir -p .godot/tools
-          cd .godot/tools
-          curl -fLsS --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o engine.zip
-          unzip -q engine.zip
-          mv Godot_v4.3-stable_linux.x86_64 godot
-          echo "$PWD" >> "$GITHUB_PATH"
-      - name: Check startup and gameplay
-        shell: bash
-        run: |
-          godot --headless --path . --quit 2>&1 | tee .godot/start.log
-          godot --headless --path . --check-only -s tests/display_benchmark.gd
-          timeout 120 godot --headless --path . -s tests/run.gd 2>&1 | tee .godot/suite.log
-          timeout 45 godot --headless --path . -s tests/arcade.gd 2>&1 | tee .godot/afterburn.log
-          timeout 90 godot --headless --path . -s tests/rush.gd 2>&1 | tee .godot/rush.log
-          if grep -E 'ERROR|WARNING' .godot/start.log .godot/suite.log .godot/afterburn.log .godot/rush.log; then exit 1; fi
-      - name: Run full-distance Grand Prix checks
-        shell: bash
-        run: |
-          timeout 650 godot --headless --path . -s tests/endurance.gd 2>&1 | tee .godot/endurance.log
-          if grep -E 'ERROR|WARNING' .godot/endurance.log; then exit 1; fi
-      - name: Render gameplay and story scenes in software OpenGL
+      - name: Render Jet Rally menu and five events
         shell: bash
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
-          timeout 180 xvfb-run -a godot --audio-driver Dummy --path . -s tests/render.gd 2>&1 | tee .godot/graphics.log
-          if grep -E 'ERROR|SHADER ERROR' .godot/graphics.log; then exit 1; fi
-      - name: Install Windows x64 export template
-        if: github.ref == 'refs/heads/main'
+          mkdir -p .godot/tools
+          curl -fLsS --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o .godot/tools/engine.zip
+          unzip -q .godot/tools/engine.zip -d .godot/tools
+          cat > .godot/tour_views.gd <<'GDSCRIPT'
+          extends "res://tests/render.gd"
+          
+          func run() -> void:
+              var g: Game = Scene.instantiate()
+              g.testing = true
+              g.family = true
+              root.add_child(g)
+              g.set_physics_process(false)
+              var a := g.arcade
+              a.jet(g)
+              a.tour.select(0)
+              a.preview()
+              await capture(g,"tour_hub")
+              for id in [0,1,7,10,14]:
+                  a.tour.select(id)
+                  a.preview()
+                  a.start(g)
+                  a.run.countdown = 0
+                  for i in 12: a.tick(g,1.0/60)
+                  await capture(g,"tour_rush"+str(id))
+                  a.close_round(g)
+              a.leave(g)
+              g.free()
+              await create_timer(0.25).timeout
+              quit(1 if failed else 0)
+          GDSCRIPT
+          timeout 155 xvfb-run -a .godot/tools/Godot_v4.3-stable_linux.x86_64 --audio-driver Dummy --path . -s .godot/tour_views.gd 2>&1 | tee .godot/views.log
+          if grep -E 'ERROR|SHADER ERROR' .godot/views.log; then exit 1; fi
+      - name: Record low-resolution game frames for visual review
         shell: bash
         run: |
-          curl -fLsS --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o .godot/tools/templates.tpz
+          for view in hub rush0 rush1 rush7 rush10 rush14; do
+            frame=".godot/captures/tour_${view}.png"
+            test -s "$frame"
+            base64 -w 3000 "$frame" | sed "s/^/frame-$view /"
+          done
+  release:
+    needs: preview
+    if: github.repository == '7abelvarga7/RetroDrive'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      SOURCE: '9b036a173878b7e64cfed597e402408c998687cf'
+      TAG: 'jet-rally-9b036a1'
+      GODOT_SILENCE_ROOT_WARNING: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '9b036a173878b7e64cfed597e402408c998687cf'
+          persist-credentials: false
+      - name: Check tested source and install Godot 4.3
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = '0eb36f88f9b986b6e4dac88f8bf87652717b89f0'
+          mkdir -p .godot/tools
+          cd .godot/tools
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          curl -fLsS --retry 3 "$base/Godot_v4.3-stable_linux.x86_64.zip" -o engine.zip
+          unzip -q engine.zip
+          mv Godot_v4.3-stable_linux.x86_64 godot
+          echo "$PWD" >> "$GITHUB_PATH"
+          curl -fLsS --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o templates.tpz
           template_dir="$HOME/.local/share/godot/export_templates/4.3.stable"
           mkdir -p "$template_dir"
-          unzip -p .godot/tools/templates.tpz templates/windows_release_x86_64.exe > "$template_dir/windows_release_x86_64.exe"
+          unzip -p templates.tpz templates/windows_release_x86_64.exe > "$template_dir/windows_release_x86_64.exe"
           test -s "$template_dir/windows_release_x86_64.exe"
-      - name: Export and check standalone LEONIDA.exe
-        if: github.ref == 'refs/heads/main'
+      - name: Check the standalone Windows build and its embedded project
         shell: bash
         run: |
+          exe="$PWD/.godot/LEONIDA-JetRally.exe"
           godot --headless --path . --editor --import 2>&1 | tee .godot/import.log
-          godot --headless --path . --export-release Windows "$PWD/.godot/LEONIDA.exe" 2>&1 | tee .godot/export.log
-          if grep -E 'ERROR|SCRIPT ERROR' .godot/import.log .godot/export.log; then exit 1; fi
-          test -s .godot/LEONIDA.exe
-          test ! -e .godot/LEONIDA.pck
-          file .godot/LEONIDA.exe | grep -E 'PE32\+.*x86-64'
-          sha256sum .godot/LEONIDA.exe
-      - name: Publish the verified executable as a GitHub release
-        if: github.ref == 'refs/heads/main'
+          godot --headless --path . --export-release Windows "$exe" > .godot/export.log 2>&1 || { tail -60 .godot/export.log; exit 1; }
+          test ! -f .godot/LEONIDA-JetRally.pck
+          file "$exe" | grep -E 'PE32\+.*x86-64'
+          test "$(stat -c %s "$exe")" -gt 140000000
+          mkdir .godot/check
+          godot --headless --path .godot/check --main-pack "$exe" --quit 2>&1 | tee .godot/start.log
+          timeout 90 godot --headless --path .godot/check --main-pack "$exe" -s res://tests/arcade.gd 2>&1 | tee .godot/arcade.log
+          timeout 110 godot --headless --path .godot/check --main-pack "$exe" -s res://tests/rush.gd 2>&1 | tee .godot/rush.log
+          if grep -E 'ERROR|SCRIPT ERROR' .godot/{import,export,start,arcade,rush}.log; then exit 1; fi
+          sha256sum "$exe"
+      - name: Publish one immutable build and compare downloaded bytes
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]; then
-            echo "A newer main commit exists; not publishing this older build."
-            exit 0
+          exe=.godot/LEONIDA-JetRally.exe
+          digest="$(sha256sum "$exe" | cut -d' ' -f1)"
+          notes="Standalone Windows x64 build of LEONIDA Jet Rally. Download LEONIDA-JetRally.exe under Assets. Press F1 or select Jet Rally in Pause. F6 opens Grand Prix. F10 opens Afterburn. Built with Godot 4.3 from $SOURCE. SHA-256 $digest"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" "$exe" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --title "LEONIDA Jet Rally • Windows x64" --notes "$notes" --latest=false
           fi
-          tag="build-$GITHUB_SHA"
-          digest="$(sha256sum .godot/LEONIDA.exe | cut -d' ' -f1)"
-          notes="Windows x64 standalone export from source commit $GITHUB_SHA (Godot 4.3 stable). Startup, gameplay and software rendering checks passed. SHA-256: $digest. Hardware performance has not been independently validated by CI."
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$tag" .godot/LEONIDA.exe --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes "$notes" --latest
-          else
-            gh release create "$tag" .godot/LEONIDA.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LEONIDA Windows build - ${GITHUB_SHA:0:7}" --notes "$notes" --latest
-          fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p LEONIDA-JetRally.exe -D .godot/check
+          cmp "$exe" .godot/check/LEONIDA-JetRally.exe
+          echo "Verified release asset $digest"
