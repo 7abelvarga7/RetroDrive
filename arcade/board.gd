@@ -111,7 +111,8 @@ func _hub(h: Control,a: RefCounted,pad: bool) -> void:
 	label(h,263,73,Match.TITLES[id],PAPER,2)
 	var group := t("FREE PLAY","SZABAD JÁTÉK") if id==0 else (t("RIVAL","RIVÁLIS") if id in [1,4] else t("CHALLENGE","KIHÍVÁS"))
 	if Match.TIMES[id]>0: group += "  /  %d S"%Match.TIMES[id]
-	if Match.KINDS[id]>=0: group += "  /  "+Match.Orb.NAMES[a.kind if id==0 else Match.KINDS[id]]
+	if Match.KINDS[id]>=0: group += "  /  "+Match.Orb.NAMES[a.kind if id in [0,1] else Match.KINDS[id]]
+	if id in [0,1]: group += "  /  "+Match.Orb.TRAIT[a.kind][hu]
 	label(h,263,98,group,accent)
 	label(h,263,130,GOALS[id][hu])
 	label(h,263,148,TIPS[id][hu],SOFT)
@@ -133,7 +134,11 @@ func _hub(h: Control,a: RefCounted,pad: bool) -> void:
 	var value := "-"
 	if a.best>0: value = str(a.best) if id in [0,5] else stamp(a.best)
 	value += ["","   "+t("BRONZE","BRONZ"),"   "+t("SILVER","EZÜST"),"   "+t("GOLD","ARANY")][a.badge]
-	label(h,348,227,value,GOLD)
+	label(h,332,227,value,GOLD)
+	if id in [0,1]:
+		rect(h,469,220,126,21,INK)
+		h.draw_circle(Vector2(478,230),4,Match.Orb.TINT[a.kind])
+		label(h,488,227,("START " if pad else "T  ")+Match.Orb.NAMES[a.kind]+"  %d/5"%(a.kind+1),Match.Orb.TINT[a.kind])
 	rect(h,261,245,334,1,Color("444362"))
 	_controls(h,pad,259)
 	rect(h,261,291,334,17,accent)
@@ -210,6 +215,7 @@ func draw(h: Control,a: RefCounted) -> void:
 	if a.state==a.SETUP:
 		tools.settings(h,self,a.controls,pad)
 		return
+	if a.state==a.PLAY: a.arena.guide.draw(h,a.arena.cam,Vector3.ZERO)
 	if a.rush_menu:
 		jet.draw(h,self,a,pad)
 		return

@@ -137,6 +137,7 @@ func face() -> Vector3:
 func jump_tap(direction := Vector2.INF) -> void:
 	dodge_input = stick if direction==Vector2.INF else direction
 	buffer = 0.115 if shore else Profile.STEP
+	if not shore and not grounded and dodge<=0 and v.y<0 and flip<=0: buffer = 0.075
 
 func box_center() -> Vector3:
 	return p+frame*offset
@@ -157,6 +158,9 @@ func launch(speed: float) -> void:
 	pad_lock = 0.55
 
 func _jump() -> void:
+	if not grounded and dodge<=0 and grace<=0:
+		buffer = maxf(0,buffer-Profile.STEP)
+		return
 	buffer = 0
 	if grounded or (grace>0 and not release_charge):
 		v += frame.y*Profile.JUMP
@@ -201,7 +205,8 @@ func _road(dt: float) -> void:
 	var along := v.dot(face())
 	var speed := absf(along)
 	sliding = slide and speed>2
-	drift = move_toward(drift,float(sliding),dt*(9 if sliding else 4))
+	var catching := steer*v.dot(frame.x)>0 and absf(steer)>0.18
+	drift = move_toward(drift,float(sliding),dt*(9 if sliding else (10 if catching else 6)))
 	var turn := -steer*along*Profile.curvature(speed)*(1.0+drift*0.6)
 	if body==2: turn *= 0.91
 	frame = frame.rotated(frame.y,turn*dt).orthonormalized()
@@ -302,6 +307,8 @@ func _surface(dt: float,width: float,depth: float,ceiling: float) -> void:
 		if flip<=0:
 			if not was:
 				landed = maxf(0,-incoming)
+				axis = Vector3.ZERO
+				if not slide: drift *= 0.4
 				if shore and slide: drift = maxf(0.78,drift)
 				v = v.slide(n)
 				# Carry the landing load into the suspension instead of

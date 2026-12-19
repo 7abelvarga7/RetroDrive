@@ -5,6 +5,7 @@ const ARROWS := {JOY_BUTTON_DPAD_UP:KEY_UP, JOY_BUTTON_DPAD_DOWN:KEY_DOWN,
 	JOY_BUTTON_DPAD_LEFT:KEY_LEFT, JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT}
 var layout := preload("res://simulation/pad_profile.gd").new()
 var raw_axes := {}
+var last_input_ms := -10000
 var last_board_device := -1
 var last_board_time := -1000
 var device := -1
@@ -17,9 +18,10 @@ func quarantine() -> void:
 	held.clear()
 	muted.clear()
 	for i in axes:
-		if absf(axes[i])>0.07: muted[i] = true
+		if absf(axes[i])>0.07: muted[i] = axes[i]
 	axes.clear()
-	returning = true
+	returning = not muted.is_empty()
+	grace = 0
 	repeat_key = KEY_NONE
 
 var axes := {}
@@ -33,6 +35,7 @@ var sampled := {}
 var last_axes := {}
 
 func reset(g: Node,switching := false) -> void:
+	g.tour_drive.keys.clear()
 	if switching and g.arcade.active and active: g.arcade.controls.clear()
 	if wheel: g.combat.wheel = false
 	wheel = false
@@ -53,19 +56,20 @@ func reset(g: Node,switching := false) -> void:
 func button(id: int) -> bool:
 	return active and held.has(id)
 
-func stick(right := false) -> Vector2:
+func stick(right := false,steering := false) -> Vector2:
 	if not active: return Vector2.ZERO
 	var x := JOY_AXIS_RIGHT_X if right else JOY_AXIS_LEFT_X
 	var v := Vector2(axes.get(x,0.0),axes.get(x+1,0.0))
-	return v.normalized()*clampf((v.length()-ZONE)/(1.0-ZONE),0,1)
+	var dead := layout.LOOK_DEAD if right else (layout.STEER_DEAD if steering else ZONE)
+	return v.normalized()*clampf((v.length()-dead)/(1.0-dead),0,1)
 
 func trigger(right: bool) -> float:
 	if not active or (right and block_rt): return 0
 	var value: float = axes.get(JOY_AXIS_TRIGGER_RIGHT if right else JOY_AXIS_TRIGGER_LEFT,0.0)
-	return clampf((value-0.07)/0.93,0,1)
+	return clampf((value-layout.PEDAL_DEAD)/(1.0-layout.PEDAL_DEAD),0,1)
 
 func movement(driving: bool) -> Vector2:
-	var v := stick()
+	var v := stick(false,driving)
 	if driving:
 		var brake := trigger(false)
 		var pedal := brake-trigger(true)
@@ -103,20 +107,32 @@ func handle(g: Node,event: InputEvent) -> void:
 	var value: float = event.axis_value if motion else float(event.pressed)
 	if layout.configuring() and layout.source>=0 and event.device!=layout.source: return
 	if motion:
-		var dead := 0.07 if id in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT] else ZONE
-		if g.arcade.active: dead = g.arcade.controls.options.dead
+		var dead := layout.PEDAL_DEAD if id in [4,5] else (layout.LOOK_DEAD if id in [2,3] else ZONE)
+		if id==JOY_AXIS_LEFT_X and g.riding: dead = layout.STEER_DEAD
 		if absf(value)<=dead and (not active or event.device!=device): return
 	elif not event.pressed and event.device!=device:
 		sampled.erase(Vector2i(event.device,id))
 		return
+	var now_ms := Time.get_ticks_msec()
 	if event.device!=device:
+		# Steam and the USB receiver can both report a single physical pad.
+		# Ignore mirrored buttons and sensor jitter, before resetting the owner.
+		if active and not layout.configuring() and now_ms-last_input_ms<135:
+			if not motion or absf(value)<0.40 or absf(value-raw_axes.get(id,0.0))<0.08:
+				if not motion: sampled[Vector2i(event.device,id)] = event.pressed
+				return
 		if active and motion and (not held.is_empty() or stick().length()>0.15 or trigger(true)>0.1): return
 		reset(g,true)
 		layout.connect_pad(event.device)
 	device = event.device
 	active = true
-	if motion: raw_axes[id] = value
-	else: sampled[Vector2i(device,id)] = event.pressed
+	if motion:
+		raw_axes[id] = value
+		if absf(value)>0.26: last_input_ms = now_ms
+	else:
+		last_input_ms = now_ms
+		sampled[Vector2i(device,id)] = event.pressed
+		if event.pressed: layout.button_test = layout.BUTTONS[id] if id<layout.BUTTONS.size() else str(id)
 	if layout.configuring():
 		if not motion and event.pressed and id==JOY_BUTTON_START: layout.cancel()
 		else: layout.capture(device,motion,id,value,raw_axes)
@@ -125,24 +141,34 @@ func handle(g: Node,event: InputEvent) -> void:
 			axes.clear()
 		return
 	if motion:
-		layout.motion(id,value,axes)
+		var mapped := {}
+		layout.motion(id,value,mapped)
+		for index: int in mapped:
+			var amount: float = mapped[index]
+			if muted.has(index):
+				if absf(amount)<=0.07 or amount*muted[index]<0: muted.erase(index)
+				else:
+					muted[index] = amount
+					amount = 0
+			axes[index] = amount
+		returning = not muted.is_empty()
 		if g.arcade.active and absf(value)>0.26: g.arcade.pad_hints = true
 		if g.arcade.state==g.arcade.PLAY and not g.arcade.training.playing:
 			g.arcade.controls.motion(g.arcade.tick_index,id,value)
-		if returning:
-			for i in muted.keys():
-				if not axes.has(i): continue
-				if absf(axes[i])<=0.07: muted.erase(i)
-				else: axes[i] = 0.0
-			returning = not muted.is_empty()
 		if axes.get(JOY_AXIS_TRIGGER_RIGHT,0.0)<=0.07: block_rt = false
 		return
 	id = layout.logical_button(id,axes,event.pressed)
+	if id<0:
+		# A learned digital trigger also owns any quarantined analogue sample.
+		for index in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]:
+			if axes.has(index): muted.erase(index)
+		returning = not muted.is_empty()
 	if id<0:
 		if axes.get(JOY_AXIS_TRIGGER_RIGHT,0.0)<=0.07: block_rt = false
 		return
 	if not event.pressed:
 		held.erase(id)
+		if g.tour_drive.pad(g,id,false): return
 		if g.arcade.active: g.arcade.button(g,id,false)
 		if id==JOY_BUTTON_LEFT_SHOULDER and wheel:
 			_send(g,KEY_TAB,false)
@@ -242,6 +268,7 @@ func handle(g: Node,event: InputEvent) -> void:
 			JOY_BUTTON_RIGHT_STICK: cursor = map.local(g.pos).clamp(Vector2(6,6),map.size-Vector2(6,6))
 		return
 	held[id] = true
+	if g.tour_drive.pad(g,id,true): return
 	match id:
 		JOY_BUTTON_START: _send(g,KEY_ESCAPE)
 		JOY_BUTTON_BACK:
@@ -268,7 +295,7 @@ func handle(g: Node,event: InputEvent) -> void:
 			last_board_device = device
 			last_board_time = now
 			if not g.riding and not g.stream.aboard and g.life.inside=="" and not g.sandbox.prison:
-				if g.nearest():
+				if g.nearest(1.0):
 					_send(g,KEY_F)
 					return
 				if not g.family and not g.missions.near(g) and g.life.entrance(g)!="":
@@ -310,9 +337,17 @@ func tick(g: Node,dt: float) -> void:
 	if not active or layout.configuring(): return
 	# Briefly debounce a held trigger on entry. On foot keep the release
 	# requirement so exiting a car cannot trigger an unintended action.
-	if (g.riding or g.arcade.active) and block_rt and not (_menu(g) or g.hud.map.large or g.missions.message!=""):
+	if (g.riding or g.arcade.active) and (block_rt or returning) and not (_menu(g) or g.hud.map.large or g.missions.message!=""):
 		grace += dt
-		if grace>=0.18: block_rt = false
+		if grace>=0.18:
+			block_rt = false
+			# Restore steady pedals after a transition, even without an axis
+			# event. Sticks still need to return to centre before steering.
+			for i in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]:
+				if muted.has(i):
+					axes[i] = muted[i]
+					muted.erase(i)
+			returning = not muted.is_empty()
 	else: grace = 0
 	var v := stick()
 	if g.arcade.active and g.arcade.controls.waiting: return

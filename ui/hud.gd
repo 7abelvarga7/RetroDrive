@@ -81,6 +81,10 @@ func _draw() -> void:
 		if not game.family:
 			font.text(self,Vector2(320,342),game.objective(),CREAM,1,true)
 		return
+	if game.tour_drive.driving(game):
+		game.hot.draw(self)
+		game.tour_drive.draw(self)
+		return
 	var outer := preload("res://world/heartland.gd")
 	if outer.outside(game.pos) and game.life.inside=="" and game.outcome=="":
 		var park: int = game.stream.venue_id

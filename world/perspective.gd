@@ -235,7 +235,7 @@ func follow(g: Node,dt: float) -> void:
 			at = train.transform*Vector3(0,0.32,5.32)
 		else:
 			var car: Node3D = g.riding
-			base = car.rotation.y+PI
+			base = car.heading+PI if g.tour_drive.driving(g) else car.rotation.y+PI
 			var w := 1.0-exp(-dt*12.0)
 			grade = lerpf(grade,clampf(-car.rotation.x,-0.34,0.34),w)
 			lean = lerpf(lean,clampf(-car.rotation.z*0.09,-0.066,0.066),w)
@@ -287,7 +287,8 @@ func _chase(g: Node,dt: float) -> void:
 		var distance := 4.5 if g.stream.aboard else clampf(g.riding.half_axis,0.65,4.2)
 		target = vehicle.position+Vector3.UP*(1.15+distance*0.23)
 		desired = distance+(8.4 if wide else 4.75)
-		var heading := vehicle.rotation.y+PI+relative_yaw
+		var road_yaw: float = vehicle.heading if g.tour_drive.driving(g) else vehicle.rotation.y
+		var heading := road_yaw+PI+relative_yaw
 		if g.riding and not g.stream.aboard and not g.riding.flying:
 			var velocity: Vector2 = g.riding.velocity
 			var speed: float = velocity.dot(g.riding.forward())
@@ -310,7 +311,7 @@ func _chase(g: Node,dt: float) -> void:
 				lead = 2.0+1.55*chase_speed
 				fov = lerpf(65,73,chase_speed)
 			elif speed>5 and look_delay<=0:
-				var slip := wrapf(atan2(velocity.x,velocity.y)-vehicle.rotation.y,-PI,PI)
+				var slip := wrapf(atan2(velocity.x,velocity.y)-road_yaw,-PI,PI)
 				heading += clampf(slip,-0.65,0.65)*smoothstep(5,16,speed)*0.43
 		yaw = lerp_angle(yaw,heading,1.0 if boom==0 or dt==0 else 1.0-exp(-dt*(18.0 if look_delay>0 else (7.0 if chase else 9.5))))
 	var tilt := clampf(pitch- (0.23 if wide else 0.145),-1.08,0.24)

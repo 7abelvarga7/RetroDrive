@@ -77,7 +77,7 @@ func update(cam: Camera3D,c: RefCounted,pose: Transform3D,target: Vector3,lock: 
 	elif absf(error)>0.05: turn_sign = signf(error)
 	var switching := (lock and mix<1) or (not lock and mix>0)
 	var rate := (9.5*transition if switching else 12.5) if lock or switching else 16.0
-	var follow := 1.0-exp(-17*dt) if lock or switching else response
+	var follow := 1.0-exp(-dt*(24 if lock and not switching else 17)) if lock or switching else response
 	yaw = desired if snap else wrapf(yaw+clampf(error*follow,-rate*dt,rate*dt),-PI,PI)
 	var manual := look*Vector2(2.82,1.02)
 	orbit = orbit.move_toward(manual,dt*(1.21*float(o.swivel) if look.length_squared()>0 else 13.5))
@@ -92,6 +92,9 @@ func update(cam: Camera3D,c: RefCounted,pose: Transform3D,target: Vector3,lock: 
 	var along := clampf(c.v.dot(forward)/Profile.MAX_SPEED,-1,1)
 	var stretch := (1.0-stiffness)*along
 	var height := Profile.S*float(o.height)
+	if lock and c.grounded:
+		var low := 1.0-smoothstep(1.5,3.8,absf(delta.y)/Profile.S)
+		height += Profile.S*0.48*low*mix*(1.0-smoothstep(1.6,6.6,d/Profile.S))
 	var pivot := _inside(pose.origin+up*height,c.world)
 	var length := Profile.S*maxf(1.65,float(o.distance)+stretch*1.14)+minf(celebrate,1.5)
 	var desired_pitch := deg_to_rad(float(o.pitch)+stretch*2)

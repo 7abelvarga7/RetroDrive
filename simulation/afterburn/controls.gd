@@ -11,7 +11,8 @@ const PREFS := {
 	"fov":[110,80,120,1],"distance":[2.7,1.8,5.0,0.1],"height":[1.0,0.5,2.5,0.05],"pitch":[-4,-20,6,1],
 	"stiffness":[0.45,0.05,1,0.05],"swivel":[5,1,10,0.5],"transition":[1.3,0.5,3.0,0.1],
 	"invert":[0,0,1,1],"invert_air":[0,0,1,1],"vibrate":[0,0,1,1],"horizon":[1,0,1,1],
-	"shake":[0,0,1,1],"speed_fov":[0,0,1,1],"paint":[0,0,5,1],"look_dead":[0.22,0.06,0.45,0.01]}
+	"shake":[0,0,1,1],"speed_fov":[0,0,1,1],"paint":[0,0,5,1],"look_dead":[0.19,0.06,0.45,0.01],
+	"guide":[1,0,1,1]}
 var options := {}
 var keys := KEYS.duplicate()
 var pad := PAD.duplicate()
@@ -80,6 +81,9 @@ func clear(axes := {}) -> void:
 	orbit = Vector2.ZERO
 	disabled_axes.clear()
 	for k in axes:
+		# Drivers hold RT through countdowns. The menu quarantine handles
+		# transitions to the street, so never require a second squeeze here.
+		if k in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]: continue
 		if absf(axes[k])>release_zone(k): disabled_axes[k] = true
 
 func release_zone(id: int) -> float:
@@ -161,7 +165,7 @@ func consume(tick: int,axes: Dictionary,shore := false,chase := false) -> Dictio
 	lt = strength(maxf(0,lt),0.05)
 	if down(FORWARD) or down(PEDAL_UP): rt = 1.0
 	if down(REVERSE) or down(PEDAL_DOWN): lt = 1.0
-	var gas := clampf(rt-lt,-1,1)
+	var gas := -lt if lt>0.0 and not down(FORWARD) else clampf(rt-lt,-1,1)
 	var look := Vector2(axis(axes,JOY_AXIS_RIGHT_X),axis(axes,JOY_AXIS_RIGHT_Y))
 	# Camera drift and steering have independent thresholds. Suppress
 	# noise on each axis, including horizontal leakage on vertical look.
@@ -183,6 +187,13 @@ func apply(c: RefCounted,data: Dictionary,allow_jump: bool) -> void:
 	if c.shore:
 		var sensitivity := float(options.steer if c.grounded else options.air)/1.4
 		c.stick = (data.raw*sensitivity).clamp(Vector2(-1,-1),Vector2.ONE)
+	if c.grounded and not c.shore and not (mask & (1<<SLIDE)):
+		# Give short taps and small stick corrections more precision.
+		if mask & ((1<<LEFT)|(1<<RIGHT)):
+			var old: float = c.steer if c.steer*c.stick.x>0 else 0.0
+			c.stick.x = move_toward(old,c.stick.x,0.19)
+		else:
+			c.stick.x *= lerpf(0.66,1.0,smoothstep(0.0,0.9,absf(c.stick.x)))
 	if not c.grounded and options.invert_air: c.stick.y *= -1
 	c.gas = data.gas
 	c.roll = int(bool(mask & (1<<RIGHT_ROLL)))-int(bool(mask & (1<<LEFT_ROLL)))

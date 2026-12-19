@@ -85,6 +85,20 @@ func tour_views(g: Game) -> void:
 	var home := g.home
 	home.open(g)
 	await capture(g,"tour_hub")
+	# The inner viewport alone cannot detect an extra window-sized preview.
+	var window := root.get_texture().get_image()
+	var hud := g.pixels.get_texture().get_image()
+	var mismatched := 0
+	for x in range(90,240,2):
+		for y in range(152,294,2):
+			var pixel := Vector2i((x+0.5)*window.get_width()/640.0,(y+0.5)*window.get_height()/360.0)
+			var source := Vector2i((x+0.5)*hud.get_width()/640.0,(y+0.5)*hud.get_height()/360.0)
+			var diff := window.get_pixelv(pixel)-hud.get_pixelv(source)
+			if absf(diff.r)+absf(diff.g)+absf(diff.b)>0.21: mismatched += 1
+	print("Tour window mismatch ",mismatched)
+	if mismatched>100 or home.preview.view.get_parent()==g:
+		push_error("A viewport is covering the tour menu")
+		failed = true
 	home.key(g,KEY_ENTER)
 	await capture(g,"tour_book")
 	home._select(4)

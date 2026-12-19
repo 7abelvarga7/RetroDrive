@@ -21,6 +21,7 @@ var streaks: Array[MeshInstance3D] = []
 var history: Array[PackedVector3Array] = []
 var counter := 0
 var scene_time := 0.0
+var guide := preload("res://arcade/shot_guide.gd").new()
 var rig := preload("res://simulation/afterburn/camera.gd").new()
 var alpha := 1.0
 var snap := true
@@ -287,6 +288,9 @@ func update_scene(dt: float,lock: bool,look: Vector2,celebrate: float) -> void:
 	target.scale = Vector3.ONE*(6.09 if racing else 2.45)
 	tag.visible = r.mode!=Match.LAB or (r.school and not r.ball().live and not r.finished)
 	tag.position = point+Vector3.UP*((7.25 if racing else 4.65)+0.43*sin(scene_time*4))
+	if rig.options.get("guide",1) and not r.finished and r.delay<=0 and r.countdown<=0:
+		guide.project(r.player,r.ball(),r.width,r.depth,r.roof,r.player.p)
+	else: guide.path.clear()
 	var goal := orbs[r.selected].position if r.ball() and r.ball().live else r.target()
 	rig.update(cam,r.player,poses[0],goal,lock,look,dt,snap,celebrate)
 	snap = false

@@ -150,7 +150,7 @@ func _init(id: int,skill: int,body: int,kind := 0,compact := false) -> void:
 	if bot: bot.world = world
 	recharge.resize(pads.size())
 	cleared.resize(marks.size())
-	if KINDS[id]>=0: balls.append(Orb.new(kind if id==LAB else KINDS[id],Vector3.ZERO))
+	if KINDS[id]>=0: balls.append(Orb.new(kind if id in [LAB,DUEL] else KINDS[id],Vector3.ZERO))
 	if id==POOL:
 		balls.append(Orb.new(Orb.FOAM,Vector3.ZERO))
 		balls.append(Orb.new(Orb.CORE,Vector3.ZERO))

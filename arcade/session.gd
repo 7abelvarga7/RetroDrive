@@ -64,6 +64,7 @@ func _mouse(capture: bool) -> void:
 func preferences(g: Node,in_arena := false) -> void:
 	if not g.testing and not storage.loaded: save_error = not storage.read(FILE,config)
 	garage.slot = tour.slot
+	kind = storage.number(config,"ball",str(tour.slot),0,0,Match.Orb.NAMES.size()-1)
 	controls.load_prefs(config)
 	garage.load_from(config,in_arena)
 
@@ -152,10 +153,17 @@ func _tour_key(g: Node,k: Key) -> void:
 			choice = Tour.MATCHES[tour.page]
 		_: _hub_key(g,k)
 
+func choose_ball(g: Node,which: int) -> void:
+	kind = posmod(which,Match.Orb.NAMES.size())
+	config.set_value("ball",str(tour.slot),kind)
+	_save(g)
+	if active: preview()
+
 func _key() -> String:
 	if rush_menu: return tour.key()+"-"+str(garage.model)+garage.live.key_suffix()
 	var prefix := "p%d-"%tour.slot if tour.slot else ""
 	if lesson: return prefix+"school-v4-%d-%d"%[lesson,body]
+	if choice in [Match.LAB,Match.DUEL] and kind!=0: prefix += "b%d-"%kind
 	return prefix+"v4-%d-%d-%d"%[choice,body,level if choice in [Match.DUEL,Match.SPRINT,Match.SAVE] else 0]+garage.live.key_suffix()
 
 func preview() -> void:
@@ -311,6 +319,9 @@ func button(g: Node,id: int,down := true) -> void:
 		if id==JOY_BUTTON_BACK:
 			key(g,KEY_F1)
 			return
+		if not rush_menu and not lesson and choice in [Match.LAB,Match.DUEL] and id==JOY_BUTTON_START:
+			key(g,KEY_T)
+			return
 		if rush_menu and id==JOY_BUTTON_START:
 			key(g,KEY_M)
 			return
@@ -377,6 +388,7 @@ func input(g: Node,event: InputEvent) -> void:
 				elif p.x<252 and p.y>=62 and p.y<312:
 					choice = int((p.y-62)/25)
 					preview()
+				elif not lesson and p.y>=218 and p.y<244 and p.x>464: key(g,KEY_T)
 				elif p.y>=315: key(g,KEY_F3)
 				elif p.y>=294: key(g,KEY_ENTER)
 				elif p.y>=166 and p.y<190: key(g,KEY_LEFT if p.x<434 else KEY_RIGHT)
@@ -502,9 +514,12 @@ func _step(g: Node) -> void:
 		run.park.actions(self,action)
 		if run.park.editing or run.park.finished: lock = false
 	elif not lesson and action & (1<<Controls.CYCLE):
+		if choice==Match.LAB and not tape_session:
+			_record(g,run.best_chain,0)
 		run.switch_ball()
 		if choice==Match.LAB:
-			kind = run.ball().kind
+			run.best_chain = 0
+			if not tape_session: choose_ball(g,run.ball().kind)
 			arena.snap = true
 	if lesson and action & (1<<Controls.CAR_RESET):
 		start(g)
@@ -616,12 +631,14 @@ func _hub_key(g: Node,k: Key) -> void:
 				garage.open(g)
 		KEY_F3: state = SETUP; return
 		KEY_F2: g.pad.layout.start(); return
+		KEY_T:
+			if not lesson and choice in [Match.LAB,Match.DUEL]: choose_ball(g,kind+1)
 		KEY_ENTER,KEY_KP_ENTER: start(g); return
 		KEY_UP,KEY_W: choice = posmod(choice-1,10)
 		KEY_DOWN,KEY_S: choice = (choice+1)%10
 		KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D:
 			var direction := -1 if k in [KEY_LEFT,KEY_A] else 1
-			if choice==Match.LAB: kind = posmod(kind+direction,5)
+			if choice==Match.LAB: choose_ball(g,kind+direction)
 			elif choice in [Match.DUEL,Match.SPRINT,Match.SAVE]: level = clampi(level+direction,1,25)
 		KEY_Q,KEY_E:
 			if lesson:

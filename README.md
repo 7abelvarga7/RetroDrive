@@ -22,6 +22,7 @@ Choose **Drivers** first to create or switch a local profile. Guest also saves p
 | Open your tour garage | F8 | X |
 | Choose driver | F2 | View |
 | Set street GPS and return to driving | M | R3 |
+| Drive to the selected stop | F5 | L3 |
 | Start selected event | Enter | A |
 | Return to HQ | Esc | B |
 
@@ -33,6 +34,36 @@ Your tour car follows you between disciplines. Street races and Grand Prix use r
 - For a practice lap, drive through the checkered arch at any of the ten open-world motor parks in the direction of the arrows. Follow the mint sector markers on the road and minimap. After a full lap, the timer rolls into the next attempt and compares your splits against your fastest lap with that driver. Leaving the track or changing cars ends the attempt.
 
 Run `godot --headless --path . -s tests/headquarters.gd` to check the driver saves, GPS, menus, route previews, event transitions, practice timing and championship finish.
+
+## Tour Drive
+
+Choose **Tour Drive** in HQ or press **F5 / L3** in the book. You arrive at the selected venue in your garage car. Jump, dodge, slide and boost on the streets using the arena inputs. The battery recharges on the ground, faster while drifting. The trip uses the free-drive world. Selecting Story at HQ restores the last story checkpoint and leaves your saved Mode 2 preference alone.
+
+| On the road | Keyboard | Gamepad |
+| --- | --- | --- |
+| Start the event near its gate | Enter | D-pad up |
+| Return to the gate | F5 | D-pad down |
+| Travel to the next stop | Period | D-pad right |
+| Cycle the ball and serve it again at a shooting gate | T | D-pad left |
+| Recover on the road | R | R3 |
+| Step out on the ground | F | Y |
+| Open HQ and garage | F12 then F8 | Start then R3, then X |
+
+Use F8 for a pit stop directly from the car. At a successful finish, **N / Y** takes you to the next event's location. Back out to resume driving at the same stop. Crossing the start arch at any of the ten motor parks also starts a timed skill lap. Thread mint gates, jump through blue rings, knock the ball through pink rings and slide through gold. Each success restores boost. Link consecutive hits for up to 4× points. Best lap time and best score are saved separately.
+
+## Choosing a ball and aiming
+
+In **Afterburn**, highlight **The Hangar** or **Tideline Duel** and use **T / Start** or click the ball chip. In the Hangar you can also press **T / D-pad left** while driving. Your selection follows your driver into Tour Drive. Special challenges keep their own rules. Hangar and Duel records are separated by ball.
+
+| Ball | How it plays |
+| --- | --- |
+| Pulse | Standard weight, spin and rebound. Start here for controlled touches. |
+| Foam | Large and light. Gets airborne with a gentle bumper hit. |
+| Core | Small and heavy. Rebounds stay low and hard hits slow the car more. |
+| Comet | The smallest and fastest. Banks sharply off the side walls. |
+| Orbit | Lower gravity and longer aerial carries. |
+
+Use **Tab / Y** for ball camera in an arena. Approach straight for a centred hit and move the contact toward a corner to cut across the ball. Mint dots show the likely outgoing shot if you hold your inputs. The gold dot ends the preview. The prediction stops at walls and cannot anticipate another player, a new dodge or a change of steering. Toggle **Shot Guide** in **Afterburn → Pit Setup**. Run `godot --headless --path . -s tests/drive.gd` to check all five shots and the street-to-event transitions.
 
 ## Jet Rally
 
@@ -261,6 +292,10 @@ Choose **Pause → Mode 2** and confirm with **Enter** or **A**. This reloads th
 | R | Recover at the current checkpoint. Chases restart at their staging areas. |
 
 ## Controller
+
+**GameSir Nova Lite on Windows** is the default layout. For USB or the wireless receiver, use green XInput mode. Hold View + Menu to cycle modes if needed. If a button repeats and the light flashes red, double-tap M to disable turbo. See [GameSir’s Nova Lite FAQ](https://gamesir.com/pages/faq-questions-about-nova-lite).
+
+RT accelerates, LT brakes and reverses, the left stick steers and the right stick looks around. In the city, Y enters or exits and L3 changes view. In a closed arena, Y tracks the ball. A jumps, B boosts and X slides with a rocket car. Open **Pause → RB** to inspect live inputs. Previously calibrated layouts take priority. Press **F3** inside setup to remove the override for the selected controller.
 
 If a controller reports the wrong buttons or axes, press **F2** or **Pause → RB** to learn its layout. Start with both sticks centred and the triggers released. Follow the prompts on that controller, releasing each input before the next one. Press A to return. The layout is saved by device name and GUID in `user://controller.cfg`. F3 inside setup restores the default layout.
 

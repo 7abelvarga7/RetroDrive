@@ -1,8 +1,8 @@
 extends RefCounted
 # Compact local input and telemetry tape. Never deserialize engine objects.
 const Profile := preload("res://simulation/afterburn/profile.gd")
-var path := "user://afterburn-replay-v4.dat"
-const SOLVER := 4
+var path := "user://afterburn-replay-v5.dat"
+const SOLVER := 5
 const LIMIT := 3600
 var recording := false
 var playing := false

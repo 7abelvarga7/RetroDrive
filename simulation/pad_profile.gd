@@ -7,6 +7,13 @@ const PROMPTS := ["PRESS Y","PRESS X","PRESS A","PRESS B","SQUEEZE LT","SQUEEZE 
 	"RIGHT STICK RIGHT","RIGHT STICK DOWN","LEFT STICK RIGHT","LEFT STICK DOWN"]
 var path := "user://controller.cfg"
 var identity := ""
+var product := "GAMESIR NOVA LITE"
+var button_test := ""
+var preset := "NOVA LITE / XINPUT"
+const PEDAL_DEAD := 0.045
+const STEER_DEAD := 0.105
+const LOOK_DEAD := 0.19
+const BUTTONS := ["A","B","X","Y","VIEW","HOME","START","L3","R3","LB","RB","UP","DOWN","LEFT","RIGHT"]
 var bindings := {}
 var draft := {}
 var neutral := {}
@@ -22,6 +29,7 @@ func configuring() -> bool:
 func connect_pad(device: int) -> void:
 	var real := Input.get_connected_joypads().has(device)
 	var label := Input.get_joy_guid(device)+" / "+Input.get_joy_name(device) if real else "simulated"
+	product = Input.get_joy_name(device).to_upper().left(30) if real else "GAMESIR NOVA LITE"
 	identity = label.sha256_text()
 	var cfg := ConfigFile.new()
 	bindings = {}
@@ -34,8 +42,10 @@ func connect_pad(device: int) -> void:
 			bindings = data
 	# Some raw six-axis pads expose Z/Rz at -1 when idle and Rx/Ry
 	# at centre. Never infer this layout from the product name alone.
+	preset = "CUSTOM" if not bindings.is_empty() else "NOVA LITE / XINPUT"
 	if bindings.is_empty() and real and not Input.is_joy_known(device):
 		if Input.get_joy_axis(device,JOY_AXIS_RIGHT_X)<-0.94 and Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)<-0.94:
+			preset = "SPLIT TRIGGERS"
 			bindings = {4:Vector3(2,-1,1),5:Vector3(5,-1,1),6:Vector3(3,0,1),7:Vector3(4,0,1)}
 
 func start() -> void:
@@ -57,6 +67,7 @@ func restore_default() -> void:
 			cfg.erase_section(identity)
 			cfg.save(path)
 	bindings = {}
+	preset = "NOVA LITE / XINPUT"
 	cancel()
 
 # Each entry records the source index, rest value and positive direction.
@@ -77,6 +88,7 @@ func capture(device: int,axis: bool,index: int,value: float,raw: Dictionary) -> 
 		step += 1
 		if step==PROMPTS.size():
 			bindings = draft
+			preset = "CUSTOM"
 			var cfg := ConfigFile.new()
 			cfg.load(path)
 			cfg.set_value(identity,"layout",bindings)
@@ -113,7 +125,8 @@ func logical_button(index: int,axes: Dictionary,down: bool) -> int:
 
 func motion(index: int,value: float,axes: Dictionary) -> void:
 	if bindings.is_empty():
-		axes[index] = value
+		# Godot Xbox axes are already normalized. LT and RT are unsigned.
+		axes[index] = clampf(value,0,1) if index in [4,5] else clampf(value,-1,1)
 		return
 	if not bindings.has(0) and index<2: axes[index] = value
 	for k: int in bindings:
@@ -128,9 +141,11 @@ func motion(index: int,value: float,axes: Dictionary) -> void:
 
 func draw(hud: Control) -> void:
 	hud.draw_rect(Rect2(0,0,640,360),Color("151029df"))
-	hud.panel(Rect2(128,87,384,186),Color("24213d"))
+	hud.panel(Rect2(112,29,416,302),Color("24213d"))
+	hud.font.text(hud,Vector2(320,48),preset,hud.GOLD,2,true)
+	hud.font.text(hud,Vector2(320,76),product,hud.CREAM,1,true)
 	var done := step==PROMPTS.size()
-	hud.font.text(hud,Vector2(320,106),"CONTROLLER SETUP",hud.GOLD,1,true)
+	hud.font.text(hud,Vector2(320,106),"USB / DONGLE   GREEN LED   VIEW + MENU TO SWITCH",hud.GOLD,1,true)
 	for i in PROMPTS.size():
 		hud.draw_rect(Rect2(161+i*32,130,29,4),Color("61e0c3") if i<step else (hud.GOLD if i==step else Color("4a4663")))
 	if done:
@@ -140,4 +155,17 @@ func draw(hud: Control) -> void:
 		var action: String = "RELEASE" if waiting>=0 else PROMPTS[step]
 		hud.font.text(hud,Vector2(320,159),action,hud.CREAM,2,true)
 		hud.font.text(hud,Vector2(320,205),"ONE CONTROL AT A TIME",hud.GOLD,1,true)
-	hud.font.text(hud,Vector2(320,246),"START / ESC  BACK     F3  DEFAULTS",hud.CREAM,1,true)
+	var pad: RefCounted = hud.game.pad
+	var preview := {}
+	for axis: int in pad.raw_axes: motion(axis,pad.raw_axes[axis],preview)
+	for i in 2:
+		var x := 147+246*i
+		var center := Vector2(x+48,254)
+		hud.draw_circle(center,23,Color("14142c"))
+		var pos := Vector2(preview.get(i*2,0),preview.get(i*2+1,0)).limit_length(1)
+		hud.draw_circle(center+pos*18,4,Color("5af4d6"))
+		var pedal: float = preview.get(4+i,pad.axes.get(4+i,0))
+		hud.font.text(hud,Vector2(x+48,285),("RT " if i else "LT ")+str(roundi(100*pedal))+"%",hud.CREAM,1,true)
+	hud.font.text(hud,Vector2(320,247),button_test,hud.GOLD,2,true)
+	hud.font.text(hud,Vector2(320,270),"STICKS / TRIGGERS",hud.CREAM,1,true)
+	hud.font.text(hud,Vector2(320,308),"START / ESC  BACK     F3  NOVA LITE DEFAULTS",hud.CREAM,1,true)

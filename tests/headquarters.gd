@@ -74,6 +74,7 @@ func verify() -> void:
 	key(KEY_F12)
 	await render("LEONIDA")
 	check(h.active and not g.scene.visible and not h.book and h.preview.view!=null,"boot hub")
+	check(h.preview.view.get_parent()==g.hud,"single showroom composite")
 	tap(JOY_BUTTON_A)
 	await render("COAST KICK")
 	check(h.preview.view==null,"no hidden showroom in event book")
@@ -81,6 +82,7 @@ func verify() -> void:
 	check(h.selection==8,"jump district")
 	tap(JOY_BUTTON_X)
 	check(a.state==a.GARAGE and not h.active,"tour garage")
+	check(a.garage.view.get_parent()==g.hud,"single garage composite")
 	key(KEY_E)
 	var model := a.garage.model
 	key(KEY_ESCAPE)

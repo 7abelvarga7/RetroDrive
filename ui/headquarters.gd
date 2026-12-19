@@ -14,12 +14,13 @@ const GOLD := Color("ffbf58")
 const TEAL := Color("56efd3")
 const PINK := Color("ff79aa")
 enum {NONE,MODES,PROFILE,SHOP,OPTIONS,STAGE}
-enum {BOOK,STREETS,RALLY,GRID,ARENA,BUILD,DRIVERS,SETTINGS,EXIT}
-const MENU := [["WORLD TOUR","VILÁGTÚRA"],["DRIVE","VEZETÉS"],["JET RALLY","JET RALLY"],
+enum {BOOK,DRIVE,STREETS,RALLY,GRID,ARENA,BUILD,DRIVERS,SETTINGS,EXIT}
+const MENU := [["WORLD TOUR","VILÁGTÚRA"],["TOUR DRIVE","TÚRAÚT"],["DRIVE","VEZETÉS"],["JET RALLY","JET RALLY"],
 	["GRAND PRIX","GRAND PRIX"],["AFTERBURN","AFTERBURN"],["GARAGE","GARÁZS"],
 	["DRIVERS","PILÓTÁK"],["SETTINGS","BEÁLLÍTÁSOK"],["EXIT","KILÉPÉS"]]
 const DESCRIPTIONS := [
 	["25 STOPS   /   ONE CHAMPIONSHIP","25 ÁLLOMÁS   /   EGY BAJNOKSÁG"],
+	["JUMP AND SHOOT ON THE ISLAND ROADS","UGRÁSOK ÉS LÖVÉSEK A SZIGETEK ÚTJAIN"],
 	["EXPLORE THE ISLANDS AND PRACTICE CIRCUITS","FEDEZD FEL A SZIGETEKET ÉS A PÁLYÁKAT"],
 	["ROCKET CARS   /   RACES AND FREESTYLE","RAKÉTAAUTÓK   /   VERSENY ÉS SZABAD JÁTÉK"],
 	["RANKED   /   CASUAL   /   TRACK BUILDER","RANGLISTA   /   SZABAD   /   PÁLYAÉPÍTŐ"],
@@ -96,7 +97,12 @@ func _close(g: Node,where := NONE) -> void:
 	preview.close()
 	g.pad.quarantine()
 	g.guard_street_input()
-	if where==NONE: g.view.sync_mouse(g)
+	if where==NONE:
+		if g.tour_drive.driving(g) and g.tour_drive.owner!=slot:
+			g.tour_drive.flow.clear()
+			g.hot.clear()
+			g.tour_drive.rebuild(g)
+		g.view.sync_mouse(g)
 	g.hud.queue_redraw()
 
 func _launch(g: Node,mode: int) -> void:
@@ -105,7 +111,12 @@ func _launch(g: Node,mode: int) -> void:
 			preview.close()
 			book = true
 			_select(selection)
-		STREETS: _close(g)
+		DRIVE: g.tour_drive.request(g,selection)
+		STREETS:
+			if g.tour_drive.temporary:
+				g.Drive.resume_story = true
+				g.get_tree().reload_current_scene.call_deferred()
+			else: _close(g)
 		RALLY,ARENA:
 			_close(g,MODES)
 			if mode==RALLY: g.arcade.jet(g)
@@ -208,8 +219,12 @@ func can_advance(g: Node) -> bool:
 func advance(g: Node) -> void:
 	if not can_advance(g) or (g.arcade.state==g.arcade.RESULT and g.arcade.result_time<0.42): return
 	var last := stage==Tour.FINAL
+	var road: bool = g.tour_drive.from_road
 	var next: int = g.arcade.tour.next_stop(selection)
 	_return(g)
+	if road:
+		if not last: g.tour_drive.travel(g,next)
+		return
 	if last:
 		g.audio.play("ui",-14,1.45)
 		return
@@ -226,7 +241,14 @@ func _return(g: Node) -> void:
 		var session: RefCounted = r if snapshot.has("laps") else a
 		for k in snapshot: session.set(k,snapshot[k])
 		if session==r: r.shore_build = a.garage.live
+	var back: bool = g.tour_drive.from_road
+	var service: bool = origin==SHOP and g.tour_drive.stop>=0 and g.riding==g.tour_drive.car
+	g.tour_drive.from_road = false
 	open(g,true)
+	if back or service:
+		_close(g)
+		if service: g.tour_drive.rebuild(g)
+		g.view.sync_mouse(g)
 
 func watch(g: Node) -> void:
 	if origin==NONE or active or g.atelier.active or g.settings.running: return
@@ -239,7 +261,7 @@ func watch(g: Node) -> void:
 
 func button(g: Node,id: int) -> void:
 	var mapping := {JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_START:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,
-		JOY_BUTTON_X:KEY_F8,JOY_BUTTON_Y:KEY_N,JOY_BUTTON_BACK:KEY_F2,
+		JOY_BUTTON_X:KEY_F8,JOY_BUTTON_Y:KEY_N,JOY_BUTTON_LEFT_STICK:KEY_F5,JOY_BUTTON_BACK:KEY_F2,
 		JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_RIGHT_SHOULDER:KEY_E,JOY_BUTTON_RIGHT_STICK:KEY_M}
 	if g.pad.ARROWS.has(id): key(g,g.pad.ARROWS[id])
 	elif mapping.has(id): key(g,mapping[id])
@@ -258,6 +280,7 @@ func key(g: Node,k: Key) -> void:
 			book = false
 			preview.open(g)
 		else: _close(g)
+	elif k==KEY_F5: g.tour_drive.request(g,selection)
 	elif k==KEY_F8: _launch(g,BUILD)
 	elif k==KEY_F2: _launch(g,DRIVERS)
 	elif k==KEY_N:
@@ -300,8 +323,8 @@ func input(g: Node,event: InputEvent) -> void:
 		return
 	if click and p.y<39 and p.x>440: key(g,KEY_F2)
 	elif not book:
-		if Rect2(23,78,230,225).has_point(p):
-			item = int(p.y-78)/25
+		if Rect2(23,72,230,240).has_point(p):
+			item = int(p.y-72)/24
 			if click: key(g,KEY_ENTER)
 		elif click and Rect2(272,249,335,50).has_point(p): key(g,KEY_F8)
 	elif click and p.y>=325: key(g,KEY_ESCAPE)
@@ -422,14 +445,14 @@ func draw(h: Control) -> void:
 	else:
 		_text(h,27,53,t("TOUR HQ","KÖZPONT"),SOFT)
 		for i in MENU.size():
-			var y := 78+i*25
+			var y := 72+i*24
 			if item==i:
-				_rect(h,21,y,221,24,TEAL)
+				_rect(h,21,y,221,23,TEAL)
 				_rect(h,17,y,3,24,TEAL)
 				_text(h,219,y+5,">",INK,2)
 			_text(h,30,y+8,"%02d"%(i+1),INK if item==i else SOFT)
 			var label: String = MENU[i][hu]
-			if i==STREETS: label = t("FREE DRIVE","SZABAD VEZETÉS") if g.family else t("STORY","TÖRTÉNET")
+			if i==STREETS: label = t("FREE DRIVE","SZABAD VEZETÉS") if g.family and not g.tour_drive.temporary else t("STORY","TÖRTÉNET")
 			_text(h,58 if label.length()<14 else 47,y+5,label,INK if item==i else PAPER,2)
 		_rect(h,276,255,339,65,INK)
 		_rect(h,276,255,4,65,TEAL)
@@ -440,8 +463,8 @@ func draw(h: Control) -> void:
 			elif tour.total(): caption = t("NEXT   /   ","KÖVETKEZŐ   /   ")+_name(Tour.ORDER[tour.next_stop()])
 		_text(h,298,282,caption,PAPER)
 		_bar(h,298,302,tour)
-		var footer := ("A  SELECT    Y  CONTINUE    X  GARAGE    B  DRIVE" if pad else "ENTER  SELECT    N  CONTINUE    F8  GARAGE    ESC  DRIVE")
-		if hu: footer = "A  INDÍTÁS    Y  TOVÁBB    X  GARÁZS    B  VEZETÉS" if pad else "ENTER  INDÍTÁS    N  TOVÁBB    F8  GARÁZS    ESC  VEZETÉS"
+		var footer := ("A  SELECT    L3  TOUR DRIVE    Y  CONTINUE    X  GARAGE    B  DRIVE" if pad else "ENTER  SELECT    F5  TOUR DRIVE    N  CONTINUE    F8  GARAGE    ESC  DRIVE")
+		if hu: footer = "A  INDÍTÁS    L3  TÚRAÚT    Y  TOVÁBB    X  GARÁZS    B  VEZETÉS" if pad else "ENTER  INDÍTÁS    F5  TÚRAÚT    N  TOVÁBB    F8  GARÁZS    ESC  VEZETÉS"
 		_text(h,320,340,footer,PAPER,1,true)
 	if g.arcade.storage.restored or g.race.storage.restored:
 		_rect(h,0,327,640,33,INK)
@@ -501,6 +524,6 @@ func _draw_book(h: Control,tour: Tour,pad: bool) -> void:
 	_rect(h,509,276,109,29,SOFT if locked else accent)
 	_text(h,563,286,t("LOCKED","ZÁRVA") if locked else ("A" if pad else "ENTER")+t("  START","  RAJT"),INK,1,true)
 	_bar(h,306,314,tour)
-	var help := "LB RB  REGION   DPAD  EVENT / PACE   Y  CONTINUE   B  HQ" if pad else "Q E  REGION   ARROWS  EVENT / PACE   N  CONTINUE   ESC  HQ"
-	if hu: help = "LB RB  RÉGIÓ   DPAD  FUTAM / TEMPÓ   Y  TOVÁBB   B  MENÜ" if pad else "Q E  RÉGIÓ   NYILAK  FUTAM / TEMPÓ   N  TOVÁBB   ESC  MENÜ"
+	var help := "L3  TOUR DRIVE   LB RB  REGION   DPAD  EVENT / PACE   Y  CONTINUE   B  HQ" if pad else "F5  TOUR DRIVE   Q E  REGION   ARROWS  EVENT / PACE   N  CONTINUE   ESC  HQ"
+	if hu: help = "L3  TÚRAÚT   LB RB  RÉGIÓ   DPAD  FUTAM / TEMPÓ   Y  TOVÁBB   B  MENÜ" if pad else "F5  TÚRAÚT   Q E  RÉGIÓ   NYILAK  FUTAM / TEMPÓ   N  TOVÁBB   ESC  MENÜ"
 	_text(h,320,340,help,PAPER,1,true)

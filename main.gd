@@ -18,6 +18,8 @@ var testing := false
 var street_keys := {}
 var street_mouse := false
 var family := false
+const Drive := preload("res://racing/tour_drive.gd")
+var tour_drive := Drive.new()
 var hot := preload("res://racing/road_laps.gd").new()
 var home := preload("res://ui/headquarters.gd").new()
 var arcade := preload("res://arcade/session.gd").new()
@@ -102,6 +104,9 @@ func _ready() -> void:
 	if get_tree().current_scene==self and not testing:
 		var options := ConfigFile.new()
 		if options.load(PLAY_OPTIONS)==OK: family = options.get_value("play","family",false) == true
+		if Drive.pending>=0:
+			tour_drive.temporary = not family
+			family = true
 	get_window().title = "LEONIDA: THE WEIGHT OF NO CHAINS"
 	Engine.max_fps = 60
 	if DisplayServer.get_name() != "headless":
@@ -145,7 +150,12 @@ func _ready() -> void:
 	focus = ground(pos)
 	follow(0)
 	if not testing and get_tree().current_scene==self and not OS.get_cmdline_user_args().has("--classic"):
-		home.open(self)
+		if Drive.pending>=0:
+			var id := Drive.pending
+			Drive.pending = -1
+			tour_drive.travel(self,id)
+		elif Drive.resume_story: Drive.resume_story = false
+		else: home.open(self)
 
 func change_family() -> void:
 	if testing or get_tree().current_scene!=self: return
@@ -369,6 +379,7 @@ func _connection_changed(id: int,connected: bool) -> void:
 
 func _input(event: InputEvent) -> void:
 	if settings.running: return
+	if event is InputEventKey and not event.echo and tour_drive.key(self,event.keycode,event.pressed): return
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		pad.handle(self,event)
 		home.watch(self)
@@ -640,6 +651,7 @@ func interact() -> void:
 	_request_entry()
 
 func _board(car: Car) -> void:
+	if tour_drive.stop>=0 and car==tour_drive.car and not riding: tour_drive.rebuild(self)
 	_cancel_entry()
 	sandbox.crouch = false
 	if pad.active and pad.trigger(true)>0: pad.block_rt = true
@@ -702,6 +714,9 @@ func _car_exit(car: Car) -> Vector2:
 	return Vector2.INF
 
 func leave() -> void:
+	if riding==tour_drive.car and tour_drive.stop>=0:
+		tour_drive.release()
+		hot.clear()
 	var offset := riding.forward().orthogonal()*(riding.radius+0.65)
 	var landing := riding.pos + offset
 	if not Island.land(landing):
@@ -756,6 +771,7 @@ func pressed(k: Key) -> bool:
 	return not street_keys.has(k) and Input.is_key_pressed(k)
 
 func guard_street_input() -> void:
+	tour_drive.keys.clear()
 	street_keys.clear()
 	for k in [KEY_W,KEY_S,KEY_A,KEY_D,KEY_SPACE,KEY_SHIFT,KEY_CTRL,KEY_Q,KEY_E]:
 		if Input.is_key_pressed(k): street_keys[k] = true
@@ -782,6 +798,7 @@ func _physics_process(dt: float) -> void:
 	if street_mouse:
 		street_mouse = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	if not settings.running: pad.tick(self,dt)
+	if tour_drive.stop>=0 and not tour_drive.ready(self): tour_drive.keys.clear()
 	home.watch(self)
 	if home.active:
 		home.tick(self,dt)
@@ -848,7 +865,8 @@ func _physics_process(dt: float) -> void:
 		var bonus := float(life.heroes[life.current].skills[skill])*0.001
 		if skill==0 and life.current==0: bonus += 0.05
 		var lift := -pad.stick(true).y if pad.active else axis(KEY_SHIFT,KEY_CTRL)
-		riding.drive(dt,-input.y,input.x,not riding.flying and braking(),lift,running(),bonus)
+		if tour_drive.driving(self): tour_drive.drive(self,dt)
+		else: riding.drive(dt,-input.y,input.x,not riding.flying and braking(),lift,running(),bonus)
 	elif not stream.aboard:
 		var walk := view.walk(input)
 		var speed := 6.6 if running() else 3.6
@@ -896,7 +914,7 @@ func _physics_process(dt: float) -> void:
 				car.pos = before
 				car.velocity *= -0.22
 			car.pos = car.pos.clamp(-Terrain.LIMIT,Terrain.LIMIT)
-		elif car.flying or car.altitude>1.5:
+		elif car.flying or (car.altitude>1.5 and car!=tour_drive.car):
 			car.pos = car.pos.clamp(-Terrain.LIMIT,Terrain.LIMIT)
 		elif car.pos != before and not (story and car == story.junk and story.beat == Story.Beat.DECOY):
 			if not family: stream.landmarks.strike(self,car,before)
@@ -934,7 +952,8 @@ func _physics_process(dt: float) -> void:
 	daylight.update(self,dt)
 	weather.lamps(self,clock)
 	weather.tracks.track(riding,dt,braking(),weather.rain)
-	audio.update_vehicle(self,dt,-input.y)
+	if tour_drive.driving(self): tour_drive.present(self,dt)
+	else: audio.update_vehicle(self,dt,-input.y)
 	effects.update(dt)
 	follow(dt)
 

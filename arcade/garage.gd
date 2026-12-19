@@ -73,7 +73,10 @@ func open(g: Node) -> void:
 	view.size = Vector2i(572,358)
 	view.transparent_bg = true
 	view.msaa_3d = Viewport.MSAA_2X
-	g.add_child(view)
+	# The root SubViewportContainer would draw this again over the menu.
+	view.handle_input_locally = false
+	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	g.hud.add_child(view)
 	var camera := Camera3D.new()
 	camera.set_perspective(33,0.07,24)
 	view.add_child(camera)

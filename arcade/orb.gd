@@ -14,6 +14,8 @@ var exhausted := 0
 enum {PULSE,FOAM,CORE,COMET,ORBIT}
 const NAMES := ["PULSE","FOAM","CORE","COMET","ORBIT"]
 const TINT := [Color("ffba43"),Color("52eece"),Color("e081ff"),Color("ff644a"),Color("95ccff")]
+const TRAIT := [["STANDARD","ALAP"],["LIGHT","KÖNNYŰ"],["HEAVY","NEHÉZ"],["HIGH BOUNCE","RUGALMAS"],["LOW GRAVITY","LEBEGŐ"]]
+const MASSES := [Profile.BALL,12.0,60.0,24.0,18.0]
 const SIZE := [Profile.RADIUS,2.1,1.48,1.36,1.68]
 const SPIN_CAP := 6.0
 # Ball-only impulse multiplier against relative centre speed (m/s).
@@ -24,6 +26,7 @@ const GRAVITY := [Profile.G,9.0,19.5,14.4,10.0]
 const POWER := [1.0,1.10,0.76,1.17,0.96]
 var kind: int
 var radius: float
+var mass: float
 var p := Vector3.ZERO
 var v := Vector3.ZERO
 var spin := Vector3.ZERO
@@ -38,6 +41,7 @@ var prev := Vector3.ZERO
 func _init(type: int,at: Vector3) -> void:
 	kind = type
 	radius = SIZE[type]
+	mass = MASSES[type]
 	reset(at)
 
 func reset(at: Vector3,velocity := Vector3.ZERO) -> void:
@@ -112,10 +116,15 @@ func _box_gap(car: Car,at: Vector3,t: float) -> float:
 # Conservative advancement also catches a glancing pass with both ends
 # outside the rounded corner. The denominator bounds relative motion.
 func _toi(car: Car,id: int,move: Vector3,start: float) -> float:
-	if p.distance_squared_to(car.p)>56:
+	var travel := car.prev.distance_to(car.p)*(1-start)
+	var lever := car.half.length()+car.offset.length()
+	var reach := move.length()+travel
+	if p.distance_squared_to(car.p)>pow(radius+lever+reach+0.05,2):
 		contacts &= ~(1<<id)
 		return 2.0
-	var reach := move.length()+car.prev.distance_to(car.p)*(1-start)+0.26
+	# Include the swept corners of a dodging car, even during a late bounce.
+	var angle := car.previous_frame.get_rotation_quaternion().angle_to(car.frame.get_rotation_quaternion())
+	reach = maxf(0.00001,reach+angle*lever*(1-start))
 	var t := 0.0
 	for i in 12:
 		var gap := _box_gap(car,p+move*t,lerpf(start,1,t))
@@ -204,7 +213,7 @@ func step(dt: float,width: float,depth: float,ceiling: float,one: Car = null,two
 # Change in relative velocity at contact from one unit of impulse.
 # A supported car transmits the downward component into the tyres.
 func _effect(j: Vector3,n: Vector3,rot: Basis,arm: Vector3,car: Car) -> Vector3:
-	var dv := (j+2.5*j.slide(n))/Profile.BALL
+	var dv := (j+2.5*j.slide(n))/mass
 	if car.grounded and n.dot(rot.y)>0:
 		return dv+j.slide(rot.y)/Profile.MASS
 	var angular := rot*((rot.transposed()*arm.cross(j))*car.inverse_inertia)
@@ -230,18 +239,19 @@ func touch(car: Car,id: int,t := 1.0) -> float:
 			car.reset_touch = true
 	p += n*maxf(0,radius-dist)
 	var arm := rot*(nearest+car.offset)
-	var angular := rot*(car.spin+car.axis*TAU/Car.FLIP_TIME if car.flip>0 else car.spin)
+	var period := 0.56 if car.shore else Car.FLIP_TIME
+	var angular := rot*(car.spin+car.axis*TAU/period if car.flip>0 else car.spin)
 	var rel := car.v+angular.cross(arm)-v-spin.cross(-n*radius)
 	var closing := rel.dot(n)
 	if closing<=0: return 0
-	var inv := 1.0/Profile.BALL+1.0/Profile.MASS
+	var inv := 1.0/mass+1.0/Profile.MASS
 	var cross := rot.transposed()*arm.cross(n)
 	if not car.grounded: inv += cross.dot(cross*car.inverse_inertia)
 	# Body contact and the extra ball-only shot are separate. Using
 	# wall restitution here too robbed the car of momentum at kickoff.
 	var restitution: float = BOUNCE[kind]*smoothstep(1.0,7.0,closing) if fresh and kind!=PULSE else 0.0
 	var impulse := closing*(1+restitution)/inv
-	var tangent := (rel.slide(n)*Profile.BALL*0.19).limit_length(impulse*0.23)
+	var tangent := (rel.slide(n)*mass*0.19).limit_length(impulse*0.23)
 	if kind==PULSE:
 		var response := Basis(_effect(Vector3.RIGHT,n,rot,arm,car),
 			_effect(Vector3.UP,n,rot,arm,car),_effect(Vector3.BACK,n,rot,arm,car))
@@ -250,42 +260,50 @@ func touch(car: Car,id: int,t := 1.0) -> float:
 		var recoil := 0.045*smoothstep(32,55,closing/Profile.S) if fresh else 0.0
 		var solution := response.inverse()*(rel+n*(closing*recoil))
 		impulse = maxf(0,solution.dot(n))
-		tangent = solution.slide(n).limit_length(impulse*0.285)
+		# Re-solve normal speed after limiting friction. A supported car
+		# has a different effective mass vertically and horizontally.
+		var slide := solution.slide(n)
+		if slide.length()>impulse*0.285:
+			var ratio := slide.normalized()*0.285
+			impulse = closing*(1+recoil)/maxf(0.00001,n.dot(response*(n+ratio)))
+			tangent = ratio*impulse
+		else: tangent = slide
 	base_impulse += impulse
 	var extra := 0.0
 	var aim := n
 	if fresh and kind==PULSE:
-		var relative := car.v.distance_to(v)
+		var relative := minf(Profile.MAX_BALL,car.v.distance_to(v))
 		var away := p-origin
 		away.y *= 0.35
 		var forward := -rot.z
 		aim = (away-forward*away.dot(forward)*0.35).normalized()
 		extra = relative*Profile.sample(SHOT,relative/Profile.S)*smoothstep(0.35,2.1,closing)
-		correction += extra*Profile.BALL
+		correction += extra*mass
 	elif fresh and closing>3:
 		var nose := maxf(0,car.face().dot(n))
 		var lever := clampf(1-absf(nearest.x)/car.half.x,0,1)
 		extra = minf(9.0,closing*(0.05+0.10*nose*lever)+minf(car.kick*14,5))
 		if car.body==2: extra += minf(2,closing*0.07)
 		extra *= POWER[kind]
-		correction += extra*Profile.BALL
+		correction += extra*mass
 	var force := n*impulse+tangent
-	v = (v+force/Profile.BALL+aim*extra).limit_length(Profile.MAX_BALL)
-	spin = (spin-n.cross(tangent)*2.5/(radius*Profile.BALL)).limit_length(SPIN_CAP if kind==PULSE else 17)
-	if kind==PULSE and car.grounded and force.dot(rot.y)>0: force = force.slide(rot.y)
+	v = (v+force/mass+aim*extra).limit_length(Profile.MAX_BALL)
+	spin = (spin-n.cross(tangent)*2.5/(radius*mass)).limit_length(SPIN_CAP if kind==PULSE else 17)
+	if car.grounded and force.dot(rot.y)>0: force = force.slide(rot.y)
 	car.v = (car.v-force/Profile.MASS).limit_length(Profile.MAX_SPEED)
 	if not car.grounded:
 		car.spin = (car.spin-(rot.transposed()*arm.cross(force))*car.inverse_inertia).limit_length(Profile.MAX_SPIN)
 	last = id
-	return impulse/Profile.BALL+extra if fresh else 0
+	return impulse/mass+extra if fresh else 0
 
 func bump(other: RefCounted) -> void:
 	var delta: Vector3 = other.p-p
 	var gap: float = radius+other.radius-delta.length()
 	if gap<=0: return
 	var n := delta.normalized() if delta.length_squared()>0.001 else Vector3.RIGHT
-	p -= n*gap*0.5
-	other.p += n*gap*0.5
-	var impulse := maxf(0,(v-other.v).dot(n))*0.85
-	v -= n*impulse
-	other.v += n*impulse
+	var share: float = other.mass/(mass+other.mass)
+	p -= n*gap*share
+	other.p += n*gap*(1-share)
+	var response := maxf(0,(v-other.v).dot(n))*1.70
+	v -= n*response*share
+	other.v += n*response*(1-share)

@@ -64,10 +64,12 @@ func angle(speed: float) -> float:
 
 func steering(c: RefCounted,dt: float) -> void:
 	var target := signf(c.stick.x)*pow(absf(c.stick.x),1.24)
-	c.rack = move_toward(c.rack,target,dt*(17.5 if absf(target)<0.04 else 13.0))
+	var counter: bool = target*c.rack<0
+	c.rack = move_toward(c.rack,target,dt*(24.0 if counter else (19.5 if absf(target)<0.04 else 13.0)))
 	var lock := angle(c.v.dot(c.face()))
-	var centre := 2.2 if spec[Catalog.ID]=="drifter" else 1.5
-	c.steer_angle = move_toward(c.steer_angle,c.rack*lock,response*dt*(centre if absf(c.rack)<0.05 else 1.0))
+	var centre := 2.2 if spec[Catalog.ID]=="drifter" else 1.7
+	if target*c.steer_angle<0: centre = 2.4
+	c.steer_angle = move_toward(c.steer_angle,c.rack*lock,response*dt*(centre if absf(c.rack)<0.05 or target*c.steer_angle<0 else 1.0))
 	c.steer = clampf(c.steer_angle/lock,-1,1)
 	c.v *= maxf(0,1.0-dt*(0.02+0.5*c.v.length()/spec[Catalog.MASS]))
 
@@ -75,7 +77,7 @@ func drive(c: RefCounted,dt: float) -> void:
 	var along: float = c.v.dot(c.face())
 	var speed := absf(along)
 	c.sliding = c.slide and speed>2.5
-	c.drift = move_toward(c.drift,float(c.sliding),7.5*dt)
+	c.drift = move_toward(c.drift,float(c.sliding),(7.5 if c.sliding else 10.5)*dt)
 	var turn := -along*tan(c.steer_angle)/maxf(2.26,c.half.z*1.17)
 	turn = clampf(turn,-2.45,2.45)*(1.0+c.drift*0.52)
 	c.frame = c.frame.rotated(c.frame.y,turn*dt).orthonormalized()
@@ -96,6 +98,12 @@ func drive(c: RefCounted,dt: float) -> void:
 		var engine: float = float(spec[Catalog.ENGINE])*factor(POWER)/spec[Catalog.MASS]
 		longitudinal += engine*pedal*(0.55 if pedal<0 else 1.0)*clampf((cap-speed)/4,0,1)
 	# Combined tyre force on the contact plane, including banked walls.
+	if not c.sliding: lateral *= 1.26
+	# Keep some brake authority when both front tyres are saturated.
+	if braking:
+		var reserve := minf(absf(longitudinal),grip*load*0.82)
+		var side_cap := sqrt(maxf(0,pow(grip*load,2)-reserve*reserve))
+		lateral = clampf(lateral,-side_cap,side_cap)
 	var force := Vector2(lateral,longitudinal).limit_length(grip*load)
 	c.v += (c.frame.x*force.x+front*force.y)*dt
 	c.v += (Vector3.DOWN*GRAVITY+c.wheels.force).slide(c.frame.y)*dt
@@ -104,19 +112,25 @@ func fly(c: RefCounted,dt: float) -> void:
 	c.air += dt
 	c.sliding = false
 	if c.hold>0 and c.jump:
-		c.v += Vector3.UP*12.0*minf(dt,c.hold)
+		c.v += c.frame.y*c.Profile.HOLD*minf(dt,c.hold)
 		c.hold = maxf(0,c.hold-dt)
 	else: c.hold = 0
 	var input := Vector3(c.stick.y,-c.rack,-c.roll)
 	if c.slide:
 		input.z = clampf(c.rack-c.roll,-1,1)
 		input.y = 0
-	c.flip = maxf(0,c.flip-dt)
-	var drag := 1.6 if absf(input.x)+absf(input.y)+absf(input.z)<0.18 else 0.88
-	c.spin = (c.spin*exp(-(drag+0.8)*dt)+input*11.0*agility*dt).limit_length(6.5)
+	if c.flip>0:
+		var step := minf(c.flip,dt)
+		if c.axis.x*c.stick.y< -0.5 and c.flip<0.515: c.axis.x = 0
+		if c.axis.length_squared()>0.0001:
+			c.frame = (c.frame*Basis(c.axis.normalized(),TAU*step*c.axis.length()/0.56)).orthonormalized()
+		c.flip = maxf(0,c.flip-dt)
+		input *= 0.18
+	var drag := 4.3 if input.length_squared()<0.03 else 2.5
+	c.spin = (c.spin*exp(-drag*dt)+input*Vector3(14,11,26)*agility*dt).limit_length(c.Profile.MAX_SPIN)
 	if c.spin.length_squared()>0.000001:
 		c.frame = (c.frame*Basis(c.spin.normalized(),c.spin.length()*dt)).orthonormalized()
-	c.v += Vector3.DOWN*GRAVITY*dt
+	c.v += Vector3.DOWN*c.Profile.G*dt
 
 func launch(c: RefCounted) -> void:
 	var up: Vector3 = c.frame.y
@@ -128,20 +142,24 @@ func launch(c: RefCounted) -> void:
 		c.grounded = false
 		c.grace = 0
 		c.hold = 0.19
-		c.dodge = 1
+		c.dodge = 1.25
 		c.air = 0
 		c.spin = Vector3.ZERO
 	elif c.dodge>0:
 		c.hold = 0
 		c.dodge = 0
-		c.v += lift*3.6
-		var dir := Vector2(-c.rack,c.dodge_input.y)
+		var dir: Vector2 = c.dodge_input
 		if dir.length_squared()>c.threshold*c.threshold or absf(c.roll)>0.2:
-			var thrust := dir.limit_length(1)
-			c.v += c.frame*Vector3(thrust.x,0,thrust.y)*4.6
-			c.spin = (c.spin+Vector3(dir.y,0,-dir.x-c.roll)*2.35*agility).limit_length(6.5)
-			c.flip = 0.30
+			if dir.length_squared()<0.01: dir.x = -c.roll
+			var thrust := dir.normalized()
+			var ahead: Vector3 = c.face().slide(Vector3.UP).normalized()
+			if ahead.is_zero_approx(): ahead = Vector3.UP.cross(c.frame.x).normalized()
+			c.v += (ahead.cross(Vector3.UP)*thrust.x-ahead*thrust.y)*c.Profile.S*5
+			c.spin = Vector3.ZERO
+			c.axis = Vector3(thrust.y,0,-thrust.x)
+			c.flip = 0.56
 			c.kick = 0.42
+		else: c.v += lift*c.Profile.JUMP
 	else: return
 	c.buffer = 0
 	c.pressed = true

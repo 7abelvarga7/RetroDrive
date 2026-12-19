@@ -17,6 +17,7 @@ var forecast := Orb.new(Orb.PULSE,Vector3.ZERO)
 # Predict a rebound with the same spin, drag, corner and goal geometry as the
 # match. The cheap decision clock caps this at ~23 predictions per second.
 func intercept(b: Orb,horizon: float,width: float,depth: float) -> Vector3:
+	if forecast.kind!=b.kind: forecast = Orb.new(b.kind,b.p)
 	forecast.reset(b.p,b.v)
 	forecast.spin = b.spin
 	forecast.goals = b.goals
@@ -94,7 +95,7 @@ func duel(c: Car,b: Orb,dt: float,t: float,width: float,depth: float,opponent: C
 		var time := clampf(dist/(22+12*skill),0.03,1.16)
 		var horizon := time*(0.2+0.69*skill)
 		var predicted := b.p+b.v*horizon
-		if skill>=0.5 and (absf(predicted.x)>width-6 or absf(predicted.z)>depth-6 or b.p.y>3 or b.v.y>4):
+		if skill>=0.30 and (absf(predicted.x)>width-6 or absf(predicted.z)>depth-6 or b.p.y>3 or b.v.y>4):
 			predicted = intercept(b,horizon,width,depth)
 		predicted.x = clampf(predicted.x,-width+4,width-4)
 		predicted.z = clampf(predicted.z,-depth+2,depth-2)
@@ -156,6 +157,8 @@ func duel(c: Car,b: Orb,dt: float,t: float,width: float,depth: float,opponent: C
 			_approach(c,b,predicted,line,width,depth)
 		else: setting_up = false
 		var error := 3.2*(1.0-skill)*lerpf(1.0,0.15,smoothstep(0.10,0.68,skill) if attack else 0.0)
+		if attack: error *= lerpf(0.15,1.0,smoothstep(3,18,dist))
+		if b.last<0 and b.v.length_squared()<0.1: error *= 0.21
 		aim.x = clampf(aim.x+sin(t*2.4)*error,-width+2,width-2)
 	drive(c,dt)
 	var lined_up := c.face().dot(c.p.direction_to(b.p))>0.74
