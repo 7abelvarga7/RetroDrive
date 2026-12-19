@@ -79,6 +79,33 @@ func run() -> void:
 	await create_timer(0.4).timeout
 	quit(1 if failed else 0)
 
+# Only render the synthetic guest used by this test. Keep small previews in
+# the log so we can inspect framing even on runners without artifact storage.
+func tour_views(g: Game) -> void:
+	var home := g.home
+	home.open(g)
+	await capture(g,"tour_hub")
+	home.key(g,KEY_ENTER)
+	await capture(g,"tour_book")
+	home.key(g,KEY_ENTER)
+	g.arcade.tick(g,1.0/60)
+	await capture(g,"tour_start")
+	g.arcade.key(g,KEY_ESCAPE)
+	g.arcade.key(g,KEY_BACKSPACE)
+	home.watch(g)
+	home._select(2)
+	home.key(g,KEY_ENTER)
+	await capture(g,"tour_streets")
+	g.race.leave(g)
+	home.watch(g)
+	home._select(24)
+	await capture(g,"tour_final")
+	home.key(g,KEY_ESCAPE)
+	home.key(g,KEY_ESCAPE)
+	if home.active or not g.scene.visible or g.race.active or g.arcade.active:
+		push_error("Unable to resume free drive after tour")
+		failed = true
+
 func grand_prix_views() -> void:
 	var g: Game = Scene.instantiate()
 	g.testing = true
@@ -86,6 +113,7 @@ func grand_prix_views() -> void:
 	root.add_child(g)
 	g.set_physics_process(false)
 	await capture(g,"family_free_drive")
+	await tour_views(g)
 	var r := g.race
 	r.open(g)
 	await capture(g,"grand_prix")
@@ -317,6 +345,10 @@ func capture(game: Game,view: String) -> void:
 	print(view," palette=",colors.size()," calls=",draws)
 	DirAccess.make_dir_recursive_absolute("res://.godot/captures")
 	img.save_png("res://.godot/captures/"+view+".png")
+	if view.begins_with("tour_") and OS.get_environment("GITHUB_ACTIONS")=="true":
+		var data := Marshalls.raw_to_base64(img.save_jpg_to_buffer(0.82))
+		for pos in range(0,data.length(),3000):
+			print("frame-",view.trim_prefix("tour_")," ",data.substr(pos,3000))
 	if view in ["park","highway","modern","classics","rail_turn","vice_canopy","SOUTH_LIGHT","north_key","runway_end"]:
 		await temporal(game,view)
 
