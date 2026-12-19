@@ -46,6 +46,15 @@ func verify(t: SceneTree,g: Game) -> void:
 		g.view.look(g,DT)
 		g.follow(DT)
 	t.check(car.velocity.dot(car.forward())<0 and is_equal_approx(g.view.yaw,start_yaw),"physical LT brakes through zero into reverse")
+	g.view.relative_yaw = 2.85
+	g.view.pitch = -0.5
+	car.velocity = -car.forward()*12
+	for i in 180: g.view.look(g,DT)
+	t.check(is_equal_approx(g.view.relative_yaw,2.85) and is_equal_approx(g.view.pitch,-0.5),"reversing keeps the selected camera angle")
+	car.velocity = car.forward()*12
+	for i in 180: g.view.look(g,DT)
+	t.check(absf(g.view.relative_yaw)<0.01,"forward travel still recentres")
+	car.velocity = Vector2.ZERO
 	t.pad_axis(g,JOY_AXIS_RIGHT_X,-1)
 	t.check(g.pad.movement(true).y< -0.99,"independent accelerator")
 	t.pad_axis(g,JOY_AXIS_TRIGGER_RIGHT,0)

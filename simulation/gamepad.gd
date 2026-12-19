@@ -58,6 +58,18 @@ func reset(g: Node,switching := false) -> void:
 	block_rt = false
 	repeat_key = KEY_NONE
 
+func finish_setup() -> void:
+	# The next hardware poll must use the new mapping even when a trigger
+	# has not moved since the last calibration prompt.
+	has_pedals = not layout.bindings.is_empty() or "NOVA LITE" in layout.product or "XBOX" in layout.product
+	held.clear()
+	axes.clear()
+	muted.clear()
+	raw_axes.clear()
+	block_rt = false
+	repeat_key = KEY_NONE
+	grace = 0
+
 func button(id: int) -> bool:
 	return active and held.has(id)
 
@@ -149,13 +161,10 @@ func handle(g: Node,event: InputEvent) -> void:
 		if event.pressed: layout.button_test = layout.BUTTONS[id] if id<layout.BUTTONS.size() else str(id)
 	if layout.configuring():
 		if not motion and event.pressed and id==JOY_BUTTON_START: layout.cancel()
+		elif not motion and event.pressed and id==JOY_BUTTON_RIGHT_SHOULDER and layout.step==0 and layout.source<0:
+			layout.start_pedals()
 		else: layout.capture(device,motion,id,value,raw_axes)
-		if not layout.configuring():
-			if not layout.bindings.is_empty(): has_pedals = true
-			held.clear()
-			axes.clear()
-			muted.clear()
-			raw_axes.clear()
+		if not layout.configuring(): finish_setup()
 		return
 	if motion:
 		var mapped := {}
@@ -170,9 +179,9 @@ func handle(g: Node,event: InputEvent) -> void:
 					muted[index] = amount
 					amount = 0
 			axes[index] = amount
+			if g.arcade.state==g.arcade.PLAY and not g.arcade.training.playing:
+				g.arcade.controls.motion(g.arcade.tick_index,index,amount)
 		if g.arcade.active and absf(value)>0.26: g.arcade.pad_hints = true
-		if g.arcade.state==g.arcade.PLAY and not g.arcade.training.playing:
-			g.arcade.controls.motion(g.arcade.tick_index,id,value)
 		if axes.get(JOY_AXIS_TRIGGER_RIGHT,0.0)<=0.07: block_rt = false
 		return
 	var pedals := {}
@@ -182,6 +191,8 @@ func handle(g: Node,event: InputEvent) -> void:
 			has_pedals = true
 			axes[index] = pedals[index]
 			muted.erase(index)
+			if g.arcade.state==g.arcade.PLAY and not g.arcade.training.playing:
+				g.arcade.controls.motion(g.arcade.tick_index,index,pedals[index])
 		if axes.get(JOY_AXIS_TRIGGER_RIGHT,0.0)<=0.07: block_rt = false
 		return
 	if not event.pressed:

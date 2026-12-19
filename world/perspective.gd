@@ -211,7 +211,9 @@ func look(g: Node,dt: float) -> void:
 			look_delay = 1.35
 		else:
 			look_delay = maxf(0,look_delay-dt)
-			if look_delay<=0 and g.riding and g.riding.velocity.length_squared()>16:
+			# Preserve a manual rearward view while backing up. Recenter
+			# only when driving forward, not on reverse or sideways speed.
+			if look_delay<=0 and g.riding and g.riding.velocity.dot(g.riding.forward())>4.0:
 				var weight := 1.0-exp(-dt*3.1)
 				relative_yaw = lerp_angle(relative_yaw,0,weight)
 				pitch = lerpf(pitch,-0.085,weight)

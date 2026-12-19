@@ -297,7 +297,9 @@ Choose **Pause → Mode 2** and confirm with **Enter** or **A**. This reloads th
 
 RT accelerates, LT brakes and reverses, the left stick steers and the right stick looks around. In the city, Y enters or exits and L3 changes view. In a closed arena, Y tracks the ball. A jumps, B boosts and X slides with a rocket car. Open **Pause → RB** to inspect live inputs. Previously calibrated layouts take priority. Press **F3** inside setup to remove the override for the selected controller.
 
-If a controller reports the wrong buttons or axes, press **F2** or **Pause → RB** to learn its layout. Start with both sticks centred and the triggers released. Follow the prompts on that controller, releasing each input before the next one. Press A to return. The layout is saved by device name and GUID in `user://controller.cfg`. F3 inside setup restores the default layout.
+If LT moves the camera, open **Tour HQ → F7 / RB → LT + Camera**. With both sticks centred and both triggers released, tap A. Fully squeeze and release LT, then RT. Move the right stick right, let it centre, then move it down and let it centre. The game saves the four inputs for the connected controller. Your steering and face buttons stay unchanged. From the street, **F2 then F4** opens the same setup.
+
+For a full remap from the street, press **F2** or **Pause → RB** to learn its layout. Start with both sticks centred and the triggers released. Follow the prompts on that controller, releasing each input before the next one. Press A to return. The layout is saved by device name and GUID in `user://controller.cfg`. F3 inside setup restores the default layout.
 
 Press a button or move a stick to switch to controller prompts. The layout uses Xbox button names. Keyboard and mouse remain available.
 

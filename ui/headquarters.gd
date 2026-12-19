@@ -274,6 +274,9 @@ func watch(g: Node) -> void:
 		_return(g)
 
 func button(g: Node,id: int) -> void:
+	if not book and not confirm and id==JOY_BUTTON_RIGHT_SHOULDER:
+		key(g,KEY_F7)
+		return
 	var mapping := {JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_START:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,
 		JOY_BUTTON_X:KEY_F8,JOY_BUTTON_Y:KEY_N,JOY_BUTTON_LEFT_STICK:KEY_F5,JOY_BUTTON_BACK:KEY_F2,
 		JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_RIGHT_SHOULDER:KEY_E,JOY_BUTTON_RIGHT_STICK:KEY_M}
@@ -294,6 +297,9 @@ func key(g: Node,k: Key) -> void:
 			book = false
 			preview.open(g)
 		else: _close(g)
+	elif k==KEY_F7:
+		g.pad.quarantine()
+		g.pad.layout.start_pedals()
 	elif k==KEY_F5: g.tour_drive.request(g,selection)
 	elif k==KEY_F8: _launch(g,BUILD)
 	elif k==KEY_F2: _launch(g,DRIVERS)
@@ -337,7 +343,8 @@ func input(g: Node,event: InputEvent) -> void:
 		return
 	if click and p.y<39 and p.x>440: key(g,KEY_F2)
 	elif not book:
-		if Rect2(23,72,230,240).has_point(p):
+		if click and Rect2(99,41,146,29).has_point(p): key(g,KEY_F7)
+		elif Rect2(23,72,230,240).has_point(p):
 			item = int(p.y-72)/24
 			if click: key(g,KEY_ENTER)
 		elif click and Rect2(272,249,335,50).has_point(p): key(g,KEY_F8)
@@ -446,6 +453,9 @@ func draw(h: Control) -> void:
 	var pad: bool = g.pad.active
 	var tour: Tour = g.arcade.tour
 	_rect(h,0,0,640,360,INK)
+	if g.pad.layout.configuring():
+		g.pad.layout.draw(h)
+		return
 	if not book: _bay(h)
 	for i in 3:
 		var x := 21+i*8
@@ -458,6 +468,7 @@ func draw(h: Control) -> void:
 	if book: _draw_book(h,tour,pad)
 	else:
 		_text(h,27,53,t("TOUR HQ","KÖZPONT"),SOFT)
+		_text(h,106,53,"F7 / RB  "+t("LT + CAMERA","LT + KAMERA"),GOLD)
 		for i in MENU.size():
 			var y := 72+i*24
 			if item==i:

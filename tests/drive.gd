@@ -50,6 +50,67 @@ func shots() -> void:
 		guide.project(c,pulse,80,96,42,c.p)
 		check(guide.path.is_empty(),"no false hit for miss")
 
+# Replay two Windows layouts where the axis normally assigned to looking
+# left/right reports a trigger instead. Exercise real menu and input routing.
+func pedal_setup() -> void:
+	var layout := g.pad.layout
+	var previous := layout.path
+	layout.path = "user://test-pedals-%d.cfg"%Time.get_ticks_usec()
+	var controls := preload("res://simulation/afterburn/controls.gd").new()
+	key(KEY_F12)
+	if g.home.book: key(KEY_ESCAPE)
+	for split in [true,false]:
+		var rest := -1.0 if split else 0.0
+		var center := 0.5 if split else 0.0
+		if split: key(KEY_F7)
+		else: tap(JOY_BUTTON_RIGHT_SHOULDER)
+		check(g.home.active and layout.configuring(),"LT setup opens from HQ")
+		if not layout.configuring(): break
+		axis(JOY_AXIS_RIGHT_X,rest)
+		axis(JOY_AXIS_TRIGGER_LEFT,center)
+		tap(JOY_BUTTON_A)
+		axis(JOY_AXIS_RIGHT_X,1)
+		axis(JOY_AXIS_RIGHT_X,rest)
+		if split:
+			axis(JOY_AXIS_TRIGGER_RIGHT,1)
+			axis(JOY_AXIS_TRIGGER_RIGHT,0)
+		else:
+			axis(JOY_AXIS_RIGHT_X,-1)
+			axis(JOY_AXIS_RIGHT_X,0)
+		axis(JOY_AXIS_RIGHT_Y,1)
+		axis(JOY_AXIS_RIGHT_Y,0)
+		axis(JOY_AXIS_TRIGGER_LEFT,1)
+		axis(JOY_AXIS_TRIGGER_LEFT,center)
+		check(not layout.configuring() and not layout.failed and g.home.active,"saved pedals without launching a menu item")
+		g._connection_changed(6,false)
+		axis(JOY_AXIS_RIGHT_X,1)
+		axis(JOY_AXIS_TRIGGER_LEFT,center)
+		check(g.pad.movement(true).y>0.99 and g.pad.stick(true).is_zero_approx(),"LT on look axis survives reconnect")
+		for shore in [false,true]:
+			var frame := controls.consume(0,g.pad.axes,shore,true)
+			check(frame.gas< -0.99 and frame.look.is_zero_approx(),"brake without camera input in both handling modes")
+		axis(JOY_AXIS_RIGHT_Y,1)
+		check(g.pad.stick(true).x>0.99 and g.pad.trigger(false)>0.99,"look independently with LT held")
+		axis(JOY_AXIS_RIGHT_Y,0)
+		axis(JOY_AXIS_RIGHT_X,rest)
+		check(g.pad.movement(true).is_zero_approx() and g.pad.stick(true).is_zero_approx(),"resting pedal cannot pan the camera")
+		if split: axis(JOY_AXIS_TRIGGER_RIGHT,1)
+		else: axis(JOY_AXIS_RIGHT_X,-1)
+		check(g.pad.movement(true).y< -0.99 and g.pad.stick(true).is_zero_approx(),"RT independent of look after remapping")
+		if split: axis(JOY_AXIS_TRIGGER_RIGHT,0)
+		else: axis(JOY_AXIS_RIGHT_X,0)
+		layout.restore_default()
+		g.pad.reset(g)
+	key(KEY_ESCAPE)
+	key(KEY_F2)
+	key(KEY_F4)
+	check(layout.configuring() and g.settings.active,"street shortcut for pedals")
+	key(KEY_ESCAPE)
+	key(KEY_ESCAPE)
+	check(not g.settings.active and not layout.configuring(),"cancel pedal setup safely")
+	layout.path = previous
+	g.pad.reset(g)
+
 func verify() -> void:
 	shots()
 	g = preload("res://main.tscn").instantiate()
@@ -62,6 +123,7 @@ func verify() -> void:
 	var a := g.arcade
 	var d := g.tour_drive
 	var h := g.home
+	pedal_setup()
 	var road_car := g.nearest()
 	tap(JOY_BUTTON_Y)
 	check(g.riding==road_car and g.pad.layout.preset=="NOVA LITE / XINPUT","Nova default Y")

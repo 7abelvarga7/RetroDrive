@@ -402,6 +402,8 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode in [KEY_ESCAPE,KEY_F2]: pad.layout.cancel()
 			elif event.keycode==KEY_F3: pad.layout.restore_default()
+			elif event.keycode==KEY_F4: pad.layout.start_pedals()
+			if not pad.layout.configuring(): pad.finish_setup()
 		return
 	if not home.active and event is InputEventKey and event.keycode==KEY_F2 and event.pressed and not event.echo and not race.active and not atelier.active and not arcade.active:
 		if not settings.active and not (life.phone or campaign.planning or sandbox.menu or motor_pool.shop or outcome!=""): settings.handle(self,KEY_ESCAPE)
