@@ -317,6 +317,11 @@ func _draw() -> void:
 			if Rect2(Vector2.ZERO,size).has_point(at):
 				draw_circle(at,3,INK)
 				draw_rect(Rect2(at-Vector2(1,1),Vector2(3,3)),Color("76e2ff"))
+	if game.hot.target.is_finite() and (atlas or not large):
+		var marker := local(game.hot.target)
+		if not large: marker = marker.clamp(Vector2(4,4),size-Vector2(4,4))
+		draw_circle(marker,4,INK)
+		draw_circle(marker,2,Color("64ffe3"))
 	if game.life.gps.is_finite():
 		var dest := local(game.life.gps)
 		var here := local(game.pos)

@@ -44,6 +44,7 @@ var result_time := 0.0
 var arena: Stadium
 var run: Match
 var lock := true
+var storage := preload("res://simulation/driver_store.gd").new()
 var save_error := false
 var boost_on := false
 var skid := 0.0
@@ -61,7 +62,8 @@ func _mouse(capture: bool) -> void:
 	mouse_captured = capture
 
 func preferences(g: Node,in_arena := false) -> void:
-	if not g.testing and FileAccess.file_exists(FILE): config.load(FILE)
+	if not g.testing and not storage.loaded: save_error = not storage.read(FILE,config)
+	garage.slot = tour.slot
 	controls.load_prefs(config)
 	garage.load_from(config,in_arena)
 
@@ -92,9 +94,9 @@ func open(g: Node,road := false) -> void:
 	audio.radio.stream_paused = true
 	audio.motor(false,0)
 	preferences(g,not road)
-	level = clampi(int(config.get_value("setup","skill",level)),1,25)
+	level = storage.number(config,"setup","skill",level,1,25)
 	body = Shore.Catalog.hull(garage.model)
-	choice = clampi(int(config.get_value("setup","event",choice)),0,9)
+	choice = storage.number(config,"setup","event",choice,0,9)
 	state = HUB
 	preview()
 
@@ -123,6 +125,8 @@ func _tour_key(g: Node,k: Key) -> void:
 		KEY_M:
 			tour.store(config)
 			_save(g)
+			g.home.detach()
+			g.home.pinned = -1
 			tour.pin = tour.index
 			g.life.gps = Tour.destination(tour.index)
 			was_paused = false
@@ -150,17 +154,18 @@ func _tour_key(g: Node,k: Key) -> void:
 
 func _key() -> String:
 	if rush_menu: return tour.key()+"-"+str(garage.model)+garage.live.key_suffix()
-	if lesson: return "school-v4-%d-%d"%[lesson,body]
-	return "v4-%d-%d-%d"%[choice,body,level if choice in [Match.DUEL,Match.SPRINT,Match.SAVE] else 0]+garage.live.key_suffix()
+	var prefix := "p%d-"%tour.slot if tour.slot else ""
+	if lesson: return prefix+"school-v4-%d-%d"%[lesson,body]
+	return prefix+"v4-%d-%d-%d"%[choice,body,level if choice in [Match.DUEL,Match.SPRINT,Match.SAVE] else 0]+garage.live.key_suffix()
 
 func preview() -> void:
-	best = maxi(0,int(config.get_value("best",_key(),0)))
+	best = storage.number(config,"best",_key(),0,0,2147483647)
 	var data: Variant = config.get_value("splits",_key(),PackedFloat32Array())
 	best_splits = data if data is PackedFloat32Array else PackedFloat32Array()
-	badge = clampi(int(config.get_value("medal",_key(),0)),0,3)
+	badge = storage.number(config,"medal",_key(),0,0,3)
 
 func _save(g: Node) -> void:
-	if not g.testing: save_error = config.save(FILE)!=OK
+	if not g.testing: save_error = not storage.write(FILE,config)
 
 func _record(g: Node,value: int,medal: int) -> void:
 	var high: bool = run.rush.park if run.rush else (not lesson and choice in [Match.LAB,Match.SAVE])
@@ -189,7 +194,7 @@ func start(g: Node,tape := false,course := false) -> void:
 		if training.header.has("shore"): next.player.install(training.header.shore)
 	elif not lesson: next.player.install(garage.live.values)
 	if rush_menu:
-		tour.store(config)
+		if g.home.stage<0: tour.store(config)
 		next.rush = Rush.new(next,tour)
 	if lesson: next.school = School.new(lesson,next)
 	if not next.player.p.is_finite() or (next.bot and not next.bot.p.is_finite()): return
@@ -198,9 +203,10 @@ func start(g: Node,tape := false,course := false) -> void:
 	if arena: close_round(g)
 	tape_session = tape
 	preview()
-	config.set_value("setup","skill",level)
+	if g.home.stage<0:
+		config.set_value("setup","skill",level)
+		config.set_value("setup","event",choice)
 	garage.store_setup(config)
-	config.set_value("setup","event",choice)
 	_save(g)
 	run = next
 	g.scene.hide()
@@ -286,6 +292,9 @@ func pause_game() -> void:
 
 
 func button(g: Node,id: int,down := true) -> void:
+	if down and id==JOY_BUTTON_Y and g.home.stage>=0 and state in [PAUSED,RESULT]:
+		g.home.advance(g)
+		return
 	if down: pad_hints = true
 	if controls.waiting:
 		if down and id==JOY_BUTTON_START: controls.waiting = false
@@ -474,7 +483,7 @@ func key(g: Node,k: Key) -> void:
 				KEY_BACKSPACE,KEY_F10: close_round(g)
 		RESULT:
 			if k in [KEY_ESCAPE,KEY_BACKSPACE]: close_round(g)
-			elif rush_menu and k==KEY_N and result_time>0.42:
+			elif g.home.stage<0 and rush_menu and k==KEY_N and result_time>0.42:
 				close_round(g)
 				tour.select(tour.index+1)
 				preview()
@@ -585,7 +594,7 @@ func tick(g: Node,dt: float) -> void:
 		_mouse(false)
 		if run.won and not run.assisted:
 			_record(g,run.record,run.medal)
-			if run.rush: tour.stamp(g,tour.index)
+			if run.rush: tour.stamp(g,Tour.FINAL if tour.index==Tour.JETS else tour.index)
 			elif not lesson and Tour.MATCHES.has(choice): tour.stamp(g,Tour.AIR+Tour.MATCHES.find(choice))
 		audio.motor(false,0)
 		return

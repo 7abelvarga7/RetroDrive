@@ -52,7 +52,7 @@ func release() -> void:
 		captured = false
 
 func free_look(g: Node) -> bool:
-	return active and focused and not (g.arcade.active or g.atelier.active or g.race.menu() or g.settings.active or g.settings.running or g.hud.map.large or g.life.phone or g.campaign.planning or g.sandbox.menu or g.combat.wheel or g.motor_pool.shop or g.outcome!="" or g.missions.message!="" or (g.story and g.story.choosing))
+	return active and focused and not (g.home.active or g.arcade.active or g.atelier.active or g.race.menu() or g.settings.active or g.settings.running or g.hud.map.large or g.life.phone or g.campaign.planning or g.sandbox.menu or g.combat.wheel or g.motor_pool.shop or g.outcome!="" or g.missions.message!="" or (g.story and g.story.choosing))
 
 func sync_mouse(g: Node) -> void:
 	if not free_look(g):

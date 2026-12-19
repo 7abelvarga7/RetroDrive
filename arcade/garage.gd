@@ -24,9 +24,16 @@ var active_rows := []
 var model: int:
 	get: return live.values[Shore.CAR]
 
+var slot := 0
+
+func _arena() -> String:
+	return ARENA+"_"+str(slot) if slot else ARENA
+
 func load_from(cfg: ConfigFile,in_arena := false) -> void:
 	stadium = in_arena
-	var index: Variant = cfg.get_value(ARENA,"current",0) if stadium else cfg.get_value("shore","current",cfg.get_value("setup","body",3))
+	if stadium and slot and not cfg.has_section(_arena()) and cfg.has_section(ARENA):
+		for k in cfg.get_section_keys(ARENA): cfg.set_value(_arena(),k,cfg.get_value(ARENA,k))
+	var index: Variant = cfg.get_value(_arena(),"current",0) if stadium else cfg.get_value("shore","current",cfg.get_value("setup","body",3))
 	select(cfg,clampi(index,0,29) if index is int else (0 if stadium else 3))
 
 func select(cfg: ConfigFile,index: int) -> void:
@@ -36,7 +43,7 @@ func select(cfg: ConfigFile,index: int) -> void:
 	if not Shore.valid(data) or data[0]!=index: data = stock
 	if stadium:
 		# Carry over the old colours, rims, rider and optional tuning values.
-		var saved: Variant = cfg.get_value(ARENA,Catalog.CARS[index][0],[])
+		var saved: Variant = cfg.get_value(_arena(),Catalog.CARS[index][0],[])
 		if Shore.valid(saved) and saved[0]==index:
 			data = saved
 		else:
@@ -54,7 +61,7 @@ func rows() -> void:
 	if not selection in active_rows: selection = 0
 
 func store_setup(cfg: ConfigFile) -> void:
-	var section := ARENA if stadium else "shore"
+	var section := _arena() if stadium else "shore"
 	cfg.set_value(section,"current",model)
 	cfg.set_value(section,live.spec[Catalog.ID],live.values.duplicate())
 
@@ -129,7 +136,9 @@ func key(g: Node,k: Key) -> void:
 		a.state = a.HUB
 		a._save(g)
 		if road_menu or test:
-			if test: a.was_paused = false
+			if test:
+				g.home.detach()
+				a.was_paused = false
 			road_menu = false
 			a.leave(g)
 			if g.race.active:

@@ -355,7 +355,10 @@ func _results(h: Control,a: RefCounted,r: Match,pad: bool) -> void:
 			var p := Vector2(18+(i*87)%603+sin(i+age*3)*11,fmod(age*(45+i%14*4)+13*i,355))
 			if p.y<35 or p.y>322 or (p.x>130 and p.x<510 and p.y<175): continue
 			rect(h,p.x,p.y,2+i%4,3,[MINT,GOLD,ROSE,PAPER][i%4])
-	label(h,320,338,t("A  RETRY     B  EVENT LIST","A  ÚJRA     B  ESEMÉNYEK") if pad else t("ENTER  RETRY     ESC  EVENT LIST","ENTER  ÚJRA     ESC  ESEMÉNYEK"),PAPER,1,true)
+	if h.game.home.stage>=0:
+		label(h,320,13,"WORLD TOUR   %d/25"%a.tour.total(),MINT,1,true)
+		label(h,320,338,h.game.home.prompt(h.game,pad),PAPER,1,true)
+	else: label(h,320,338,t("A  RETRY     B  EVENT LIST","A  ÚJRA     B  ESEMÉNYEK") if pad else t("ENTER  RETRY     ESC  EVENT LIST","ENTER  ÚJRA     ESC  ESEMÉNYEK"),PAPER,1,true)
 
 func _school(h: Control,a: RefCounted,pad: bool) -> void:
 	var id: int = a.lesson

@@ -1,12 +1,38 @@
 # LEONIDA · The Weight of No Chains
 
-A single-player driving sandbox with five original districts and ten new regions around them. Run the Windows x64 executable directly. For Hungarian, open **Esc → Language → Magyar** using the arrow keys. **The Weight of No Chains** begins at the trailer park. Jason has $500, a yellow pickup and a meeting at Low Tide. Press **E** to get in. Use **M**, then **Space** for the local map to find Low Tide, approach the gold marker on the highway side of the bar and press **E** from the driver's seat to talk to Brian.
+A single-player driving sandbox with five original districts and ten new regions around them. Run the Windows x64 executable directly. For Hungarian, open **Settings → Language → Magyar** using the arrow keys. **The Weight of No Chains** begins at the trailer park. Jason has $500, a yellow pickup and a meeting at Low Tide. Press **E** to get in. Use **M**, then **Space** for the local map to find Low Tide, approach the gold marker on the highway side of the bar and press **E** from the driver's seat to talk to Brian.
 
 Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --headless --path . --editor --import` once before `godot --path .` from the project root. The Windows export is a standalone x64 executable with the game data embedded. The Compatibility renderer keeps the overhead view and HUD on a 640 × 360 grid. First-person and chase views render at 1280 × 720, or 1920 × 1080 on full HD screens, with multisampling and softer distant outlines. The game starts fullscreen. F11 toggles windowed mode even in menus. The picture fills the available area with nearest-neighbor scaling, including exact 3× scaling at 1920 × 1080. Other aspect ratios stretch to fit.
 
 In cars, use the left stick for steering and RT / LT for acceleration and brake or reverse. If a controller lacks analog triggers, pushing the left stick up or down also drives. RB offers digital acceleration. Ease the throttle to reduce acceleration. Hold the opposite trigger to brake to a stop and continue in reverse. The Shore chase view pulls back and widens at speed. Precision follows part of the slip angle during a drift. Look around with the right stick.
 
 Set a waypoint on the map for upcoming turns, distance to the junction, arrival and wrong-way guidance. The highlighted route advances along your road and recalculates after a diversion. Boats and aircraft use direct distances.
+
+## World Tour
+
+Leonida opens at Tour HQ. Choose **Story** to continue your street save or **Free Drive** if you have enabled Mode 2. Open HQ again from the street with **F12** or **Start → R3**. The direct race, arena and garage shortcuts still work. Launching with `--classic` skips HQ and keeps the original mission set.
+
+Choose **Drivers** first to create or switch a local profile. Guest also saves progress. Choose **World Tour** for a 25-stop season. **N / Y** starts the first unfinished event from HQ, or takes you to the next unfinished stop after a successful result. All three districts are open from the start. Each includes four Jet Rally races, a freestyle park, an arena challenge, a street race and a Grand Prix.
+
+| In the tour book | Keyboard | Gamepad |
+| --- | --- | --- |
+| Pick an event | Up / Down | D-pad or left stick |
+| Change district | Q / E | LB / RB |
+| Set pace from Cruise to Apex | Left / Right | D-pad or left stick |
+| Open your tour garage | F8 | X |
+| Choose driver | F2 | View |
+| Set street GPS and return to driving | M | R3 |
+| Start selected event | Enter | A |
+| Return to HQ | Esc | B |
+
+Your tour car follows you between disciplines. Street races and Grand Prix use road handling. Jet Rally and Afterburn use aerial controls. The seven tour paces adjust rivals and clocks independently of the Grand Prix ranking system. Freestyle parks and Glassworks have fixed objectives. Personal garage builds, pace, stamps, practice times and event records follow the selected driver. Story saves, custom circuits and ordinary street presets stay on this device. Existing common arena presets are copied into a driver's garage on first use. The previous readable version of each driver and garage configuration is kept for recovery.
+
+- Finish on the podium on Lento Lights, Glades Run and Port Circuit. These routes run through the street map without replacing the routes you draw in the editor. Take a podium at each of the three regional Grand Prix circuits as well.
+- Win each arena challenge and Jet Rally race without recovery assistance. Earn 1,000 points in each freestyle park, then pause and press **N / Y** to move on. You can stay to improve your score.
+- Collect 24 stamps to open **Midnight Crown**. Beat the pace car across two laps, 36 gates and five different ball types to earn the ice trail. Earlier Jet Rally stamps still count.
+- For a practice lap, drive through the checkered arch at any of the ten open-world motor parks in the direction of the arrows. Follow the mint sector markers on the road and minimap. After a full lap, the timer rolls into the next attempt and compares your splits against your fastest lap with that driver. Leaving the track or changing cars ends the attempt.
+
+Run `godot --headless --path . -s tests/headquarters.gd` to check the driver saves, GPS, menus, route previews, event transitions, practice timing and championship finish.
 
 ## Jet Rally
 

@@ -25,6 +25,11 @@ func setup(parent: Node) -> void:
 	map.setup(parent)
 
 func _draw() -> void:
+	if game.home.active:
+		map.visible = false
+		self_modulate.a = 1.0
+		game.home.draw(self)
+		return
 	if game.arcade.active:
 		map.visible = false
 		self_modulate.a = 1.0
@@ -85,8 +90,13 @@ func _draw() -> void:
 		if park>=0: region += "    "+("START + L3  JET RALLY" if game.pad.active else "F1  JET RALLY")
 		panel(Rect2(10,246,region.length()*6+12,14),INK)
 		font.text(self,Vector2(16,251),region,GOLD if park<0 else Color("72ebd1"))
+	game.hot.draw(self)
 	var rally: RefCounted = game.arcade.tour
-	if rally.pinned(game) and game.pos.distance_squared_to(game.life.gps)<55*55:
+	if game.home.tracking(game) and game.pos.distance_squared_to(game.life.gps)<90*90:
+		var title: String = game.home._name(rally.ORDER[game.home.pinned])+"   /   "+("START + R3" if game.pad.active else "F12")+"   WORLD TOUR"
+		panel(Rect2(10,226,title.length()*6+12,16),INK)
+		font.text(self,Vector2(16,231),title,GOLD)
+	elif rally.pinned(game) and game.pos.distance_squared_to(game.life.gps)<55*55:
 		var title: String = rally.TITLES[rally.index]+"   /   "+("START + L3" if game.pad.active else "F1")+"   JET RALLY"
 		panel(Rect2(10,226,title.length()*6+12,16),INK)
 		font.text(self,Vector2(16,231),title,GOLD)

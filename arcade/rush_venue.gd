@@ -7,8 +7,8 @@ const Geo := Kit.Geo
 const UP := Vector3.UP
 const X := Vector3.RIGHT
 const Z := Vector3.BACK
-const SKY := ["87c7e9","f39785","ffaf6a","7abafa","87e9e9","ef866a","94cfb0","9bb5ce","ff9d59","d58b7a","4c457b","28204d","75296f","fa707c","28204d"]
-const SPECIES := ["royal","palm","citrus","cypress","palm","yucca","banyan","pine","yucca","juniper","palm","royal","jacaranda","cypress","palm"]
+const SKY := ["87c7e9","f39785","ffaf6a","7abafa","87e9e9","ef866a","94cfb0","9bb5ce","ff9d59","d58b7a","4c457b","28204d","75296f","fa707c","28204d","201442"]
+const SPECIES := ["royal","palm","citrus","cypress","palm","yucca","banyan","pine","yucca","juniper","palm","royal","jacaranda","cypress","palm","royal"]
 var hoops: Array[MeshInstance3D] = []
 var beacon: MeshInstance3D
 var pulse: MeshInstance3D
@@ -184,7 +184,7 @@ func _landmark(g: Geo,p: Vector3,b: Basis,id: int,j: int,s: int,tint: Color,sand
 			g.beam(p+UP*16,v,0.18,Kit.ICE)
 			g.box(v,Vector3(2,1.6,2),Kit.lit(Kit.GOLD),b)
 	else:
-		var town := id in [1,6,11,13,10]
+		var town := id in [1,6,11,13,10,15]
 		h *= 1.65 if town else 0.38
 		var wall := ink.lerp(sand.lightened(0.48),rng.randf_range(0.26,0.76))
 		g.box(p,Vector3(12,h*2,16),wall,b)
@@ -206,7 +206,7 @@ func _landmark(g: Geo,p: Vector3,b: Basis,id: int,j: int,s: int,tint: Color,sand
 
 func _horizon(g: Geo,id: int,distance: float,tint: Color,sand: Color) -> void:
 	var alpine := id in [5,7,8]
-	var city := id in [1,10,11,12,13]
+	var city := id in [1,10,11,12,13,15]
 	var shade := sand.lerp(Color(SKY[id]),0.45).darkened(0.21)
 	for i in 48:
 		var rot := Basis(UP,TAU*i/48)

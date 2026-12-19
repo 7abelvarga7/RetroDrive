@@ -117,6 +117,7 @@ func setup(g: Node,r: Match) -> void:
 		var trail: Color = Kit.MINT
 		for group in 3:
 			if g.arcade.tour.stars(group)==7: trail = [Kit.BLUE,Kit.GOLD,Kit.ROSE][group]
+		if g.arcade.tour.has(g.arcade.tour.FINAL): trail = Kit.ICE
 		geo.box(Vector3.ZERO,Vector3.ONE,Kit.lit(trail if index==0 else Kit.GOLD))
 		mesh = geo.build(paint)
 		for j in 8:

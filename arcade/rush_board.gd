@@ -219,6 +219,8 @@ func draw(h: Control,b: RefCounted,a: RefCounted,pad: bool) -> void:
 	if b.hu: controls = "A UGRÁS    B TURBÓ    X FÉK    Y KAMERA    R3 VISSZA" if pad else "SPACE UGRÁS    SHIFT TURBÓ    CTRL FÉK    TAB KAMERA    R VISSZA"
 	if q.park and int(r.time*0.25)%2:
 		controls = ("LEFT / UP / RIGHT" if pad else "T / F / G")+b.t("   BALL / RECALL / LOB","   LABDA / VISSZA / EMELÉS")
+	if q.park and q.ready and h.game.home.stage>=0:
+		controls = ("START   Y" if pad else "ESC   N")+b.t("   NEXT STAGE    /    KEEP DRIVING FOR A HIGHER SCORE","   TOVÁBB    /    FOLYTASD A REKORDÉRT")
 	b.rect(h,0,335,640,25,GLASS)
 	b.label(h,320,344,controls,MUTED,1,true)
 
@@ -233,6 +235,7 @@ func _overlay(h: Control,b: RefCounted,a: RefCounted,pad: bool,title: String) ->
 	b.label(h,320,83,title,WHITE,1,true)
 	var verdict: String = b.t("PAUSED","SZÜNET")
 	if not pause: verdict = b.t("FINISH","CÉL") if r.won else (b.t("PACE CAR WINS","ELLENFÉL NYERT") if r.bot else b.t("TIME UP","LEJÁRT"))
+	if q.id==Tour.JETS and r.won: verdict = b.t("CHAMPION","BAJNOK")
 	b.label(h,320,110,verdict,hue,3,true)
 	b.label(h,320,149,str(q.points)+" PT" if q.park else b.stamp(roundi(r.time*1000)),WHITE,2,true)
 	var recap: String = b.t("GOALS %d    RINGS %d    BEST CHAIN %d","GÓL %d    GYŰRŰ %d    SOROZAT %d")%[q.shots,q.crowns,r.best_chain]
@@ -240,6 +243,8 @@ func _overlay(h: Control,b: RefCounted,a: RefCounted,pad: bool,title: String) ->
 	b.label(h,320,178,recap,MUTED,1,true)
 	var reward := "%s   %d/7"%[Tour.TOUR[q.group],a.tour.stars(q.group)]
 	if a.tour.stars(q.group)==7: reward += b.t(" TRAIL"," CSÍK")
+	if h.game.home.stage>=0: reward = "WORLD TOUR   %d/25"%a.tour.total()
+	if r.won and q.id==Tour.JETS: reward = b.t("ICE TRAIL UNLOCKED","JÉGCSÍK FELOLDVA")
 	if r.won: reward += "    "+[["","BRONZE","SILVER","GOLD"],["","BRONZ","EZÜST","ARANY"]][b.hu][r.medal]
 	if r.fresh: reward += b.t("   NEW BEST","   ÚJ REKORD")
 	b.label(h,320,197,reward,GOLD,1,true)
@@ -249,4 +254,7 @@ func _overlay(h: Control,b: RefCounted,a: RefCounted,pad: bool,title: String) ->
 	var exit_key := "B" if pad else "BACKSPACE"
 	var next := "Y" if pad else "N"
 	b.label(h,320,238,action+"   "+(b.t("RESUME","FOLYTATÁS") if pause else b.t("RETRY","ÚJRA")),WHITE,2,true)
+	if h.game.home.stage>=0:
+		b.label(h,320,272,h.game.home.prompt(h.game,pad,pause),MUTED,1,true)
+		return
 	b.label(h,320,272,((retry+b.t("  RESTART","  ÚJRA")) if pause else (next+b.t("  NEXT","  KÖVETKEZŐ")))+"     "+exit_key+b.t("  TOUR","  TÚRA"),MUTED,1,true)

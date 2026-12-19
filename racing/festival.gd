@@ -16,6 +16,7 @@ var trees := {}
 var lots: Array[Vector3] = []
 var style := 0
 var permanent := false
+var marker: MeshInstance3D
 var base_y := 0.0
 var roofs: Node3D
 var barriers := {}
@@ -243,6 +244,17 @@ func build(g: Node,track: Route) -> void:
 			for side in [-1,1]: _rail(a,minf(route.total,b+route.step),side,i/2)
 	_start()
 	if permanent:
+		# A single non-colliding timing marker follows the next sector.
+		var sign := Geo.new()
+		for j in [-1,1]:
+			var edge: float = j*(w-0.7)
+			sign.box(Vector3(0,1.1,edge),Vector3(0.22,2.1,0.22),Color("5af9c7"))
+			for dx in [-2,0,2]:
+				sign.beam(Vector3(dx-1,0.13,j*1.35),Vector3(dx,0.13,0),0.19,Color("65ffe5"))
+		marker = MeshInstance3D.new()
+		marker.mesh = sign.build(g.street_material)
+		marker.hide()
+		add_child(marker)
 		_block(Vector2(10,-8),0.015,13.7,0.04,3,Color("515366"))
 		_block(Vector2(5,-145),0.019,26,0.045,19,Color("797381"))
 		for i in 5: _block(Vector2(-5+i*3.4,-143),0.05,0.12,0.012,6.1,WHITE)

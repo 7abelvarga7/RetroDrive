@@ -100,7 +100,7 @@ func draw(hud: Control) -> void:
 		if i > 0:
 			hud.font.text(hud,Vector2(395,y),"< %s >"%Language.get_text(values[i]),tint,1,true)
 	hud.font.text(hud,Vector2(320,321),"RB  CONTROLLER SETUP     Y  PERFORMANCE TEST" if hud.game.pad.active else "F2  CONTROLLER SETUP     F7  PERFORMANCE TEST",hud.CREAM,1,true,true)
-	hud.font.text(hud,Vector2(320,289),"DPAD  ADJUST    B  RESUME" if hud.game.pad.active else "ARROWS  ADJUST     ESC  RESUME",hud.GOLD,1,true)
+	hud.font.text(hud,Vector2(320,305),"DPAD  ADJUST    R3  TOUR HQ    B  BACK" if hud.game.pad.active else "ARROWS  ADJUST    F12  TOUR HQ    ESC  BACK",hud.GOLD,1,true)
 
 # Keep the live game paused. The disposable scene has no profile writer.
 func benchmark(g: Node,duration_usec := 15000000) -> void:

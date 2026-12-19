@@ -107,7 +107,8 @@ func _course(r: RefCounted) -> void:
 	for i in sectors:
 		var s := (i+1)*spacing
 		var type := SPRINT
-		if rule==Tour.RELAY: type = STRIKE if i%3!=1 else SKY
+		if id==Tour.JETS: type = [SKY,WEAVE,STRIKE,SPRINT,SKY,STRIKE][i%6]
+		elif rule==Tour.RELAY: type = STRIKE if i%3!=1 else SKY
 		elif (i+group)%4==2 or i==sectors-1: type = STRIKE
 		elif rule==Tour.SLALOM: type = SKY if i%3==1 else WEAVE
 		elif i%2==0: type = SKY
@@ -162,6 +163,11 @@ func target(r: RefCounted) -> Vector3:
 	return rings[r.score%sectors]
 
 func _ready_shot(r: RefCounted) -> void:
+	# The final changes shot weight as you cross each sector.
+	if id==Tour.JETS and current(r)==STRIKE:
+		var replacement := Orb.new([0,2,3,1,4,0][(r.score/3)%6],Vector3.ZERO)
+		replacement.world = r.world
+		r.balls[0] = replacement
 	var b: Orb = r.ball()
 	hit = false
 	fired = false

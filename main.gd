@@ -18,6 +18,8 @@ var testing := false
 var street_keys := {}
 var street_mouse := false
 var family := false
+var hot := preload("res://racing/road_laps.gd").new()
+var home := preload("res://ui/headquarters.gd").new()
 var arcade := preload("res://arcade/session.gd").new()
 var race := preload("res://racing/series.gd").new()
 const PLAY_OPTIONS := "user://play.cfg"
@@ -142,6 +144,8 @@ func _ready() -> void:
 	People.pose(player,pos,facing,0,0)
 	focus = ground(pos)
 	follow(0)
+	if not testing and get_tree().current_scene==self and not OS.get_cmdline_user_args().has("--classic"):
+		home.open(self)
 
 func change_family() -> void:
 	if testing or get_tree().current_scene!=self: return
@@ -367,6 +371,7 @@ func _input(event: InputEvent) -> void:
 	if settings.running: return
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		pad.handle(self,event)
+		home.watch(self)
 		return
 	if not arcade.active and event is InputEventMouseMotion and view.free_look(self):
 		if view.captured: view.motion += event.screen_relative
@@ -376,7 +381,7 @@ func _input(event: InputEvent) -> void:
 			if event.keycode in [KEY_ESCAPE,KEY_F2]: pad.layout.cancel()
 			elif event.keycode==KEY_F3: pad.layout.restore_default()
 		return
-	if event is InputEventKey and event.keycode==KEY_F2 and event.pressed and not event.echo and not race.active and not atelier.active and not arcade.active:
+	if not home.active and event is InputEventKey and event.keycode==KEY_F2 and event.pressed and not event.echo and not race.active and not atelier.active and not arcade.active:
 		if not settings.active and not (life.phone or campaign.planning or sandbox.menu or motor_pool.shop or outcome!=""): settings.handle(self,KEY_ESCAPE)
 		if settings.active and settings.report.is_empty(): pad.layout.start()
 		return
@@ -384,6 +389,7 @@ func _input(event: InputEvent) -> void:
 		if arcade.active: arcade.pad_hints = false
 		elif pad.active: pad.reset(self)
 	route_input(event)
+	home.watch(self)
 
 func route_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.keycode == KEY_F11:
@@ -393,6 +399,12 @@ func route_input(event: InputEvent) -> void:
 				window.mode = Window.MODE_WINDOWED
 			else:
 				window.mode = Window.MODE_FULLSCREEN
+		return
+	if home.active:
+		home.input(self,event)
+		return
+	if home.stage>=0 and (race.state==race.FINISH or arcade.state in [arcade.RESULT,arcade.PAUSED]) and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_N:
+		home.advance(self)
 		return
 	if arcade.active:
 		arcade.input(self,event)
@@ -434,6 +446,9 @@ func route_input(event: InputEvent) -> void:
 			return
 		if motor_pool.shop:
 			if event.pressed: motor_pool.shop_key(self,event.keycode)
+			return
+		if event.keycode==KEY_F12 and event.pressed and settings.report.is_empty():
+			home.open(self)
 			return
 		if event.keycode==KEY_F1 and event.pressed and settings.report.is_empty():
 			arcade.jet(self)
@@ -767,6 +782,11 @@ func _physics_process(dt: float) -> void:
 	if street_mouse:
 		street_mouse = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	if not settings.running: pad.tick(self,dt)
+	home.watch(self)
+	if home.active:
+		home.tick(self,dt)
+		hud.queue_redraw()
+		return
 	if arcade.active:
 		arcade.tick(self,dt)
 		hud.queue_redraw()
@@ -908,6 +928,7 @@ func _physics_process(dt: float) -> void:
 		if car==riding and car.kind=="submarine": car.position.y -= motor_pool.depth
 	if riding:
 		pos = riding.pos
+	hot.tick(self,dt)
 	# Attach each cone to the current physics pose, including the collision response.
 	people.drivers(self)
 	daylight.update(self,dt)
@@ -1036,11 +1057,12 @@ func _notification(what: int) -> void:
 		pad.reset(self)
 		if arcade: arcade.pause_game()
 		if race: race.pause(self)
-	if what==NOTIFICATION_WM_CLOSE_REQUEST and not arcade.active and not race.site and progress.enabled and outcome.is_empty():
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and not arcade.active and not race.site and story and progress.enabled and outcome.is_empty():
 		story.save()
 
 func _exit_tree() -> void:
 	view.release()
+	if home.preview.view: home.preview.close()
 	if arcade.garage.view: arcade.garage.close()
 	if arcade.arena: arcade.arena.dispose()
 	# Release instance references while the 4.3 dummy renderer still owns mesh storage.

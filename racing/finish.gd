@@ -243,7 +243,10 @@ func draw(h: Control,r: RefCounted,order: Array,pad: bool) -> void:
 				h.font.text(h,Vector2(x+187,y),"%+.2f S"%gap,Board.PINK if gap>0 else Board.MINT)
 	if r.personal_best: h.font.text(h,Vector2(x+149,282),Board.words("PERSONAL BEST","ÚJ REKORD"),Board.PINK,1,true)
 	_feed(h,r,order)
-	h.font.text(h,Vector2(320,338),("A" if pad else "ENTER")+Board.words("  RETRY     ","  ÚJRA     ")+("B" if pad else "ESC")+Board.words("  SETUP","  MENÜ"),Board.WHITE,1,true)
+	if h.game.home.stage>=0:
+		h.font.text(h,Vector2(320,15),"WORLD TOUR   %d/25"%h.game.arcade.tour.total(),Board.MINT,1,true)
+		h.font.text(h,Vector2(320,338),h.game.home.prompt(h.game,pad),Board.WHITE,1,true)
+	else: h.font.text(h,Vector2(320,338),("A" if pad else "ENTER")+Board.words("  RETRY     ","  ÚJRA     ")+("B" if pad else "ESC")+Board.words("  SETUP","  MENÜ"),Board.WHITE,1,true)
 
 func _feed(h: Control,r: RefCounted,order: Array) -> void:
 	for i in range(order.size()-1,-1,-1):

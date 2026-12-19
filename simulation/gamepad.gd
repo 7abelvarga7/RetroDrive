@@ -95,7 +95,7 @@ func _send(g: Node,key: Key,down := true) -> void:
 		block_rt = axes.get(JOY_AXIS_TRIGGER_RIGHT,0.0)>0.07
 
 func _menu(g: Node) -> bool:
-	return g.arcade.menu() or g.atelier.active or g.race.menu() or g.settings.active or g.life.phone or g.campaign.planning or g.sandbox.menu or g.motor_pool.shop
+	return g.home.active or g.arcade.menu() or g.atelier.active or g.race.menu() or g.settings.active or g.life.phone or g.campaign.planning or g.sandbox.menu or g.motor_pool.shop
 
 func handle(g: Node,event: InputEvent) -> void:
 	var motion := event is InputEventJoypadMotion
@@ -150,6 +150,14 @@ func handle(g: Node,event: InputEvent) -> void:
 			wheel = false
 		return
 	if held.has(id): return
+	if g.home.active:
+		held[id] = true
+		g.home.button(g,id)
+		return
+	if g.settings.active and id==JOY_BUTTON_RIGHT_STICK and g.settings.report.is_empty():
+		held[id] = true
+		_send(g,KEY_F12)
+		return
 	if g.arcade.active:
 		held[id] = true
 		g.arcade.button(g,id)
@@ -185,6 +193,7 @@ func handle(g: Node,event: InputEvent) -> void:
 		elif id==JOY_BUTTON_A and g.race.menu(): _send(g,KEY_ENTER)
 		elif id in [JOY_BUTTON_B,JOY_BUTTON_START]: _send(g,KEY_ESCAPE)
 		elif id==JOY_BUTTON_X: _send(g,KEY_X)
+		elif id==JOY_BUTTON_Y and g.home.stage>=0 and g.race.state==g.race.FINISH: _send(g,KEY_N)
 		elif id==JOY_BUTTON_Y: _send(g,KEY_Y)
 		elif id==JOY_BUTTON_RIGHT_STICK and g.race.state==g.race.BUILD: _send(g,KEY_Z)
 		elif id==JOY_BUTTON_LEFT_STICK and g.race.state==g.race.HUB: _send(g,KEY_F1)

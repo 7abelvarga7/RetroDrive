@@ -111,7 +111,7 @@ func draw(h: Control,l: League,pad: bool) -> void:
 		f.text(h,Vector2(428,279),("Y   " if pad else "ENTER   ")+("LÉTREHOZÁS" if hu else "CREATE DRIVER"),GOLD,1,true)
 	elif not l.slot or l.driver(l.slot).is_empty():
 		f.text(h,Vector2(428,99),"RANGLISTA" if hu else "RANKED RACING",GOLD,2,true)
-		var notes := ["5 BESOROLÓ FUTAM   /   8 LIGA","KÜLÖN SZINT RALI, FORMULA ÉS ORSZÁGÚT","A MENTETT PÁLYÁK ÉS AZ AUTÓK KÖZÖSEK","VENDÉGKÉNT CSAK SZABAD FUTAM"] if hu else ["5 PLACEMENT RACES   /   8 RANKS","SEPARATE ROAD, FORMULA AND RALLY FORM","CIRCUITS AND GARAGE SHARED ON THIS DEVICE","GUEST DRIVERS RACE CASUAL ONLY"]
+		var notes := ["5 BESOROLÓ FUTAM   /   8 LIGA","KÜLÖN SZINT RALI, FORMULA ÉS ORSZÁGÚT","KÖZÖS PÁLYÁK   /   SAJÁT TÚRAAUTÓ","VENDÉGKÉNT CSAK SZABAD FUTAM"] if hu else ["5 PLACEMENT RACES   /   8 RANKS","SEPARATE ROAD, FORMULA AND RALLY FORM","SHARED TRACKS   /   PERSONAL TOUR CAR","GUEST DRIVERS RACE CASUAL ONLY"]
 		for i in notes.size(): f.text(h,Vector2(428,148+i*25),notes[i],WHITE,1,true)
 		f.text(h,Vector2(428,279),("VENDÉG" if hu else "PLAY AS GUEST") if not l.slot else ("+ ÚJ PROFIL" if hu else "+ NEW DRIVER"),MINT,1,true)
 	else: _card(h,l,l.slot,lang,Vector2(237,66))

@@ -31,6 +31,7 @@ var laps := 2
 var town := 0
 var cursor := 0
 var nodes := PackedInt32Array()
+var storage := preload("res://simulation/driver_store.gd").new()
 var config := ConfigFile.new()
 var save_error := false
 var route := Route.new()
@@ -59,13 +60,16 @@ var ceremony := preload("res://racing/finish.gd").new()
 func menu() -> bool:
 	return state in [HUB,EDIT,PAUSE,FINISH,BUILD,PROFILE]
 
+func load_config(g: Node) -> void:
+	if not g.testing and not storage.loaded: save_error = not storage.read(FILE,config)
+
 func open(g: Node) -> void:
 	g.settings.active = false
 	g.hud.map.resize_map(false)
 	g.combat.wheel = false
 	g._cancel_entry()
 	g.audio.motor(false,0)
-	if not g.testing and FileAccess.file_exists(FILE): config.load(FILE)
+	load_config(g)
 	league.open(g,self)
 	dragging_skill = false
 	state = HUB
@@ -154,11 +158,7 @@ func _best() -> void:
 	record = best if best is float and is_finite(best) and best>0 else 0.0
 
 func _persist(g: Node) -> void:
-	if g.testing: return
-	var tmp := FILE+".new"
-	save_error = config.save(tmp)!=OK
-	if not save_error:
-		save_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp),ProjectSettings.globalize_path(FILE))!=OK
+	if not g.testing: save_error = not storage.write(FILE,config)
 
 func _edit(g: Node,key: int) -> void:
 	var n := Route.cols(town)
@@ -360,7 +360,7 @@ func test_draft(g: Node,track: Route,s: float) -> void:
 
 func start(g: Node) -> void:
 	if route.total<=0 or site: return
-	if not league.ranked and draft_return.is_empty():
+	if not league.ranked and draft_return.is_empty() and g.home.stage<0:
 		league.put("skill300",level+1)
 		league.put("opponents",amount)
 		_persist(g)
@@ -691,6 +691,8 @@ func tick(g: Node,dt: float) -> void:
 			if amount>0 and draft_return.is_empty() and g.arcade.Tour.CLUB.has(choice) and standings().find(racers[0])<3:
 				g.arcade.tour.sync_driver(g)
 				g.arcade.tour.stamp(g,g.arcade.Tour.GP+g.arcade.Tour.CLUB.find(choice))
+			if g.home.stage in [21,22,23] and route.city>=0 and standings().find(racers[0])<3:
+				g.arcade.tour.stamp(g,g.home.stage)
 			personal_best = record==0 or timer<record
 			if personal_best:
 				record = timer
