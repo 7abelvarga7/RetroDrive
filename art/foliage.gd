@@ -3,7 +3,7 @@ const INK := Color("28223b")
 var rng := RandomNumberGenerator.new()
 var meshes := {}
 var groups := {}
-const HEIGHTS := {"royal":8.7,"coconut":6.2,"banyan":7.1,"jacaranda":5.5,"citrus":4.4,"hedge":1.26,"palmetto":1.08,"dune":0.53,"reeds":1.85,"pine":7.4,"palm":6.6,"leaf":6.0,"flame":5.6,"bush":1.3,"grass":0.47,"umbrella":2.8}
+static var HEIGHTS := {"cypress":9.2,"fir":10.8,"juniper":4.3,"aspen":8.8,"yucca":4.5,"royal":8.7,"coconut":6.2,"banyan":7.1,"jacaranda":5.5,"citrus":4.4,"hedge":1.26,"palmetto":1.08,"dune":0.53,"reeds":1.85,"pine":7.4,"palm":6.6,"leaf":6.0,"flame":5.6,"bush":1.3,"grass":0.47,"umbrella":2.8}
 
 # Keep tree trunks vertical in depth. The original camera-facing quad tilted
 # the crowns into the next roof. Compensate for the fixed camera's projection.
@@ -25,13 +25,18 @@ func plant(kind: String, p: Vector2, size := 1.0) -> void:
 	var basis := plant_basis(kind,scale_factor)
 	groups[cell][kind].append(Transform3D(basis,Vector3(p.x,0.06,p.y)+basis.y*0.5))
 
+func _foliage_texture(image: Image) -> ImageTexture:
+	image.fix_alpha_edges()
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
 func mesh_for(kind: String) -> QuadMesh:
 	if not meshes.has(kind):
 		var quad := QuadMesh.new()
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://art/leaves.gdshader")
 		mat.set_shader_parameter("woody",kind in TREES)
-		mat.set_shader_parameter("foliage",ImageTexture.create_from_image(sprite(kind)))
+		mat.set_shader_parameter("foliage",_foliage_texture(sprite(kind)))
 		quad.material = mat
 		meshes[kind] = quad
 	return meshes[kind]
@@ -55,7 +60,7 @@ func _atlas() -> QuadMesh:
 		tiles[kind] = Color(float(at.x)/COLUMNS,float(at.y)/rows,1 if kind in TREES else 0,1)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://art/leaves.gdshader")
-	mat.set_shader_parameter("foliage",ImageTexture.create_from_image(image))
+	mat.set_shader_parameter("foliage",_foliage_texture(image))
 	mat.set_shader_parameter("tile_size",Vector2(1.0/COLUMNS,1.0/rows))
 	atlas_mesh = QuadMesh.new()
 	atlas_mesh.material = mat
@@ -143,15 +148,18 @@ func sprite(kind: String) -> Image:
 	var im := Image.create(dim,dim,false,Image.FORMAT_RGBA8)
 	rng.seed = 914
 	var greens := [Color("21514d"),Color("367254"),Color("68a44e"),Color("a5c95e"),Color("d2df72")]
-	if kind in ["coconut","royal"]: fan(im,kind=="coconut")
+	if kind=="yucca": fan(im,true)
+	elif kind in ["aspen","juniper"]:
+		canopy(im,"citrus" if kind=="aspen" else "banyan")
+	elif kind in ["coconut","royal"]: fan(im,kind=="coconut")
 	elif kind in ["banyan","jacaranda","citrus"]: canopy(im,kind)
 	elif kind in ["hedge","palmetto","dune"]: understory(im,kind)
-	elif kind == "pine":
+	elif kind in ["pine","fir","cypress"]:
 		# Layered boughs with dark undersides, sunlit needles and a bare lower trunk.
 		im.fill_rect(Rect2i(45,57,6,39),Color("603b39"))
 		im.fill_rect(Rect2i(46,58,2,38),Color("cb8754"))
 		for layer in range(6,-1,-1):
-			var width := 10+layer*3
+			var width := 9+layer if kind=="cypress" else 10+layer*3
 			var top := 5+layer*8
 			for x in range(-width,width+1):
 				var y := top+roundi(17*absf(float(x)/width))+rng.randi_range(-2,1)
@@ -225,7 +233,7 @@ func sprite(kind: String) -> Image:
 
 # Use the exact roots of the drawn billboards. The index is owned by the
 # main thread and follows the lifetime of each streamed batch.
-const TREES := ["palm","leaf","flame","pine","royal","coconut","banyan","jacaranda","citrus"]
+const TREES := ["cypress","fir","juniper","aspen","yucca","palm","leaf","flame","pine","royal","coconut","banyan","jacaranda","citrus"]
 # A trunk is indexed in every cell touched by this margin. Most passenger
 # cars therefore need a single lookup, even if their nose crosses a seam.
 const TRUNK_CELL := 12.0

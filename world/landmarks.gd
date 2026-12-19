@@ -13,6 +13,9 @@ const LOTS := [
 	["ev-charging-station",658,38,180]
 ]
 var game: Node
+# Source-space collision sections depend only on the immutable mesh.
+# Share their value arrays between sessions, never the active physics bodies.
+static var _slices := {}
 var boxes := {}
 var footprints := []
 var placed := {}
@@ -126,7 +129,7 @@ func beach() -> void:
 
 func place(id: String,x: float,z: float,yaw := 0,mode := "box",y := 0.038) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
-	node.mesh = game.fleet.catalog.model(id)
+	node.mesh = game.fleet.catalog.landmark(id)
 	node.rotation.y = deg_to_rad(yaw)
 	node.name = id
 	var size := node.mesh.get_aabb().size
@@ -142,7 +145,11 @@ func place(id: String,x: float,z: float,yaw := 0,mode := "box",y := 0.038) -> Me
 	footprints.append(Rect2(bounds.position.x,bounds.position.z,bounds.size.x,bounds.size.z))
 	if mode in ["ground","trim"]: return node
 	if not boxes.has(id):
-		boxes[id] = sections(node.mesh) if mode=="section" else [node.mesh.get_aabb()]
+		if mode=="section":
+			if not _slices.has(id): _slices[id] = sections(node.mesh)
+			boxes[id] = _slices[id]
+		else:
+			boxes[id] = [node.mesh.get_aabb()]
 	var body := StaticBody3D.new()
 	node.add_child(body)
 	var walls: Array[Rect2] = []

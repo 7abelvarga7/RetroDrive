@@ -49,7 +49,8 @@ func _pools(game: Node) -> void:
 	for i in points.size():
 		var point := points[i]
 		var width := 8.6 if game.regions.neighborhoods.entry_colors.has(point) else 15.4
-		var origin := Vector3(point.x,0.08,point.z)
+		var origin := Vector3(point.x,Terrain.floor_level(Vector2(point.x,point.z))+0.08 if Terrain.Heartland.outside(Vector2(point.x,point.z)) else 0.08,point.z)
+		if game.riding and game.riding.dynamics: origin.y = point.y-5.72
 		batch.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(width,3.4,width)),origin))
 		batch.set_instance_color(i,_color(game,point))
 
@@ -114,7 +115,7 @@ func setup(game: Node) -> void:
 	game.camera.environment = env
 	water.set_shader_parameter("horizon",skybox.panorama)
 	var ocean := PlaneMesh.new()
-	ocean.size = Vector2(9400,7600)
+	ocean.size = Terrain.Heartland.HALF*2+Vector2(1280,1280)
 	water.set_shader_parameter("coastmap",ImageTexture.create_from_image(Terrain.shore))
 	ocean.material = water
 	game.island.water.mesh = ocean
@@ -162,7 +163,8 @@ func update(game: Node,dt: float) -> void:
 	if refresh <= 0:
 		refresh = 0.35
 		var near: Array[Vector3] = []
-		var focus := Vector3(game.pos.x,0,game.pos.y)
+		var focus := Vector3(game.pos.x,Terrain.floor_level(game.pos) if Terrain.Heartland.outside(game.pos) else 0.0,game.pos.y)
+		if game.riding and game.riding.dynamics: focus.y = game.riding.position.y
 		if night > 0.08:
 			var cell := Vector2i((game.pos/LIGHT_CELL).floor())
 			for x in range(cell.x-1,cell.x+2):
@@ -288,6 +290,6 @@ func align_headlights(game: Node,dt := 0.0) -> void:
 			light.light_energy = (5.9 if car.category=="bike" else 3.25)*night*fade*0.88
 			if light.get_child_count():
 				var mist := light.get_child(0) as MeshInstance3D
-				mist.visible = night*fade>0.02 and not (game.view.active and car==game.riding)
+				mist.visible = night*fade>0.02 and not (game.view.active and game.view.mode==1 and car==game.riding)
 				var glow := mist.material_override as StandardMaterial3D
 				glow.albedo_color = Color(1,0.83,0.54,0.22*night*fade)

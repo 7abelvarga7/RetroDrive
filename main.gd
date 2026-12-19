@@ -15,7 +15,12 @@ var daylight := Daylight.new()
 var wanted := Wanted.new()
 var hud := Hud.new()
 var testing := false
+var street_keys := {}
+var street_mouse := false
 var family := false
+var hot := preload("res://racing/road_laps.gd").new()
+var home := preload("res://ui/headquarters.gd").new()
+var arcade := preload("res://arcade/session.gd").new()
 var race := preload("res://racing/series.gd").new()
 const PLAY_OPTIONS := "user://play.cfg"
 var settings := preload("res://ui/pause.gd").new()
@@ -35,6 +40,7 @@ const STEP := 1.0/15.0
 @onready var pixels: SubViewport = $Pixels
 var scene := Node3D.new()
 var camera := Camera3D.new()
+var atelier := preload("res://simulation/atelier.gd").new()
 var view := preload("res://world/perspective.gd").new()
 var sun := DirectionalLight3D.new()
 var ink := ShaderMaterial.new()
@@ -102,10 +108,14 @@ func _ready() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	pixels.own_world_3d = true
+	pixels.msaa_3d = Viewport.MSAA_4X
 	pixels.add_child(scene)
 	scene.add_child(effects)
 	add_child(audio)
 	_setup_camera()
+	atelier.setup(self)
+	arcade.preferences(self)
+	race.atelier = atelier
 	view.setup(self)
 	people.catalog = fleet.catalog
 	_build()
@@ -134,6 +144,8 @@ func _ready() -> void:
 	People.pose(player,pos,facing,0,0)
 	focus = ground(pos)
 	follow(0)
+	if not testing and get_tree().current_scene==self and not OS.get_cmdline_user_args().has("--classic"):
+		home.open(self)
 
 func change_family() -> void:
 	if testing or get_tree().current_scene!=self: return
@@ -151,6 +163,7 @@ func _setup_camera() -> void:
 	camera.rotation = Vector3(deg_to_rad(PITCH),PI/4,0)
 	scene.add_child(camera)
 	camera.current = true
+	camera.set_cull_mask_value(18,false)
 	sun.rotation_degrees = Vector3(-49,-9,0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -320,6 +333,9 @@ func follow(dt: float) -> void:
 		if riding.circuit: target.y = riding.position.y
 		elif riding.upper_deck: target.y = Terrain.flyover(pos)
 		target += Vector3(riding.velocity.x,0,riding.velocity.y)*0.32+Vector3.UP*riding.altitude*0.54
+		if not riding.flying:
+			var pan := pad.stick(true)
+			target += (camera.basis.x*pan.x-camera.basis.y*pan.y)*(70.0/layers.zoom)
 	focus = focus.lerp(target,1-exp(-dt*8))
 	var basis := camera.transform.basis
 	var local_focus := basis.inverse()*focus
@@ -337,7 +353,7 @@ func goal() -> Vector2:
 	return missions.waypoint()
 
 func objective() -> String:
-	if family: return "FAMILY DRIVE"
+	if family: return "MODE 2"
 	if sandbox.prison: return "WEST EXIT" if sandbox.release else "YARD PANEL"
 	if life.inside!="": return life.inside
 	if campaign.active or campaign.side>=0: return campaign.title()
@@ -345,19 +361,35 @@ func objective() -> String:
 	return missions.objective()
 
 func _connection_changed(id: int,connected: bool) -> void:
-	if not connected and pad.device==id: pad.reset(self)
+	if not connected and pad.device==id:
+		arcade.pause_game()
+		race.pause(self)
+		pad.layout.cancel()
+		pad.reset(self)
 
 func _input(event: InputEvent) -> void:
 	if settings.running: return
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		pad.handle(self,event)
+		home.watch(self)
 		return
-	if event is InputEventMouseMotion and view.free_look(self):
+	if not arcade.active and event is InputEventMouseMotion and view.free_look(self):
 		if view.captured: view.motion += event.screen_relative
 		return
-	if pad.active and (event is InputEventKey or event is InputEventMouseButton) and event.pressed and not (event is InputEventKey and event.echo):
-		pad.reset(self)
+	if pad.layout.configuring():
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode in [KEY_ESCAPE,KEY_F2]: pad.layout.cancel()
+			elif event.keycode==KEY_F3: pad.layout.restore_default()
+		return
+	if not home.active and event is InputEventKey and event.keycode==KEY_F2 and event.pressed and not event.echo and not race.active and not atelier.active and not arcade.active:
+		if not settings.active and not (life.phone or campaign.planning or sandbox.menu or motor_pool.shop or outcome!=""): settings.handle(self,KEY_ESCAPE)
+		if settings.active and settings.report.is_empty(): pad.layout.start()
+		return
+	if (event is InputEventKey or event is InputEventMouseButton) and event.pressed and not (event is InputEventKey and event.echo):
+		if arcade.active: arcade.pad_hints = false
+		elif pad.active: pad.reset(self)
 	route_input(event)
+	home.watch(self)
 
 func route_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.keycode == KEY_F11:
@@ -368,6 +400,25 @@ func route_input(event: InputEvent) -> void:
 			else:
 				window.mode = Window.MODE_FULLSCREEN
 		return
+	if home.active:
+		home.input(self,event)
+		return
+	if home.stage>=0 and (race.state==race.FINISH or arcade.state in [arcade.RESULT,arcade.PAUSED]) and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_N:
+		home.advance(self)
+		return
+	if arcade.active:
+		arcade.input(self,event)
+		hud.queue_redraw()
+		return
+	if atelier.active:
+		atelier.input(self,event)
+		hud.queue_redraw()
+		return
+	if event is InputEventKey and event.keycode==KEY_F8 and event.pressed and not event.echo:
+		if (race.state==race.HUB and race.shore_selected()) or (not race.active and riding and riding.shore_setup):
+			arcade.road_garage(self)
+		else: atelier.open(self)
+		return
 	if race.active:
 		race.input(self,event)
 		hud.queue_redraw()
@@ -376,7 +427,7 @@ func route_input(event: InputEvent) -> void:
 		hud.map.scroll_map(event.relative)
 		return
 	if hud.map.large and not settings.active and event is InputEventMouseButton and event.pressed:
-		hud.map.navigate(pixels.get_mouse_position()-hud.map.clip.position,event.button_index)
+		hud.map.navigate(pixels.get_mouse_position()/view.factor-hud.map.clip.position,event.button_index)
 		return
 	if event is InputEventKey and not event.echo:
 		if outcome != "":
@@ -395,6 +446,15 @@ func route_input(event: InputEvent) -> void:
 			return
 		if motor_pool.shop:
 			if event.pressed: motor_pool.shop_key(self,event.keycode)
+			return
+		if event.keycode==KEY_F12 and event.pressed and settings.report.is_empty():
+			home.open(self)
+			return
+		if event.keycode==KEY_F1 and event.pressed and settings.report.is_empty():
+			arcade.jet(self)
+			return
+		if event.keycode==KEY_F10 and event.pressed and settings.report.is_empty():
+			arcade.open(self)
 			return
 		if event.keycode==KEY_F6 and event.pressed:
 			race.open(self)
@@ -426,7 +486,7 @@ func route_input(event: InputEvent) -> void:
 				hud.map.atlas = not hud.map.atlas
 			return
 		if event.keycode==KEY_F4 and event.pressed and not combat.wheel:
-			view.toggle(self)
+			view.cycle(self)
 			return
 		if family:
 			if not event.pressed: return
@@ -510,7 +570,8 @@ func nearest(extra := 0.0) -> Car:
 		var delta := car.pos-pos
 		var reach := maxf(5.15,car.half_axis+maxf(3.85,car.radius+ENTRY_REACH))+extra
 		if delta.length_squared()>reach*reach: continue
-		if family and not car.pilot.is_empty(): continue
+		if family and not car.pilot.is_empty():
+			if car.pilot not in ["traffic","coast"] or car.velocity.length_squared()>1.0: continue
 		if car==sandbox.chopper or not car.visible or car.wreck or car.altitude>=0.5 or car.health<=0: continue
 		if car.upper_deck!=on_flyover and Terrain.flyover(car.pos)>1.4: continue
 		if story and not story.can_board(car): continue
@@ -583,7 +644,13 @@ func _board(car: Car) -> void:
 	sandbox.crouch = false
 	if pad.active and pad.trigger(true)>0: pad.block_rt = true
 	riding = car
-	if riding.pilot in ["traffic","coast","line","response"]: traffic.eject(self,riding)
+	if family:
+		# Stationary traffic can be driven in Mode 2 with no ejection or chase.
+		riding.bypass.clear()
+		riding.passing_id = 0
+		riding.dwell = 0.0
+		riding.door_open = false
+	elif riding.pilot in ["traffic","coast","line","response"]: traffic.eject(self,riding)
 	stream.claim(riding)
 	if not family:
 		sandbox.lose_id(self)
@@ -594,6 +661,7 @@ func _board(car: Car) -> void:
 	sandbox.unlocked = false
 	sandbox.swim = false
 	riding.pilot = "player"
+	atelier.equip(riding)
 	player.visible = false
 	pos = riding.pos
 	if riding.flying or riding.category=="boat": audio.play("ring",-15)
@@ -682,7 +750,16 @@ func _float_pose() -> void:
 	player.transform = Transform3D(tilt*player.basis,Vector3(pos.x,-0.79+0.038*sin(clock*4),pos.y)-ahead*0.88)
 
 func axis(positive: Key, negative: Key) -> float:
-	return float(Input.is_key_pressed(positive))-float(Input.is_key_pressed(negative))
+	return float(pressed(positive))-float(pressed(negative))
+
+func pressed(k: Key) -> bool:
+	return not street_keys.has(k) and Input.is_key_pressed(k)
+
+func guard_street_input() -> void:
+	street_keys.clear()
+	for k in [KEY_W,KEY_S,KEY_A,KEY_D,KEY_SPACE,KEY_SHIFT,KEY_CTRL,KEY_Q,KEY_E]:
+		if Input.is_key_pressed(k): street_keys[k] = true
+	street_mouse = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 
 func _motion(driving: bool) -> Vector2:
 	if testing: return Vector2.ZERO
@@ -690,15 +767,35 @@ func _motion(driving: bool) -> Vector2:
 	return Vector2(axis(KEY_D,KEY_A),axis(KEY_S,KEY_W))
 
 func braking() -> bool:
-	return Input.is_key_pressed(KEY_SPACE) or pad.button(JOY_BUTTON_A)
+	return pressed(KEY_SPACE) or pad.button(JOY_BUTTON_A)
 
 func running() -> bool:
-	return Input.is_key_pressed(KEY_SHIFT) or pad.button(JOY_BUTTON_B) or (not riding and pad.button(JOY_BUTTON_A))
+	return pressed(KEY_SHIFT) or pad.button(JOY_BUTTON_B) or (not riding and pad.button(JOY_BUTTON_A))
+
+func _process(dt: float) -> void:
+	if arcade.state==arcade.PLAY and arcade.debug: arcade.training.stats(dt)
 
 func _physics_process(dt: float) -> void:
+	if not street_keys.is_empty():
+		for k in street_keys.keys():
+			if not Input.is_key_pressed(k): street_keys.erase(k)
+	if street_mouse:
+		street_mouse = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	if not settings.running: pad.tick(self,dt)
+	home.watch(self)
+	if home.active:
+		home.tick(self,dt)
+		hud.queue_redraw()
+		return
+	if arcade.active:
+		arcade.tick(self,dt)
+		hud.queue_redraw()
+		return
 	if view.requested or view.active: view.sync_mode(self)
 	hud.queue_redraw()
+	if atelier.active:
+		atelier.tick(dt,pad.stick(true).x if pad.active else 0.0)
+		return
 	if race.active:
 		race.tick(self,dt)
 		return
@@ -720,7 +817,7 @@ func _physics_process(dt: float) -> void:
 	if life.inside!="":
 		_cancel_entry()
 		var walk := view.walk(_motion(false))
-		if walk!=Vector2.ZERO and not view.active: facing = walk.normalized()
+		if walk!=Vector2.ZERO and (not view.active or view.mode>=2): facing = walk.normalized()
 		pos = life.ROOM+(pos-life.ROOM+walk*dt*4).clamp(Vector2(-8,-1.65),Vector2(8,6))
 		People.pose(player,pos,facing,walk.length()*4,clock)
 		follow(dt)
@@ -738,7 +835,7 @@ func _physics_process(dt: float) -> void:
 		sandbox.update(self,dt)
 	knocked_down = maxf(0,knocked_down-dt)
 	if entry_left>0: _finish_entry(dt)
-	if not family and knocked_down <= 0 and not stream.aboard:
+	if not street_mouse and not family and knocked_down <= 0 and not stream.aboard:
 		combat.update(self,dt)
 	else:
 		combat.aiming = false
@@ -751,13 +848,13 @@ func _physics_process(dt: float) -> void:
 		var bonus := float(life.heroes[life.current].skills[skill])*0.001
 		if skill==0 and life.current==0: bonus += 0.05
 		var lift := -pad.stick(true).y if pad.active else axis(KEY_SHIFT,KEY_CTRL)
-		riding.drive(dt,-input.y*(1+bonus),input.x,not riding.flying and braking(),lift,running())
+		riding.drive(dt,-input.y,input.x,not riding.flying and braking(),lift,running(),bonus)
 	elif not stream.aboard:
 		var walk := view.walk(input)
 		var speed := 6.6 if running() else 3.6
 		if knocked_down > 0:
 			walk = Vector2.ZERO
-		if walk != Vector2.ZERO and not combat.aiming and not view.active:
+		if walk != Vector2.ZERO and not combat.aiming and (not view.active or view.mode>=2):
 			facing = walk.normalized()
 		speed *= 1+float(life.heroes[life.current].skills[2])*0.0015
 		if sandbox.crouch: speed *= 0.52
@@ -831,10 +928,12 @@ func _physics_process(dt: float) -> void:
 		if car==riding and car.kind=="submarine": car.position.y -= motor_pool.depth
 	if riding:
 		pos = riding.pos
+	hot.tick(self,dt)
 	# Attach each cone to the current physics pose, including the collision response.
 	people.drivers(self)
 	daylight.update(self,dt)
 	weather.lamps(self,clock)
+	weather.tracks.track(riding,dt,braking(),weather.rain)
 	audio.update_vehicle(self,dt,-input.y)
 	effects.update(dt)
 	follow(dt)
@@ -953,12 +1052,19 @@ func _collisions() -> void:
 
 
 func _notification(what: int) -> void:
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pad: pad.reset(self)
-	if what==NOTIFICATION_WM_CLOSE_REQUEST and not race.site and progress.enabled and outcome.is_empty():
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pad:
+		pad.layout.cancel()
+		pad.reset(self)
+		if arcade: arcade.pause_game()
+		if race: race.pause(self)
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and not arcade.active and not race.site and story and progress.enabled and outcome.is_empty():
 		story.save()
 
 func _exit_tree() -> void:
 	view.release()
+	if home.preview.view: home.preview.close()
+	if arcade.garage.view: arcade.garage.close()
+	if arcade.arena: arcade.arena.dispose()
 	# Release instance references while the 4.3 dummy renderer still owns mesh storage.
 	if DisplayServer.get_name()=="headless":
 		for node: MeshInstance3D in scene.find_children("*","MeshInstance3D",true,false):

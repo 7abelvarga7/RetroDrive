@@ -1,15 +1,5 @@
-extends SceneTree
-const Game := preload("res://main.gd")
+extends "res://tests/driving_suite.gd"
 const Scene := preload("res://main.tscn")
-var count := 0
-var errors := 0
-
-func check(ok: bool, label: String) -> void:
-	count += 1
-	if not ok:
-		push_error(label)
-		errors += 1
-
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -298,12 +288,6 @@ func fresh_game() -> Game:
 	world.set_physics_process(false)
 	return world
 
-func press(world: Game,key: Key) -> void:
-	var event := InputEventKey.new()
-	event.keycode = key
-	event.pressed = true
-	world._input(event)
-
 func hold_forward(pressed: bool) -> void:
 	var event := InputEventKey.new()
 	event.keycode = KEY_W
@@ -359,6 +343,12 @@ func perspective_controls() -> void:
 	g._physics_process(dt)
 	pad_axis(g,JOY_AXIS_LEFT_X,0)
 	check(g.view.cabin.steering>0 and is_instance_valid(g.view.cabin.shell.mesh),"steer in cockpit")
+	check(g.pixels.size==Vector2i(1280,720),"high resolution cabin")
+	tap(g,JOY_BUTTON_LEFT_STICK)
+	var near := g.camera.position.distance_to(van.position)
+	check(g.view.mode==2 and van.layers==mask and not g.view.cabin.visible,"close chase exterior")
+	tap(g,JOY_BUTTON_LEFT_STICK)
+	check(g.view.mode==3 and g.camera.position.distance_to(van.position)>=near,"wide chase exterior")
 	tap(g,JOY_BUTTON_LEFT_STICK)
 	check(g.camera.projection==Camera3D.PROJECTION_ORTHOGONAL and not g.view.cabin.visible and van.layers==mask and g.riding==van,"switch while driving restores body")
 	press(g,KEY_F4)
@@ -381,7 +371,7 @@ func perspective_controls() -> void:
 	check(g.life.enclosure.is_visible_in_tree() and g.view.forward().y< -0.99,"first person interior faces counter")
 	g.life.exit_room(g)
 	g._physics_process(dt)
-	press(g,KEY_F4)
+	for i in 3: press(g,KEY_F4)
 	check(not g.view.active and g.People.rig_for(g.player).visible and not g.life.enclosure.visible,"return to isometric on foot")
 	check(is_equal_approx(g.camera.size,360/g.layers.zoom) and g.camera.far==180,"restore pixel projection")
 	street_regressions(g)
@@ -1249,24 +1239,6 @@ func check_lanes(game: Game) -> void:
 	check(clear,"pre-expansion vehicles can resume outside new buildings")
 	check(game.island.safe_return(Vector2(50,-512),0.35)==Vector2(50,-512),"retain unobstructed save position")
 	check(not game.stream._walk_clear(game,Vector2(42,-1425),Vector2(52,-1425)),"avoid the Ridgeview through lane")
-
-func pad_button(g: Game,button: JoyButton,down: bool) -> void:
-	var e := InputEventJoypadButton.new()
-	e.device = 6
-	e.button_index = button
-	e.pressed = down
-	g._input(e)
-
-func tap(g: Game,button: JoyButton) -> void:
-	pad_button(g,button,true)
-	pad_button(g,button,false)
-
-func pad_axis(g: Game,axis: JoyAxis,value: float) -> void:
-	var e := InputEventJoypadMotion.new()
-	e.device = 6
-	e.axis = axis
-	e.axis_value = value
-	g._input(e)
 
 func controller_checks(g: Game) -> void:
 	pad_axis(g,JOY_AXIS_LEFT_X,0.12)

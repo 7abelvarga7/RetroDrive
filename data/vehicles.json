@@ -45,6 +45,7 @@
   "tow": {"size": [2.18, 5.65, 2.0, 20.0], "type": "truck", "accel": 1, "steer": 1},
   "garbage": {"size": [2.4, 6.5, 2.95, 16.0], "type": "truck", "accel": 1, "steer": 1},
   "limo": {"size": [2.02, 6.8, 1.53, 22.0], "type": "car", "accel": 1, "steer": 1},
+  "formula": {"size": [2.04, 5.26, 1.12, 55.0], "type": "exotic", "accel": 1.85, "steer": 1.18, "en": "VORTEX F", "hu": "VORTEX F"},
   "supercar": {"size": [2.0, 4.55, 1.19, 34.0], "type": "car", "accel": 1, "steer": 1},
   "cruiser": {"size": [2.0, 4.8, 1.49, 29.0], "type": "car", "accel": 1, "steer": 1},
   "swat": {"size": [2.4, 5.8, 2.5, 23.0], "type": "truck", "accel": 1, "steer": 1},

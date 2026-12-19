@@ -4,6 +4,10 @@ var players: Array[AudioStreamPlayer] = []
 var channel := 0
 var road := preload("res://art/vehicle_audio.gd").new()
 var engine := AudioStreamPlayer.new()
+var turbine := AudioStreamPlayer.new()
+var arena_gear := 0
+var arena_rev := 0.0
+var boost_mix := 0.0
 var radio := AudioStreamPlayer.new()
 var station := 0
 var ticker := -1
@@ -16,6 +20,7 @@ const NEWS := ["TALK 88  /  NOW CHARGING FOR THE FREEWAY","WEATHER  /  SUNNY WIT
 
 func _ready() -> void:
 	add_child(road)
+	add_child(turbine)
 	add_child(radio)
 	radio.volume_db = -17
 	if DisplayServer.get_name()=="headless":
@@ -27,6 +32,8 @@ func _ready() -> void:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		players.append(player)
+	turbine.stream = sounds.jet
+	turbine.volume_db = -55
 	engine.stream = sounds.motor
 	engine.volume_db = -18
 	add_child(engine)
@@ -114,8 +121,40 @@ func collision(speed: float) -> void:
 	road.crash(speed)
 	if speed>=13: play("glass",lerpf(-23,-13,clampf((speed-13)/15,0,1)),0.95+minf(0.22,speed*0.006))
 
+# The continuous engine layer survives taps of boost. Gear hysteresis keeps
+# a small throttle adjustment from repeatedly triggering a shift.
+func arena_motor(car: RefCounted,dt: float) -> void:
+	var road_speed: float = absf(car.v.dot(car.face()))
+	var compact: bool = car.setup and car.Shore.Catalog.small(car.setup.values[0])
+	var limit: float = car.shore.cruise if car.shore else car.Profile.CRUISE
+	var bands := road_speed/maxf(8,limit*0.94)*(1 if compact else 5)
+	var before := arena_gear
+	if compact: arena_gear = 0
+	elif car.grounded:
+		if bands>arena_gear+1.08: arena_gear = mini(4,floori(bands))
+		elif bands<arena_gear-0.19: arena_gear = clampi(floori(bands+0.19),0,4)
+	var load := 1.0 if car.boosting else absf(car.gas)
+	var target := clampf((bands-arena_gear)*0.76+load*(0.32 if car.grounded else 0.78),0,1)
+	if before!=arena_gear: arena_rev *= 0.68
+	arena_rev = lerpf(arena_rev,target,1.0-exp(-dt*12.0))
+	boost_mix = move_toward(boost_mix,float(car.boosting),dt*(9 if car.boosting else 4))
+	if DisplayServer.get_name()=="headless": return
+	motor(true,arena_rev*23.0,"bike" if compact else ("truck" if car.body==2 else "motor"))
+	engine.volume_db = -25+5*load+arena_rev*2
+	if boost_mix>0.001:
+		turbine.volume_db = linear_to_db(boost_mix)-24.0
+		turbine.pitch_scale = 0.78+0.53*minf(1,car.v.length()/car.MAX_SPEED)
+		if not turbine.playing: turbine.play()
+	elif turbine.playing: turbine.stop()
+
 func motor(active: bool, speed: float,kind := "motor") -> void:
-	if not active: road.silence()
+	if not active:
+		road.silence()
+		arena_gear = 0
+		arena_rev = 0
+		boost_mix = 0
+		if turbine.playing: turbine.stop()
+		engine.volume_db = -18
 	if DisplayServer.get_name() == "headless":
 		return
 	if active and profile!=kind:

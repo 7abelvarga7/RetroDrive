@@ -107,7 +107,7 @@ func shop_key(g: Node,key: Key) -> void:
 		car.mods[mod] = true
 		if mod=="PAINT":
 			car.tint = 16+(car.tint+1)%8
-			car.mesh = g.fleet.model(car.kind,car.tint,car.lost)
+			g.atelier.respray(car,g)
 			g.sandbox.lose_id(g)
 		store_car(car)
 

@@ -4,10 +4,13 @@ const Geometry := preload("res://art/geometry.gd")
 const Streets := preload("res://world/streets.gd")
 const Letters := preload("res://art/letters.gd")
 const Terrain := preload("res://world/terrain.gd")
-const WALL := [Color("ffbe8b"),Color("8accc0"),Color("e69588"),Color("ffdf94"),Color("8aa9cc"),Color("fff1c9")]
-const ROOF := [Color("c75e43"),Color("327c79"),Color("586285"),Color("a04751")]
-const TRIM := [Color("ee5365"),Color("00b8bb"),Color("fa8d37"),Color("9165c7"),Color("4199d4")]
-const SIGNS := [[],["MAMBO","LUNA","ORBIT","FLORA"],["GATOR","JAX","TIKI","REED"],["PORT 7","DOCK","RICO","NOVA"],["SUMMIT","PINES","ALTO","RIDGE"],["MANGO","OLA","CORAL","SUNSET"]]
+static var WALL := PackedColorArray([Color("ffbe8b"),Color("8accc0"),Color("e69588"),Color("ffdf94"),Color("8aa9cc"),Color("fff1c9")])
+static var ROOF := PackedColorArray([Color("c75e43"),Color("327c79"),Color("586285"),Color("a04751")])
+static var TRIM := PackedColorArray([Color("ee5365"),Color("00b8bb"),Color("fa8d37"),Color("9165c7"),Color("4199d4")])
+# Streaming workers share these names. Keep the table flat and packed
+# to avoid concurrent indexing of nested constant Arrays in Godot 4.3.
+static var SIGNS := PackedStringArray(["MAMBO","LUNA","ORBIT","FLORA","GATOR","JAX","TIKI","REED",
+	"PORT 7","DOCK","RICO","NOVA","SUMMIT","PINES","ALTO","RIDGE","MANGO","OLA","CORAL","SUNSET"])
 const CREAM := Color("fff0ca")
 const INK := Color("2b2643")
 const GLASS := Color("304d67")
@@ -21,9 +24,9 @@ var seed_id: int
 var biome: int
 var style: int
 var mirror: float
-const EXTRA_NAMES := ["CALYPSO","CAFE","BONGO","SALSA","SUN","MARINA","SURF","RIO"]
-const GARAGES := ["RPM","TURBO","PISTON","DELTA","NITRO","AXEL","RADIAL","VELO"]
-const STONE := [Color("597087"),Color("96585b"),Color("468581"),Color("c08d71"),Color("77728b")]
+static var EXTRA_NAMES := PackedStringArray(["CALYPSO","CAFE","BONGO","SALSA","SUN","MARINA","SURF","RIO"])
+static var GARAGES := PackedStringArray(["RPM","TURBO","PISTON","DELTA","NITRO","AXEL","RADIAL","VELO"])
+static var STONE := PackedColorArray([Color("597087"),Color("96585b"),Color("468581"),Color("c08d71"),Color("77728b")])
 
 static func wash(base: Color,key: int) -> Color:
 	return Color.from_hsv(fposmod(base.h+((key/23)%11-5)*0.006,1.0),
@@ -324,7 +327,7 @@ func _store(kind: String,paint: Color,accent: Color) -> void:
 		else:
 			_box(0,2.85,5.08,11.8,0.37,1.3,stone,Vector2(0.96,0.67))
 			_box(0,2.71,5.76,11.8,0.115,0.13,Color(accent,0.13))
-	var brand: String = SIGNS[biome][(seed_id/11)%4] if seed_id%3 else EXTRA_NAMES[(seed_id/13)%8]
+	var brand: String = SIGNS[(biome-1)*4+(seed_id/11)%4] if seed_id%3 else EXTRA_NAMES[(seed_id/13)%8]
 	if garage: brand = GARAGES[(seed_id/11)%8]
 	var where := clampf(entrance*0.76,-2.04,2.04)
 	if style>=4 and floors==0:

@@ -15,6 +15,9 @@ static func sizes() -> Dictionary:
 	return result
 
 const FINISH := ["eb5340","4e92d0","f6cb4b","40c4a6","b391e7","ff8c5c","fff0ce","2a3450"]
+const ENAMEL := ["f64d44","fc844a","ffc135","e5ed67","8dce44","32ab69","14cdc1","5de8ff",
+	"1e81dc","425fc8","6651bc","a05ccf","df66be","fc5980","952941","6d442f",
+	"fff5dc","d5e0ed","7892af","46526c","272739","14244c","236058","bf854c"]
 const INK := Color("222337")
 const GLASS := Color("25425c")
 const CHROME := Color("e1e7dd")
@@ -31,6 +34,9 @@ func _init() -> void:
 	material.shader = preload("res://art/toon.gdshader")
 
 func paint(kind: String, index: int) -> Color:
+	if index>=64:
+		var id := (index-64)%64
+		return Color(ENAMEL[id-32]) if id>=32 and id<56 else paint(kind,id%32)
 	if index >= 16: return Color(FINISH[index%8])
 	if kind in ["patrol4","interceptor"]: return INK
 	if kind=="surf": return Color("f8a648")
@@ -57,6 +63,12 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 	var l: float = s[1]
 	var h: float = s[2]
 	var c := paint(kind,index)
+	var alloy := Color.TRANSPARENT
+	if index>=128: alloy = Color(FINISH[((index-128)/64)%8])
+	if kind=="formula":
+		preload("res://art/vortex.gd").build(m,c,alloy)
+		cache[key] = m.build(material)
+		return cache[key]
 	if kind=="metro" and single<0:
 		_coach(m,w,l,lost)
 		cache[key] = m.build(material)
@@ -70,7 +82,7 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 	var category: String = registry[kind].type
 	var style: int = registry[kind].get("style",0)
 	if registry[kind].has("body"):
-		Modern.build(m,kind,w,l,h,c,lost,single)
+		Modern.build(m,kind,w,l,h,c,lost,single,alloy)
 		cache[key] = m.build(material)
 		return cache[key]
 	var truck := category == "truck"
@@ -117,7 +129,7 @@ func model(kind: String, index: int, lost := 0, single := -1) -> ArrayMesh:
 			m.box(Vector3(x*0.34,belt*0.79,l*0.5),Vector3(0.45,0.21,0.08),Color(1,0.94,0.67,0.35))
 			m.box(Vector3(x*0.34,0.56,-l*0.5),Vector3(0.48,0.22,0.06),RED)
 			for axle in [-1,1]:
-				Modern._wheel(m,Vector3(x*0.459,tire,l*0.31*int(axle)),side,tire,CHROME if not sports else Color("dba560"))
+				Modern._wheel(m,Vector3(x*0.459,tire,l*0.31*int(axle)),side,tire,alloy if alloy.a>0 else (CHROME if not sports else Color("dba560")))
 			if kind == "garbage":
 				Modern._wheel(m,Vector3(x*0.459,tire,-l*0.17),side,tire,CHROME)
 		m.box(Vector3(0,0.54,l*0.5),Vector3(w*0.39,0.208,0.07),INK)
@@ -317,6 +329,7 @@ func _plane(m: Geometry) -> void:
 # Half spacing, height and longitudinal lens face, measured after
 # normalization. The bumpers, wing and rear spare are not lamp positions.
 const LIGHTS := {
+	"formula":[Vector3(0.60,0.22,2.553),Vector3(0.71,0.93,-2.523)],
 	"interceptor":[Vector3(0.61,0.58,1.888),Vector3(0.61,0.69,-2.045)],
 	"patrol4":[Vector3(0.75,0.84,2.219),Vector3(0.88,0.95,-2.389)],
 	"medic":[Vector3(0.79,1.14,3.11),Vector3(0.92,0.85,-3.018)],
@@ -391,9 +404,11 @@ func _offroad(m: Geometry,kind: String,c: Color,w: float,l: float,h: float) -> v
 		for side: float in [-1,1]:
 			var x := side*w
 			var p := Vector3(x*0.411,tire,z)
+			var start := m.points.size()
 			for tread in 12:
 				var rot := Basis(Vector3.RIGHT,tread*PI/6)
 				m.box(p+rot.y*tire*0.89,Vector3(w*0.176,tire*0.22,tire*0.47),INK,rot)
+			m.wheel(start,p,tire)
 			Modern._wheel(m,p+Vector3.RIGHT*side*(w*0.088-0.13),side,tire*0.858,CHROME)
 			m.beam(p,Vector3(x*0.24,belt*0.93,z*0.6),0.113,steel)
 			m.box(Vector3(x*0.34,2.03*tire,z),Vector3(w*0.14,0.13,l*0.29),c.darkened(0.16))
@@ -418,9 +433,11 @@ func _special(m: Geometry,kind: String,category: String,c: Color,w: float,l: flo
 			for axle in [-1,1]:
 				for side in ([0] if category=="bike" else [-1,1]):
 					var p := Vector3(w*0.42*side,r,l*0.31*axle)
+					var start := m.points.size()
 					for j in 4:
 						m.box(p,Vector3(r*0.78,2*r,r*0.77),INK,Basis(Vector3.RIGHT,j*PI/4))
 					m.box(p,Vector3(r*0.86,r,r),CHROME)
+					m.wheel(start,p,r)
 			for side: float in [-1,1]:
 				m.beam(Vector3(side*0.104,r,l*0.31),Vector3(side*0.104,1.04,l*0.211),0.065,CHROME)
 				m.box(Vector3(side*w*0.4,1.022,l*0.207),Vector3(0.175,0.089,0.106),INK)

@@ -9,6 +9,7 @@ var search := SpotLight3D.new()
 var spray := 0.0
 var cones: Array[MeshInstance3D] = []
 
+var tracks := preload("res://art/tread.gd").new()
 var markers := MultiMeshInstance3D.new()
 var leds := MultiMesh.new()
 var used := 0
@@ -30,6 +31,7 @@ func setup(game: Node) -> void:
 	markers.multimesh = leds
 	markers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	game.scene.add_child(markers)
+	game.scene.add_child(tracks)
 	game.scene.add_child(beacon)
 	beacon.omni_range = 10
 	game.scene.add_child(search)
@@ -102,7 +104,7 @@ func lamps(game: Node,t: float) -> void:
 		if d>1764 or car.wreck or car.flying or not car.visible: continue
 		# Keep the projected road light but never draw the exterior bulbs
 		# in front of the driver or a floating light bar inside the cab.
-		if game.view.active and car==game.riding: continue
+		if game.view.mode==1 and game.view.active and car==game.riding: continue
 		var spec: Dictionary = game.fleet.registry[car.kind]
 		var urgent: bool = car.kind in ["cruiser","swat"] or spec.get("beacon",false)
 		if urgent and not car.pilot.is_empty():
@@ -183,11 +185,6 @@ func update(game: Node,dt: float) -> void:
 		game.effects.puff(tail,Color("aeffff"),0.57)
 	elif game.regions.district(car.pos)==2:
 		game.effects.puff(tail,Color("8f6545"),0.42)
-	elif game.braking() or absf(car.velocity.cross(car.forward()))>3.4:
-		for side in [-1,1]:
-			var mark: Node3D = game.effects.particle(game.effects.cube(Color("393042")),tail+car.transform.basis.x*side*0.73,Vector3.ZERO,2.3,false,Vector3(0.22,0.01,1.8))
-			mark.position.y = game.ground(car.pos).y+0.14
-			mark.rotation.y = car.heading
 
 func draw(hud: Control,time: float) -> void:
 	if rain < 0.05: return

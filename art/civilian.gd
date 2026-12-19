@@ -3,12 +3,14 @@ extends "res://assets/characters/psx_creator/character.gd"
 const PALETTE := ["e96572","4cd4be","9d85cb","f4bd54","f7dfba","4e86bc","afebdc"]
 const DENIM := ["223452","3a5479","9a5849","e5c489"]
 var previous := -1.0
+var idle_phase := -1.0
 var crouch_blend := 0.0
 const HAIR := ["392734","743d2d","e7ab55","362539","663d2c","a84835"]
 const COMPLEXION := ["fff1d8","d29a79","a76e5e","ffcfae","916056","ffedde"]
 
 func configure(catalog: RefCounted,id: int,role: String,style := {}) -> void:
 	var police := role=="police"
+	if role=="cast": idle_phase = id*1.71
 	var woman := id%2==0 and not police
 	var sun := role=="beach"
 	var top: String = "36547a" if police else PALETTE[id%7]
@@ -50,6 +52,7 @@ func configure(catalog: RefCounted,id: int,role: String,style := {}) -> void:
 			if uniform or style.hair%2: pieces.append(["man_cap",pants if uniform else hair])
 			else: pieces.append(["man_hair_short",hair])
 			if id==24 or style.hair>1: pieces.append(["man_beard_moustache",hair])
+	if style.has("pieces"): pieces = style.pieces
 	dress({"body":"woman_1" if woman else "man_2","pieces":pieces})
 	# Bone hitboxes belong to the creator demo. Leonida owns hit resolution.
 	for attachment in skeleton.find_children("*","BoneAttachment3D",true,false):
@@ -181,6 +184,15 @@ func animate(direction: Vector2,speed: float,clock: float,action: String,aiming 
 		if crouch_blend>0: _crouch(smoothstep(0,1,crouch_blend))
 	else:
 		crouch_blend = 0.0
+	if idle_phase>=0 and action=="idle" and not aiming and not crouching:
+		# Gentle glances on the local head joint. Restore the authored pose
+		# before the next sample so paused frames never accumulate rotations.
+		var head := skeleton.find_bone("Head")
+		if head>=0:
+			var gaze := skeleton.get_bone_global_pose(head)
+			var angle := sin(clock*1.24+idle_phase)*0.14*smoothstep(-0.2,0.8,cos(clock*0.52+idle_phase))
+			gaze.basis = Basis(Vector3.UP,angle)*gaze.basis
+			_override_pose(head,gaze)
 	if aiming:
 		for side in ["Left","Right"]:
 			var arm := skeleton.find_bone(side+"Arm")

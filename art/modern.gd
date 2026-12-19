@@ -23,18 +23,20 @@ const SHAPE := {
 }
 
 static func _wheel(g: Geometry,p: Vector3,s: float,r: float,metal: Color) -> void:
+	var start := g.points.size()
 	var outer := p+Vector3.RIGHT*0.14*s
 	var inner := p-Vector3.RIGHT*0.14*s
 	for i in 12:
 		var a := Vector3(0,cos(i*TAU/12),sin(i*TAU/12)*s)*r
 		var b := Vector3(0,cos((i+1)*TAU/12),sin((i+1)*TAU/12)*s)*r
-		g.face(inner+a,inner+b,outer+b,outer+a,RUBBER)
+		g.face(inner+a,inner+b,outer+b,outer+a,Color("3b3948") if i==0 else RUBBER)
 		g.face(outer+a,outer+b,outer+b*0.66,outer+a*0.66,RUBBER)
-		g.face(outer+a*0.66,outer+b*0.66,outer+b*0.34,outer+a*0.34,metal if i%2 else Color("8193aa"))
+		g.face(outer+a*0.66,outer+b*0.66,outer+b*0.34,outer+a*0.34,metal if i%3==0 else Color("616779"))
 		g.face(outer,outer+a*0.34,outer+b*0.34,outer,GLASS)
 		g.face(inner,inner+b,inner+a,inner,RUBBER)
+	g.wheel(start,p,r)
 
-static func build(g: Geometry,id: String,w: float,l: float,h: float,c: Color,lost: int,single: int) -> void:
+static func build(g: Geometry,id: String,w: float,l: float,h: float,c: Color,lost: int,single: int,alloy := Color.TRANSPARENT) -> void:
 	var profile: Array = SHAPE[id]
 	var rear: float = profile[0]*l
 	var back: float = profile[1]*l
@@ -80,7 +82,7 @@ static func build(g: Geometry,id: String,w: float,l: float,h: float,c: Color,los
 		for side: float in [-1,1]:
 			var x := side*w*0.5
 			for axle: float in [-1,1]:
-				_wheel(g,Vector3(x*0.94,tire,l*0.307*axle),side,tire,Color("f3ba5e") if id=="pulse" else ALLOY)
+				_wheel(g,Vector3(x*0.94,tire,l*0.307*axle),side,tire,alloy if alloy.a>0 else (Color("f3ba5e") if id=="pulse" else ALLOY))
 			g.box(Vector3(x*0.97,tire,0),Vector3(0.095,0.124,l*0.425),trim)
 			g.box(Vector3(x*1.01,belt+0.05,windshield-0.21),Vector3(0.23,0.125,0.186),trim,Basis.IDENTITY,Vector2(0.77,0.75))
 			g.beam(Vector3(x*0.81,belt,windshield),Vector3(side*roof,h-0.05,front),0.092,c)
