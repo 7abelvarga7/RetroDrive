@@ -80,8 +80,17 @@ func integrate(c: RefCounted,dt: float) -> void:
 		else: rpm[i] *= exp(-dt*1.53)
 		angles[i] = fposmod(angles[i]+rpm[i]*dt,TAU)
 
-func on_ball(c: RefCounted,center: Vector3,r: float) -> bool:
+func on_ball(c: RefCounted,center: Vector3,r: float,origin := Vector3.INF,rot := Basis.IDENTITY) -> bool:
+	# The flat collision box stops the ball before the outer wheels reach
+	# its curved surface. Account for this gap at a centred underside hit,
+	# especially on long wheelbases and the smaller practice balls.
+	if origin==Vector3.INF:
+		origin = c.p
+		rot = c.frame
+	var local := rot.transposed()*(center-origin)
+	var centred: Vector3 = c.offset-Vector3.UP*(c.half.y+r)
 	for i in 4:
-		var hub: Vector3 = c.p+c.frame*(hubs[i]-Vector3.UP*c.half.y)
-		if hub.distance_to(center)>r+radii[i]+TRAVEL+0.065: return false
+		var hub: Vector3 = hubs[i]-Vector3.UP*c.half.y
+		var reach := maxf(r+radii[i]+TRAVEL,hub.distance_to(centred))+0.065
+		if hub.distance_squared_to(local)>reach*reach: return false
 	return true

@@ -554,15 +554,37 @@ func _pose(row: Dictionary) -> void:
 	row.car.velocity = f*row.speed
 	if row.car.dynamics: row.car.dynamics.seat(row.car,row.s,row.lane,0)
 
+# Search across the road before falling back behind a blocked pair. The
+# unwrapped distance can differ by whole laps even for adjacent cars.
+func _recover_pose(player: Dictionary) -> void:
+	var car: Car = player.car
+	var limit := route.width-maxf(1.1,car.radius+0.15)
+	var steps := ceili(limit*2.0)
+	var origin: float = player.s
+	for back in racers.size():
+		var s := origin-14.0*back
+		var side := route.side(s)
+		for index in 2*steps+1:
+			var lane := minf(limit,ceili(index*0.5)*0.5)*(-1 if index%2 else 1)
+			var clear := true
+			for rival in racers:
+				if not rival.id or rival.finish>0 or absf(gap(rival.s,s))>=7.0: continue
+				var breadth := maxf(2.11,car.radius+0.04+Car.Dynamics.extent(rival.car,side))
+				if absf(lane-rival.lane)<breadth+0.15:
+					clear = false
+					break
+			if clear:
+				player.s = s
+				player.lane = lane
+				return
+
 func recover() -> void:
 	resets += 1
 	ghost.valid = false
 	tracks.vehicle = 0
 	var player := racers[0]
 	player.speed = 0
-	player.lane = 0
-	for rival in racers:
-		if rival.id and absf(rival.s-player.s)<5: player.lane = 1.65 if rival.lane<0 else -1.65
+	_recover_pose(player)
 	player.car.steering_input = 0
 	player.car.slide_weight = 0
 	player.car.lock_angle = 0
@@ -693,7 +715,7 @@ func tick(g: Node,dt: float) -> void:
 				g.arcade.tour.stamp(g,g.arcade.Tour.GP+g.arcade.Tour.CLUB.find(choice))
 			if g.home.stage in [21,22,23] and route.city>=0 and standings().find(racers[0])<3:
 				g.arcade.tour.stamp(g,g.home.stage)
-			personal_best = record==0 or timer<record
+			personal_best = resets==0 and (record==0 or timer<record)
 			if personal_best:
 				record = timer
 				config.set_value("records",_record_key(),timer)

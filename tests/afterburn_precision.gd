@@ -143,7 +143,18 @@ func mechanics() -> void:
 	c.stick = Vector2.UP
 	step(c)
 	verify.call(c.flip==0 and c.v.z>=speed-0.05,"half flip cancel preserves momentum")
+	var climb := c.v.y
+	c.stick = Vector2.ZERO
+	step(c,12)
+	verify.call(is_equal_approx(c.v.y,climb-Profile.G*DT*12),"cancelled flip returns to ballistic flight")
 	c = Car.new()
+	c.spawn(Vector3.ZERO)
+	for pedal in [-1,1]:
+		# A landing can leave a tiny opposite velocity after projection.
+		c.gas = pedal
+		c.v = c.face()*(-0.0000001*pedal)
+		step(c)
+		verify.call(c.v.dot(c.face())*pedal>0.1,"drive immediately from near rest")
 	c.spawn(Vector3.ZERO)
 	c.v = Vector3.FORWARD*12
 	c.gas = 1
@@ -185,7 +196,34 @@ func mechanics() -> void:
 	b.p = Vector3(0,1.8,-2.61)
 	verify.call(b.touch(c,0)==0,"persistent touch has no new arcade impulse")
 
+func underside_contacts() -> void:
+	for body in 3:
+		for shore in [false,true]:
+			var c := Car.new(body)
+			var build := Car.Shore.INITIAL.duplicate()
+			build[Car.Shore.DRIVE] = int(shore)
+			c.install(build)
+			c.spawn(Vector3.ZERO)
+			c.grounded = false
+			c.air = 0.3
+			c.frame = Basis(Vector3.FORWARD,PI)
+			c.p.y = 10
+			c.snap_pose()
+			# The body travels sideways during a substep. Test the impact
+			# pose halfway through, not the pose at the end of the tick.
+			c.p.x += 0.36
+			for i in 5:
+				var b := Orb.new(i,Vector3.ZERO)
+				var at := c.prev.lerp(c.p,0.5)+c.frame*(c.offset-Vector3.UP*(c.half.y+b.radius))
+				for side in [0.0,0.6]:
+					c.reset_touch = false
+					c.dodge = 0
+					b.reset(at+c.frame.x*side,Vector3.ZERO)
+					b.touch(c,0,0.5)
+					verify.call(c.reset_touch==(side==0) and (c.dodge>0)==c.reset_touch,"underside contact body %d shore %s ball %d offset %.1f"%[body,shore,i,side])
+
 func run(check: Callable) -> void:
 	verify = check
 	targets()
 	mechanics()
+	underside_contacts()

@@ -58,6 +58,15 @@ func detach() -> void:
 func tracking(g: Node) -> bool:
 	return pinned>=0 and g.life.gps==Tour.destination(_site(Tour.ORDER[pinned]))
 
+func at_pin(g: Node) -> bool:
+	# The street navigator clears the route within five metres of arrival.
+	# Keep the event accessible at its gate even after the route disappears.
+	if pinned<0 or (g.life.gps.is_finite() and not tracking(g)): return false
+	return g.pos.distance_squared_to(Tour.destination(_site(Tour.ORDER[pinned])))<90*90
+
+func pin_title() -> String:
+	return t("WORLD TOUR","VILÁGTÚRA")+"   /   "+_name(Tour.ORDER[pinned])
+
 func open(g: Node,keep := false) -> void:
 	if active or g.race.active or g.arcade.active or g.atelier.active: return
 	var tour: Tour = g.arcade.tour
@@ -67,10 +76,12 @@ func open(g: Node,keep := false) -> void:
 		slot = tour.slot
 		pace = Save.number(g.arcade.config,"world","pace"+str(slot),3,1,7)
 		selection = tour.next_stop()
+		if tracking(g): g.life.gps = Vector2.INF
 		pinned = -1
+		if g.tour_drive.stop>=0: g.tour_drive.stop = selection
 	if not keep:
 		item = BOOK
-		book = tracking(g)
+		book = tracking(g) or at_pin(g)
 		selection = pinned if book else tour.next_stop()
 	active = true
 	g.scene.hide()
@@ -166,7 +177,10 @@ func _navigate(g: Node) -> void:
 	if bit==Tour.FINAL and not g.arcade.tour.unlocked(): return
 	pinned = selection
 	var id := _site(bit)
-	g.arcade.tour.pin = id if id<Tour.JETS else -1
+	# A street race and a rally can share a gate. Keep the book's exact
+	# event on the map and in the active car without moving the player.
+	if g.tour_drive.stop>=0: g.tour_drive.stop = selection
+	g.arcade.tour.pin = -1
 	if id<Tour.JETS: g.arcade.tour.select(id)
 	g.life.gps = Tour.destination(id)
 	_close(g)

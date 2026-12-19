@@ -1320,6 +1320,9 @@ func controller_checks(g: Game) -> void:
 	for step in 64: g._physics_process(1.0/60.0)
 	check(car.pos.x<tree.x-2 and absf(car.pos.y-tree.y-car.radius*0.74)<0.06 and car.velocity.length()<0.1,"off-centre impact cannot steer itself around a trunk")
 	g._connection_changed(6,false)
+	check(g.settings.active and not g.pad.active,"lost controller pauses street driving")
+	g.settings.handle(g,KEY_ESCAPE)
+	check(not g.settings.active,"resume street driving by keyboard")
 	if g.riding: g.leave()
 	g.pos = start
 	g.cars.erase(car)

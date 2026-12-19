@@ -198,10 +198,11 @@ func step(dt: float,width: float,depth: float,ceiling: float,one: Car = null,two
 			reflect(n,minf(field.w,0))
 			if owner==3 and speed>0:
 				v += n*(minf(8,speed*0.52) if kind==COMET else speed*0.28)
-			if n.y>0.85 and speed<1.6:
-				# Consume the tangential portion of a resting contact without
-				# repeatedly applying gravity or skipping a nearby car.
-				p += n*0.00001
+			# Leave more than one float32 position unit of clearance. If
+			# the ball starts exactly against the end wall, a later floor
+			# impact can otherwise select that same wall at t=0 forever.
+			if owner==2 and field.w<=0.00001:
+				p += n*0.00005
 		v = v.limit_length(Profile.MAX_BALL)
 		if start>=0.99999: break
 		if attempt==5: exhausted += 1
@@ -233,7 +234,7 @@ func touch(car: Car,id: int,t := 1.0) -> float:
 	var fresh := not (contacts & (1<<id))
 	contacts |= 1<<id
 	if fresh and not car.grounded and car.air>0.14 and car.flip<=0 and p.y>radius+0.35:
-		if local.y< -car.half.y and car.wheels.on_ball(car,p,radius):
+		if local.y< -car.half.y and car.wheels.on_ball(car,p,radius,origin,rot):
 			car.dodge = 1.25
 			car.release_charge = true
 			car.reset_touch = true

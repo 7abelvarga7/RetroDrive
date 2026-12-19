@@ -12,15 +12,20 @@ var device := -1
 var active := false
 var held := {}
 var muted := {}
-var returning := false
+var has_pedals := false
+
+func _release_zone(index: int) -> float:
+	if index in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]: return layout.PEDAL_DEAD
+	if index in [JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y]: return layout.LOOK_DEAD
+	return layout.STEER_DEAD
 
 func quarantine() -> void:
 	held.clear()
-	muted.clear()
-	for i in axes:
-		if absf(axes[i])>0.07: muted[i] = axes[i]
+	# A return through HQ can cross two menus before the next hardware
+	# event. Preserve any held input already waiting for a release.
+	for i: int in axes:
+		if absf(axes[i])>_release_zone(i): muted[i] = axes[i]
 	axes.clear()
-	returning = not muted.is_empty()
 	grace = 0
 	repeat_key = KEY_NONE
 
@@ -41,6 +46,7 @@ func reset(g: Node,switching := false) -> void:
 	wheel = false
 	active = false
 	device = -1
+	has_pedals = false
 	held.clear()
 	if not switching:
 		sampled.clear()
@@ -48,7 +54,6 @@ func reset(g: Node,switching := false) -> void:
 	grace = 0
 	raw_axes.clear()
 	muted.clear()
-	returning = false
 	axes.clear()
 	block_rt = false
 	repeat_key = KEY_NONE
@@ -73,10 +78,14 @@ func movement(driving: bool) -> Vector2:
 	if driving:
 		var brake := trigger(false)
 		var pedal := brake-trigger(true)
-		# Vertical stick travel and RB also work on digital-only pads.
+		# On the Nova, coasting through a turn must never engage reverse
+		# just because the thumb moved diagonally. Keep the vertical fallback
+		# for unrecognised pads until they actually report a pedal.
+		var steer: float = axes.get(JOY_AXIS_LEFT_X,0.0)
+		v.x = signf(steer)*clampf((absf(steer)-layout.STEER_DEAD)/(1.0-layout.STEER_DEAD),0,1)
 		if button(JOY_BUTTON_RIGHT_SHOULDER): pedal = -1
 		if brake>0: pedal = brake
-		if absf(pedal)>0.001 or absf(v.y)<0.32: v.y = pedal
+		if has_pedals or absf(pedal)>0.001 or absf(v.y)<0.32: v.y = pedal
 	return v
 
 func pointer(g: Node) -> Vector2:
@@ -110,6 +119,10 @@ func handle(g: Node,event: InputEvent) -> void:
 		var dead := layout.PEDAL_DEAD if id in [4,5] else (layout.LOOK_DEAD if id in [2,3] else ZONE)
 		if id==JOY_AXIS_LEFT_X and g.riding: dead = layout.STEER_DEAD
 		if absf(value)<=dead and (not active or event.device!=device): return
+	elif event.pressed and sampled.get(Vector2i(event.device,id),false):
+		# A press observed by polling may also arrive as a queued event,
+		# even after the first press has opened or closed a menu.
+		return
 	elif not event.pressed and event.device!=device:
 		sampled.erase(Vector2i(event.device,id))
 		return
@@ -124,6 +137,7 @@ func handle(g: Node,event: InputEvent) -> void:
 		if active and motion and (not held.is_empty() or stick().length()>0.15 or trigger(true)>0.1): return
 		reset(g,true)
 		layout.connect_pad(event.device)
+		has_pedals = not layout.bindings.is_empty() or "NOVA LITE" in layout.product or "XBOX" in layout.product
 	device = event.device
 	active = true
 	if motion:
@@ -137,33 +151,37 @@ func handle(g: Node,event: InputEvent) -> void:
 		if not motion and event.pressed and id==JOY_BUTTON_START: layout.cancel()
 		else: layout.capture(device,motion,id,value,raw_axes)
 		if not layout.configuring():
+			if not layout.bindings.is_empty(): has_pedals = true
 			held.clear()
 			axes.clear()
+			muted.clear()
+			raw_axes.clear()
 		return
 	if motion:
 		var mapped := {}
 		layout.motion(id,value,mapped)
 		for index: int in mapped:
 			var amount: float = mapped[index]
+			if index in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT] and amount>layout.PEDAL_DEAD:
+				has_pedals = true
 			if muted.has(index):
-				if absf(amount)<=0.07 or amount*muted[index]<0: muted.erase(index)
+				if absf(amount)<=_release_zone(index) or amount*muted[index]<0: muted.erase(index)
 				else:
 					muted[index] = amount
 					amount = 0
 			axes[index] = amount
-		returning = not muted.is_empty()
 		if g.arcade.active and absf(value)>0.26: g.arcade.pad_hints = true
 		if g.arcade.state==g.arcade.PLAY and not g.arcade.training.playing:
 			g.arcade.controls.motion(g.arcade.tick_index,id,value)
 		if axes.get(JOY_AXIS_TRIGGER_RIGHT,0.0)<=0.07: block_rt = false
 		return
-	id = layout.logical_button(id,axes,event.pressed)
+	var pedals := {}
+	id = layout.logical_button(id,pedals,event.pressed)
 	if id<0:
-		# A learned digital trigger also owns any quarantined analogue sample.
-		for index in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]:
-			if axes.has(index): muted.erase(index)
-		returning = not muted.is_empty()
-	if id<0:
+		for index: int in pedals:
+			has_pedals = true
+			axes[index] = pedals[index]
+			muted.erase(index)
 		if axes.get(JOY_AXIS_TRIGGER_RIGHT,0.0)<=0.07: block_rt = false
 		return
 	if not event.pressed:
@@ -337,7 +355,8 @@ func tick(g: Node,dt: float) -> void:
 	if not active or layout.configuring(): return
 	# Briefly debounce a held trigger on entry. On foot keep the release
 	# requirement so exiting a car cannot trigger an unintended action.
-	if (g.riding or g.arcade.active) and (block_rt or returning) and not (_menu(g) or g.hud.map.large or g.missions.message!=""):
+	var waiting_pedal := block_rt or muted.has(JOY_AXIS_TRIGGER_LEFT) or muted.has(JOY_AXIS_TRIGGER_RIGHT)
+	if waiting_pedal and (g.riding or g.arcade.active) and not (_menu(g) or g.hud.map.large or g.missions.message!=""):
 		grace += dt
 		if grace>=0.18:
 			block_rt = false
@@ -347,7 +366,6 @@ func tick(g: Node,dt: float) -> void:
 				if muted.has(i):
 					axes[i] = muted[i]
 					muted.erase(i)
-			returning = not muted.is_empty()
 	else: grace = 0
 	var v := stick()
 	if g.arcade.active and g.arcade.controls.waiting: return

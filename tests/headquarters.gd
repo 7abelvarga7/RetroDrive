@@ -114,9 +114,17 @@ func verify() -> void:
 	h._select(2)
 	key(KEY_M)
 	check(not h.active and g.life.gps==Tour.destination(1),"GPS")
+	check(h.tracking(g) and not a.tour.pinned(g),"street race pin is independent of Jet Rally")
+	g.hud.map.resize_map(true)
+	await render("WORLD TOUR   /   LENTO LIGHTS")
+	g.hud.map.resize_map(false)
+	g.pos = g.life.gps
+	g.life.gps = Vector2.INF
+	check(h.at_pin(g),"arrival keeps the event available")
 	tap(JOY_BUTTON_START)
 	tap(JOY_BUTTON_RIGHT_STICK)
 	check(h.active and h.book and h.selection==2,"return to pinned event")
+	g.pos = old
 	var before: Variant = r.config.get_value("streets","0",[])
 	for id in [21,22,23,15,16,17]:
 		h._select(Tour.ORDER.find(id))
@@ -174,6 +182,16 @@ func verify() -> void:
 	check(h.active and not h.confirm,"cancel exit")
 	key(KEY_ESCAPE)
 	check(not h.active and g.scene.visible and g.pos==old and not a.active and not r.active,"back to street")
+	g.tour_drive.travel(g,0)
+	var parked := g.pos
+	key(KEY_F12)
+	h._select(2)
+	key(KEY_M)
+	check(g.tour_drive.stop==2 and g.pos==parked and h.tracking(g),"GPS retargets the active tour car without teleporting")
+	key(KEY_F5)
+	key(KEY_ENTER)
+	check(h.stage==21 and r.state==r.GRID,"shared gate starts pinned street race")
+	key(KEY_ESCAPE)
 	check(font.overflow.is_empty(),"text overflow "+str(font.overflow).left(200))
 	g.free()
 	print("World Tour: ",checks," checks, ",failed," failed")

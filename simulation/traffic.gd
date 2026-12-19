@@ -230,10 +230,11 @@ static func _begin_pass(car: Car,obstacle: Car,cars: Array[Car],island: Node) ->
 
 # At a bend, a car beside the next lane may lie straight ahead of the
 # current heading. Follow the scripted curve when deciding whether to brake.
-static func _in_lane(car: Car,point: Vector2) -> bool:
+static func _in_lane(car: Car,point: Vector2,loop: bool) -> bool:
 	var a := car.pos
-	for i in range(car.cursor,mini(car.cursor+10,car.path.size())):
-		var b := car.path[i]
+	var count := car.path.size() if loop else car.path.size()-car.cursor
+	for i in mini(10,count):
+		var b := car.path[(car.cursor+i)%car.path.size()]
 		if Geometry2D.get_closest_point_to_segment(point,a,b).distance_squared_to(point)<1.95*1.95:
 			return true
 		if b.distance_squared_to(car.pos)>144: break
@@ -277,7 +278,7 @@ static func steer(car: Car, dt: float, cars: Array[Car], target_speed: float, lo
 			if time>0.0 and (d+closing*time).length_squared() < 13 and car.get_instance_id() > other.get_instance_id():
 				target_speed = 0
 		if not ambient:
-			if range_ahead>0 and absf(d.cross(f))<1.95 and _in_lane(car,other.pos):
+			if range_ahead>0 and absf(d.cross(f))<1.95 and _in_lane(car,other.pos,loop):
 				target_speed = minf(target_speed,maxf(0,(range_ahead-5.4)*2.1))
 		elif range_ahead>0 and absf(d.cross(f))<car.radius+other.radius+0.18+other.half_axis*absf(f.cross(other.forward())):
 			var parked := other.wreck or other.pilot.is_empty()
@@ -531,6 +532,7 @@ func _walk(game: Node,npc: Dictionary,dt: float) -> void:
 	if sprite.visible and npc.down <= 0:
 		for car in near_cars(npc.pos):
 			if game.family:
+				if not car.visible or absf(car.position.y-sprite.position.y)>1.6: continue
 				var axis := car.forward()
 				var delta: Vector2 = npc.pos-car.pos
 				var along := delta.dot(axis)
@@ -595,6 +597,8 @@ func _walk(game: Node,npc: Dictionary,dt: float) -> void:
 			speed = 0
 		else:
 			npc.crossing = true
+			# A horn greeting can turn the head, but must not steer the walk.
+			dir = npc.pos.direction_to(npc.next)
 			speed = maxf(speed,2.45)
 		action = ""
 	if sprite.visible: sprite.set_meta("gesture",action)

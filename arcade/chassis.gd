@@ -223,7 +223,7 @@ func _road(dt: float) -> void:
 	var pedal := 1.0 if boosting else gas
 	if absf(pedal)<0.01:
 		v -= front*clampf(along,-Profile.COAST*dt,Profile.COAST*dt)
-	elif pedal*along<0:
+	elif pedal*along<0 and not is_zero_approx(along):
 		v -= front*signf(along)*minf(speed,Profile.BRAKE*dt)
 	else:
 		var amount := absf(pedal)*Profile.drive(speed)*dt
@@ -261,7 +261,11 @@ func _aerial(dt: float) -> void:
 		if axis.x*stick.y< -0.5 and flip<=FLIP_TIME-0.041:
 			axis.x = 0
 			spin.x = 0
-			if absf(axis.z)<0.05: flip = 0
+			if absf(axis.z)<0.05:
+				# A cancelled pitch flip must also release its vertical
+				# damping, or the car hangs until the original flip ends.
+				flip = 0
+				dodge_ticks = 0
 		if flip>0:
 			var step := minf(dt,flip)
 			var angle := TAU*step/FLIP_TIME

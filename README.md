@@ -4,7 +4,7 @@ A single-player driving sandbox with five original districts and ten new regions
 
 Open `project.godot` in Godot 4.3 or later and press **F5**, or run `godot --headless --path . --editor --import` once before `godot --path .` from the project root. The Windows export is a standalone x64 executable with the game data embedded. The Compatibility renderer keeps the overhead view and HUD on a 640 × 360 grid. First-person and chase views render at 1280 × 720, or 1920 × 1080 on full HD screens, with multisampling and softer distant outlines. The game starts fullscreen. F11 toggles windowed mode even in menus. The picture fills the available area with nearest-neighbor scaling, including exact 3× scaling at 1920 × 1080. Other aspect ratios stretch to fit.
 
-In cars, use the left stick for steering and RT / LT for acceleration and brake or reverse. If a controller lacks analog triggers, pushing the left stick up or down also drives. RB offers digital acceleration. Ease the throttle to reduce acceleration. Hold the opposite trigger to brake to a stop and continue in reverse. The Shore chase view pulls back and widens at speed. Precision follows part of the slip angle during a drift. Look around with the right stick.
+In cars, use the left stick for steering and RT / LT for acceleration and brake or reverse. On unmapped controllers, the vertical left stick can drive until a pedal is detected. Disconnecting the active controller or switching windows while driving pauses the car, including during street laps and Tour Drive. RB offers digital acceleration. Ease the throttle to reduce acceleration. Hold the opposite trigger to brake to a stop and continue in reverse. The Shore chase view pulls back and widens at speed. Precision follows part of the slip angle during a drift. Look around with the right stick.
 
 Set a waypoint on the map for upcoming turns, distance to the junction, arrival and wrong-way guidance. The highlighted route advances along your road and recalculates after a diversion. Boats and aircraft use direct distances.
 
@@ -63,7 +63,7 @@ In **Afterburn**, highlight **The Hangar** or **Tideline Duel** and use **T / St
 | Comet | The smallest and fastest. Banks sharply off the side walls. |
 | Orbit | Lower gravity and longer aerial carries. |
 
-Use **Tab / Y** for ball camera in an arena. Approach straight for a centred hit and move the contact toward a corner to cut across the ball. Mint dots show the likely outgoing shot if you hold your inputs. The gold dot ends the preview. The prediction stops at walls and cannot anticipate another player, a new dodge or a change of steering. Toggle **Shot Guide** in **Afterburn → Pit Setup**. Run `godot --headless --path . -s tests/drive.gd` to check all five shots and the street-to-event transitions.
+Use **Tab / Y** for ball camera in an arena. Approach straight for a centred hit and move the contact toward a corner to cut across the ball. Mint dots show the likely outgoing shot if you hold your inputs. The gold dot ends the preview. The preview includes wall and floor rebounds and stops near bumpers. It assumes the ball travels freely after the strike, without another player or a second hit. Toggle **Shot Guide** in **Afterburn → Pit Setup**. Run `godot --headless --path . -s tests/drive.gd` to check all five shots and the street-to-event transitions.
 
 ## Jet Rally
 

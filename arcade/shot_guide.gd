@@ -51,10 +51,15 @@ func _copy(c: Car,at: Vector3) -> void:
 func project(c: Car,b: Orb,width: float,depth: float,roof: float,at: Vector3) -> void:
 	path.clear()
 	contact_tick = -1
+	strike = Vector3.ZERO
 	if not b or not b.live or b.contacts & 1 or c.buffer>0: return
 	var delta := b.p-at
 	var closing := (c.v-b.v).dot(delta.normalized())
-	if closing<0.7 or delta.length()>minf(24,5+closing*TICKS*DT): return
+	# A stationary car can still reach a nearby ball under throttle.
+	var powered := absf(c.gas)>0.01 or c.boost or c.boosting
+	if closing<0.7 and not powered: return
+	var reach := 5.0+closing*TICKS*DT+(5.6 if powered else 0.0)
+	if delta.length()>minf(24,reach): return
 	_copy(c,at)
 	if b.kind!=sample.kind: sample = Orb.new(b.kind,b.p)
 	sample.reset(b.p,b.v)
@@ -69,14 +74,14 @@ func project(c: Car,b: Orb,width: float,depth: float,roof: float,at: Vector3) ->
 		contact_tick = i+1
 		strike = sample.v
 		if strike.length()<3: return
-		var gap := clampf(1.45/strike.length(),0.022,0.083)
-		for j in 10:
-			var t := gap*(j+2)
-			var pos: Vector3 = sample.p+strike*t*(1-0.01528*t)+Vector3.DOWN*0.5*Orb.GRAVITY[b.kind]*t*t
-			if pos.y<b.radius-0.03 and strike.y>1: break
-			pos.y = maxf(pos.y,b.radius)
-			if absf(pos.z)>depth or Car.Surface.sample(pos,width,roof).w<b.radius-0.01: break
-			path.append(pos)
+		# Follow the live fixed-step path through rolling, spin and bank
+		# rebounds. Stop where an unsimulated fixture could change it.
+		var stride := clampi(roundi(1.45/(strike.length()*DT)),3,10)
+		for j in range(1,11*stride+1):
+			if b.world and b.world.near_fixture(sample.p): return
+			sample.step(DT,width,depth,roof)
+			if sample.goals and absf(sample.p.z)>=depth+sample.radius: return
+			if j>=2*stride and j%stride==0: path.append(sample.p)
 		return
 
 func draw(h: Control,cam: Camera3D,origin: Vector3) -> void:

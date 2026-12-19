@@ -359,7 +359,8 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ONE*2,size-Vector2.ONE*4),Color("ffecc5"),false,2)
 	if large and atlas:
 		var labels: Array[Rect2] = [Rect2(player-Vector2(7,7),Vector2(14,14)),Rect2(5,280,54,23)]
-		if stops.find_key(game.life.gps)!=null: labels.append(Rect2(110,280,338,20))
+		if game.home.tracking(game) or game.arcade.tour.pinned(game) or stops.find_key(game.life.gps)!=null:
+			labels.append(Rect2(110,280,338,20))
 		for hub: Vector2 in Terrain.Heartland.HUB:
 			labels.append(Rect2(local(hub)-Vector2(5,5),Vector2(11,11)))
 		for i in Terrain.Heartland.HUB.size():
@@ -388,7 +389,10 @@ func _draw() -> void:
 			game.hud.font.text(self,local(landmark[1]),landmark[0],Color.WHITE,1,true,true)
 	if large:
 		var stop: Variant = stops.find_key(game.life.gps)
-		if game.arcade.tour.pinned(game):
+		if game.home.tracking(game):
+			draw_rect(Rect2(111,281,336,18),INK)
+			game.hud.font.text(self,Vector2(279,286),game.home.pin_title(),GOLD,1,true)
+		elif game.arcade.tour.pinned(game):
 			draw_rect(Rect2(111,281,336,18),INK)
 			var event: String = game.arcade.tour.TITLES[game.arcade.tour.index]
 			game.hud.font.text(self,Vector2(279,286),"JET RALLY   /   "+event,GOLD,1,true)

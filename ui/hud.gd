@@ -81,6 +81,7 @@ func _draw() -> void:
 		if not game.family:
 			font.text(self,Vector2(320,342),game.objective(),CREAM,1,true)
 		return
+	if game.family and game.life.gps.is_finite(): _navigator()
 	if game.tour_drive.driving(game):
 		game.hot.draw(self)
 		game.tour_drive.draw(self)
@@ -96,8 +97,8 @@ func _draw() -> void:
 		font.text(self,Vector2(16,251),region,GOLD if park<0 else Color("72ebd1"))
 	game.hot.draw(self)
 	var rally: RefCounted = game.arcade.tour
-	if game.home.tracking(game) and game.pos.distance_squared_to(game.life.gps)<90*90:
-		var title: String = game.home._name(rally.ORDER[game.home.pinned])+"   /   "+("START + R3" if game.pad.active else "F12")+"   WORLD TOUR"
+	if game.home.at_pin(game):
+		var title: String = game.home._name(rally.ORDER[game.home.pinned])+"   /   "+("START + R3" if game.pad.active else "F12")+game.home.t("   WORLD TOUR","   VILÁGTÚRA")
 		panel(Rect2(10,226,title.length()*6+12,16),INK)
 		font.text(self,Vector2(16,231),title,GOLD)
 	elif rally.pinned(game) and game.pos.distance_squared_to(game.life.gps)<55*55:
@@ -191,9 +192,11 @@ func _navigator() -> void:
 		if distance<25: tint = GOLD
 	elif map.directions.size()<2: caption = "ÚTVONAL NINCS" if hu else "NO ROAD ROUTE"
 	else: caption = "CÉL" if hu else "DESTINATION"
-	panel(Rect2(11,216,127,30),Color("19182dee"))
-	draw_rect(Rect2(11,216,3,30),tint)
-	var center := Vector2(32,231)
+	# Keep route guidance above the lap timer and event prompts.
+	var y := 169 if game.family or game.home.at_pin(game) or game.arcade.tour.pinned(game) else 216
+	panel(Rect2(11,y,127,30),Color("19182dee"))
+	draw_rect(Rect2(11,y,3,30),tint)
+	var center := Vector2(32,y+15)
 	if total<8: draw_circle(center,7,tint,false,3)
 	else:
 		var head := Vector2.UP.rotated(aim)
@@ -202,9 +205,9 @@ func _navigator() -> void:
 		draw_line(start+Vector2.DOWN*7,start,tint,3)
 		draw_line(start,end,tint,3)
 		draw_colored_polygon(PackedVector2Array([end+head*5,end+head.orthogonal()*5-head*2,end-head.orthogonal()*5-head*2]),tint)
-	font.text(self,Vector2(50,221),caption,tint)
-	font.text(self,Vector2(50,234),nav.distance(distance),CREAM)
-	if not map.direct and nav.next>=0 and not wrong and total>8:
+	font.text(self,Vector2(50,y+5),caption,tint)
+	font.text(self,Vector2(50,y+18),nav.distance(distance),CREAM)
+	if not game.family and not map.direct and nav.next>=0 and not wrong and total>8:
 		font.text(self,Vector2(104,336),"GPS  "+nav.distance(total),Color("7bfbe1"),1,false,true)
 
 func status() -> void:

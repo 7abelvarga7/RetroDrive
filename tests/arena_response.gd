@@ -13,6 +13,7 @@ func verify(t: SceneTree,g: Node) -> void:
 	_migration(t)
 	_dynamics(t)
 	_field(t)
+	_rebounds(t)
 	var a: RefCounted = g.arcade
 	var cfg: String = a.config.encode_to_text()
 	t.tap(JOY_BUTTON_A)
@@ -152,3 +153,27 @@ func _dynamics(t: SceneTree) -> void:
 	var falling := c.v.y
 	c.step(DT,180,180,80)
 	t.check(absf(c.v.y-(falling*0.65-Car.GRAVITY*DT))<0.001,"dodge damping after 150 ms")
+
+func _rebounds(t: SceneTree) -> void:
+	var guide := preload("res://arcade/shot_guide.gd").new()
+	for kind in Orb.NAMES.size():
+		var b := Orb.new(kind,Vector3.ZERO)
+		b.reset(Vector3(0,b.radius+0.0007,96-b.radius),Vector3.FORWARD*29)
+		b.step(DT,80,96,42)
+		t.check(b.exhausted==0 and b.p.z<b.prev.z-0.2,"release from floor and wall "+Orb.NAMES[kind])
+		b.reset(Vector3(0,0,-91))
+		var c := Car.new()
+		c.spawn(Vector3(0,0,-86))
+		c.gas = 1
+		c.boost = true
+		guide.project(c,b,80,96,42,c.p)
+		t.check(guide.contact_tick>0 and guide.path.size()==10,"preview from rest "+Orb.NAMES[kind])
+		if guide.path.size()!=10: continue
+		for i in guide.contact_tick:
+			c.step(DT,80,96,42)
+			b.step(DT,80,96,42,c)
+		t.check(b.last==0 and b.v.distance_to(guide.strike)<0.001,"launch prediction "+Orb.NAMES[kind])
+		# Let the ball travel freely after the first strike.
+		var stride := clampi(roundi(1.45/(b.v.length()*DT)),3,10)
+		for j in 11*stride: b.step(DT,80,96,42)
+		t.check(b.v.z>0 and b.p.distance_to(guide.path[-1])<0.001,"predicted rebound "+Orb.NAMES[kind])

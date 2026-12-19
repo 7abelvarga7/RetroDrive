@@ -370,12 +370,23 @@ func objective() -> String:
 	if campaign.available(self): return "P   CAMPAIGN   /   RESUME STORY"
 	return missions.objective()
 
+func _pause_for_input_loss() -> void:
+	pad.layout.cancel()
+	pad.reset(self)
+	arcade.pause_game()
+	race.pause(self)
+	# Tour Drive and street laps run in the world, outside both event state machines.
+	if not is_node_ready() or not riding or not outcome.is_empty(): return
+	if home.active or race.active or arcade.active or atelier.active or motor_pool.shop: return
+	if settings.active or settings.running or hud.map.large or life.phone or campaign.planning or sandbox.menu: return
+	if not missions.message.is_empty() or (story and story.choosing): return
+	guard_street_input()
+	settings.selection = 0
+	settings.handle(self,KEY_ESCAPE)
+	view.release()
+
 func _connection_changed(id: int,connected: bool) -> void:
-	if not connected and pad.device==id:
-		arcade.pause_game()
-		race.pause(self)
-		pad.layout.cancel()
-		pad.reset(self)
+	if not connected and pad.device==id: _pause_for_input_loss()
 
 func _input(event: InputEvent) -> void:
 	if settings.running: return
@@ -1072,10 +1083,7 @@ func _collisions() -> void:
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pad:
-		pad.layout.cancel()
-		pad.reset(self)
-		if arcade: arcade.pause_game()
-		if race: race.pause(self)
+		_pause_for_input_loss()
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and not arcade.active and not race.site and story and progress.enabled and outcome.is_empty():
 		story.save()
 

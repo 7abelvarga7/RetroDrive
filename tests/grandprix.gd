@@ -187,6 +187,26 @@ func verify(t: SceneTree,full_laps := false) -> void:
 		r._preview()
 		t.tap(g,JOY_BUTTON_A)
 		t.check(r.state==r.GRID and g.island.visible and g.stream.visible,"street race uses real map")
+		if city==0:
+			r.state = r.RUN
+			var player := r.racers[0]
+			player.s = r.route.total-0.1
+			for rival in r.racers:
+				if not rival.id: continue
+				rival.s = -0.1 if rival.id<=2 else 100.0
+				rival.lane = -1.4 if rival.id%2 else 1.4
+				r._pose(rival)
+			r.recover()
+			t.check(player.s<r.route.total-7 and player.lane==0,"recovery drops behind a blocked pair across laps")
+			r.racers[2].finish = 1.0
+			player.s = r.route.total-0.1
+			r.recover()
+			t.check(player.s==r.route.total-0.1 and player.lane>0.8 and player.lane<r.route.width-1,"recovery passes a lapped rival in the free lane")
+			player.speed = 16.0
+			r._pose(player)
+			r.tick(g,0.04)
+			t.check(r.state==r.FINISH and not r.personal_best and r.record==0,"recovered run finishes without replacing clean records")
+			r._grid(g)
 		t.tap(g,JOY_BUTTON_START)
 		t.tap(g,JOY_BUTTON_X)
 	preload("res://tests/circuit_builder.gd").new().verify(t,g)

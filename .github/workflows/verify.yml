@@ -29,6 +29,10 @@ jobs:
           timeout 120 godot --headless --path . -s tests/run.gd 2>&1 | tee .godot/suite.log
           timeout 45 godot --headless --path . -s tests/arcade.gd 2>&1 | tee .godot/afterburn.log
           timeout 90 godot --headless --path . -s tests/rush.gd 2>&1 | tee .godot/rush.log
+          for suite in drive headquarters crosswalk; do
+            timeout 120 godot --headless --path . -s "tests/$suite.gd" 2>&1 | tee ".godot/$suite.log"
+            if grep -E 'ERROR|WARNING' ".godot/$suite.log"; then exit 1; fi
+          done
           if grep -E 'ERROR|WARNING' .godot/start.log .godot/suite.log .godot/afterburn.log .godot/rush.log; then exit 1; fi
       - name: Run full-distance Grand Prix checks
         shell: bash

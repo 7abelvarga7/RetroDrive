@@ -110,6 +110,17 @@ func verify() -> void:
 	if not d.ready(g):
 		quit(1)
 		return
+	axis(JOY_AXIS_TRIGGER_RIGHT,1)
+	g._connection_changed(7,false)
+	check(d.ready(g),"secondary pad disconnect leaves driving active")
+	g._connection_changed(6,false)
+	var parked := g.pos
+	for i in 12: g._physics_process(1.0/60)
+	check(g.settings.active and g.pos==parked and not g.pad.active,"primary pad disconnect pauses Tour Drive")
+	g._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(g.settings.active,"focus loss cannot unpause a disconnected driver")
+	key(KEY_ESCAPE)
+	check(d.ready(g),"resume from input loss")
 	var before := g.pos
 	axis(JOY_AXIS_TRIGGER_RIGHT,1)
 	button(JOY_BUTTON_B)
