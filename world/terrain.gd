@@ -3,7 +3,9 @@ extends RefCounted
 # Only the active cells contain triangles. A vertex always belongs to the world grid.
 const Geometry := preload("res://art/geometry.gd")
 const HALF := Vector2(4096,3072)
-const LIMIT := HALF-Vector2(48,48)
+const Heartland := preload("res://world/heartland.gd")
+const LIMIT := Heartland.HALF-Vector2(48,48)
+static var frontier := Heartland.new()
 const SIZE := Vector2i(2048,1536)
 const SEA := -0.23
 const STEP := 4
@@ -175,12 +177,6 @@ static func _cartography() -> void:
 				elif shore.get_pixelv(q).r<0.82: color = Color("edc588")
 				else: continue
 			chart.fill_rect(Rect2i(q-Vector2i.ONE,Vector2i.ONE*4),color)
-	for width_px in [5,3]:
-		for path: PackedVector2Array in routes:
-			for p: Vector2 in path:
-				var q := Vector2i(((p+HALF)/STEP).round())
-				chart.fill_rect(Rect2i(q-Vector2i.ONE*(width_px/2),Vector2i.ONE*width_px),Color("59516a") if width_px==5 else Color("f8dfad"))
-
 static func _blur(img: Image,factor: int) -> void:
 	img.resize(SIZE.x/factor,SIZE.y/factor,Image.INTERPOLATE_TRILINEAR)
 	img.resize(SIZE.x,SIZE.y,Image.INTERPOLATE_BILINEAR)
@@ -225,6 +221,8 @@ static func _fill(points: PackedVector2Array,id: int) -> void:
 
 static func road_distance(p: Vector2,omit_route := -1,segment := 0) -> float:
 	var best := 225.0
+	if maxf(absf(p.x),absf(p.y))>2440:
+		best = minf(best,frontier.contact(p).x**2)
 	var key := Vector2i((p/32).floor())
 	if nearby.has(key):
 		for row: Array in nearby[key]:
@@ -270,6 +268,8 @@ static func _grade_hills() -> void:
 
 static func _vertex(q: Vector2i) -> float:
 	var id := zones.get_pixelv(q).r8
+	var pos := Vector2(q*STEP)-HALF
+	if maxf(absf(pos.x),absf(pos.y))>2440 and shore.get_pixelv(q).r>0.67 and frontier.contact(pos).x<14: return 0
 	# Interpolate a continuous waterline, instead of alternating triangles of
 	# constant sea floor and constant beach at the four-metre mask resolution.
 	var cover := shore.get_pixelv(q).r
@@ -308,6 +308,7 @@ static func _raw_height(q: Vector2i,id: int) -> float:
 	return grade*lerpf(minf(level,3.2),level,pass_height*grade*grade)
 
 static func sample(p: Vector2) -> float:
+	if Heartland.outside(p): return frontier.sample(p)
 	if absf(p.x)>HALF.x-8 or absf(p.y)>HALF.y-8: return SEA*2
 	if absf(p.x)<270 and p.y>-176 and p.y<215: return SEA*2
 	var uv := (p+HALF)/STEP
@@ -322,6 +323,7 @@ static func height(p: Vector2) -> float:
 	return maxf(0,sample(p))
 
 static func deck(p: Vector2) -> float:
+	if Heartland.outside(p): return frontier.contact(p).y
 	if absf(p.x)>=HALF.x-8 or absf(p.y)>=HALF.y-8: return 0.0
 	var uv := (p+HALF)/STEP
 	var q := Vector2i(uv)
@@ -356,6 +358,12 @@ static func floor_level(p: Vector2,tires := false) -> float:
 	if absf(p.x)<164 and p.y>89 and p.y<99:
 		var walk := promenade(p)
 		if walk>0: return walk+clearance
+	if maxf(absf(p.x),absf(p.y))>2440:
+		var edge := frontier.contact(p)
+		if edge.x<7.2: return edge.y+(0.109 if tires else 0.065)
+		if Heartland.outside(p):
+			if Heartland.venue(p)>=0: return 1.0+clearance
+			return height(p)+clearance
 	var base := height(p)+clearance
 	var key := Vector2i((p/32).floor())
 	if not nearby.has(key): return base
@@ -381,6 +389,7 @@ static func dry(p: Vector2) -> bool:
 	return sample(p)>=SEA
 
 static func bake(key: Vector2i,geo: Geometry,poses: Array,streets: RefCounted = null) -> void:
+	frontier.bake(key,geo,poses)
 	var origin := key*32+SIZE/2
 	if origin.x<0 or origin.y<0 or origin.x+32>=SIZE.x or origin.y+32>=SIZE.y: return
 	# No land or roads are needed in cells wholly inside the original town.

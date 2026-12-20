@@ -1,14 +1,18 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled, ambient_light_disabled;
-uniform sampler2D foliage : source_color, filter_nearest, repeat_disable;
+uniform sampler2D foliage : source_color, filter_nearest_mipmap, repeat_disable;
 uniform bool woody;
 uniform float wind;
 uniform vec3 eye;
 uniform vec2 tile_size = vec2(1.0);
 varying flat vec2 tile_origin;
+varying flat float shade;
 void vertex() {
+	shade = fract(sin(dot(MODEL_MATRIX[3].xz,vec2(0.73,1.97)))*829.47);
+	if (shade>0.5) UV.x = 1.-UV.x;
+	VERTEX.x *= 0.91+0.18*shade;
 	tile_origin = tile_size.x < 1.0 ? INSTANCE_CUSTOM.xy : vec2(0.0);
-	VERTEX.x += wind * 0.06 * pow(1.0-UV.y,2.0);
+	VERTEX.x += wind * 0.025 * pow(1.0-UV.y,2.0);
 	if (eye.y > 0.5 && (woody || (tile_size.x < 1.0 && INSTANCE_CUSTOM.z > 0.5))) {
 		VERTEX = vec3(0.0);
 	} else if (eye.y > 0.5) {
@@ -22,11 +26,15 @@ void vertex() {
 	}
 }
 void fragment() {
-	vec2 coord = tile_origin + clamp(UV, vec2(0.0), vec2(0.99999)) * tile_size;
-	vec4 sample_color = texture(foliage, coord);
+	vec2 dim = tile_size * vec2(textureSize(foliage,0));
+	float footprint = max(1.0,max(length(dFdx(UV)*dim),length(dFdy(UV)*dim)));
+	float lod = min(log2(footprint),3.0);
+	vec2 margin = (0.51*exp2(ceil(lod)))/dim;
+	vec2 coord = tile_origin + clamp(UV,margin,vec2(1.)-margin) * tile_size;
+	vec4 sample_color = textureLod(foliage,coord,lod);
 	ALPHA = sample_color.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
-	ALBEDO = sample_color.rgb;
+	ALBEDO = sample_color.rgb*mix(vec3(0.85,0.93,0.98),vec3(1.10,1.02,0.87),shade);
 }
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {

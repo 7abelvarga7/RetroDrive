@@ -44,6 +44,12 @@ func pin(name: String,p: Vector2,offset: Vector2i,tint: Color) -> void:
 func _initialize() -> void:
 	var regions := Regions.new()
 	chart = Terrain.chart.duplicate()
+	for width_px in [5,3]:
+		for path: PackedVector2Array in Terrain.routes:
+			for p: Vector2 in path:
+				var q := Vector2i(((p+Terrain.HALF)/Terrain.STEP).round())
+				chart.fill_rect(Rect2i(q-Vector2i.ONE*(width_px/2),Vector2i.ONE*width_px),Color("59516a") if width_px==5 else Color("f8dfad"))
+
 	for x in range(-204,204,4):
 		var a := point(Vector2(x,-Island.coast(x)))
 		var b := point(Vector2(x,Island.south(x)))

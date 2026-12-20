@@ -27,7 +27,7 @@ func handle(game: Node, key: Key) -> void:
 		game.hud.map.resize_map(false)
 		game.audio.motor(false,0)
 	elif key in [KEY_UP,KEY_DOWN,KEY_W,KEY_S]:
-		selection = posmod(selection+(1 if key in [KEY_DOWN,KEY_S] else -1),9)
+		selection = posmod(selection+(1 if key in [KEY_DOWN,KEY_S] else -1),11)
 	elif key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D,KEY_ENTER]:
 		var step := -1 if key in [KEY_LEFT,KEY_A] else 1
 		match selection:
@@ -56,9 +56,16 @@ func handle(game: Node, key: Key) -> void:
 				if key==KEY_ENTER: game.race.open(game)
 			8:
 				if key==KEY_ENTER: game.change_family()
+			9:
+				if key==KEY_ENTER: game.arcade.open(game)
+			10:
+				if key==KEY_ENTER: game.arcade.jet(game)
 	game.hud.queue_redraw()
 
 func draw(hud: Control) -> void:
+	if hud.game.pad.layout.configuring():
+		hud.game.pad.layout.draw(hud)
+		return
 	if not report.is_empty():
 		hud.panel(Rect2(40,66,560,228),hud.INK)
 		hud.font.text(hud,Vector2(62,84),str(report.device).left(80),hud.GOLD)
@@ -73,25 +80,27 @@ func draw(hud: Control) -> void:
 		hud.font.text(hud,Vector2(62,261),"ESC   /   LEONIDA",hud.GOLD)
 		return
 	hud.draw_rect(Rect2(0,0,640,360),Color("17152db5"))
-	hud.panel(Rect2(175,31,290,276),Color("22203d"))
+	hud.panel(Rect2(175,31,290,286),Color("22203d"))
 	hud.draw_rect(Rect2(175,31,290,4),Color("55dcc3"))
 	hud.font.text(hud,Vector2(194,49),"LEONIDA",hud.CREAM,2)
 	hud.font.text(hud,Vector2(349,52),"L3  CAMERA" if hud.game.pad.active else "F4  CAMERA",hud.GOLD)
 	hud.font.text(hud,Vector2(192,74),"X   GRAND PRIX" if hud.game.pad.active else "F6   GRAND PRIX",hud.GOLD)
 	hud.font.text(hud,Vector2(320,340),"PSX CHARACTER CREATOR FREE BY HEYHEYTHERE  /  CC BY 4.0",hud.CREAM,1,true)
-	var names := ["RESUME","VSYNC","LIGHT PREVIEW","DAY CYCLE","PROFILER","LANGUAGE","WEATHER","GRAND PRIX","FAMILY DRIVE"]
-	var values := ["",MODE_NAMES[vsync],LIGHTING[time_slot],"HELD" if rate==0 else "%dX"%RATES[rate],"ON" if hud.profiler else "OFF",Language.NAMES[Language.selected],["AUTO","CLEAR","STORM"][hud.game.weather.mode],"A" if hud.game.pad.active else "ENTER",("ON" if hud.game.family else "OFF")+(" / A" if hud.game.pad.active else " / ENTER")]
+	if hud.game.atelier.accepts(hud.game.riding):
+		hud.font.text(hud,Vector2(350,74),"LB  TUNING" if hud.game.pad.active else "F8  TUNING",hud.GOLD)
+	var names := ["RESUME","VSYNC","LIGHT PREVIEW","DAY CYCLE","PROFILER","LANGUAGE","WEATHER","GRAND PRIX","MODE 2","AFTERBURN","JET RALLY"]
+	var values := ["",MODE_NAMES[vsync],LIGHTING[time_slot],"HELD" if rate==0 else "%dX"%RATES[rate],"ON" if hud.profiler else "OFF",Language.NAMES[Language.selected],["AUTO","CLEAR","STORM"][hud.game.weather.mode],"A" if hud.game.pad.active else "ENTER",("ON" if hud.game.family else "OFF")+(" / A" if hud.game.pad.active else " / ENTER"),"VIEW" if hud.game.pad.active else "F10","L3" if hud.game.pad.active else "F1"]
 	for i in names.size():
-		var y := 95+21*i
+		var y := 95+19*i
 		var tint: Color = hud.CREAM
 		if selection == i:
-			hud.draw_rect(Rect2(187,y-7,266,20),Color("58dfbf"))
+			hud.draw_rect(Rect2(187,y-6,266,18),Color("58dfbf"))
 			tint = hud.INK
 		hud.font.text(hud,Vector2(195,y),names[i],tint)
 		if i > 0:
 			hud.font.text(hud,Vector2(395,y),"< %s >"%Language.get_text(values[i]),tint,1,true)
-	hud.font.text(hud,Vector2(320,321),"Y   PERFORMANCE TEST   65 S" if hud.game.pad.active else "F7   PERFORMANCE TEST   65 S",hud.CREAM,1,true,true)
-	hud.font.text(hud,Vector2(320,289),"DPAD  ADJUST    B  RESUME" if hud.game.pad.active else "ARROWS  ADJUST     ESC  RESUME",hud.GOLD,1,true)
+	hud.font.text(hud,Vector2(320,321),"RB  CONTROLLER SETUP     Y  PERFORMANCE TEST" if hud.game.pad.active else "F2  CONTROLLER SETUP     F7  PERFORMANCE TEST",hud.CREAM,1,true,true)
+	hud.font.text(hud,Vector2(320,305),"DPAD  ADJUST    R3  TOUR HQ    B  BACK" if hud.game.pad.active else "ARROWS  ADJUST    F12  TOUR HQ    ESC  BACK",hud.GOLD,1,true)
 
 # Keep the live game paused. The disposable scene has no profile writer.
 func benchmark(g: Node,duration_usec := 15000000) -> void:

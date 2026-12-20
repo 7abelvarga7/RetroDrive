@@ -1,0 +1,21 @@
+{
+  "profile": 2,
+  "source": "AFTERBURN_BLUEPRINT sections 3-5. SI targets derived from the published throttle and curvature samples, constant deceleration and ballistic motion with 3 sticky ticks. These are not recordings from another game.",
+  "tolerance": 0.05,
+  "expected": {
+    "speed_1s_mps": 10.010,
+    "cruise_mps": 14.10,
+    "boost_cap_mps": 23.00,
+    "tank_1s": 66.7,
+    "braking_from_14_m": 2.8,
+    "coast_from_14_m": 18.66667,
+    "radius_5_m": 2.51256,
+    "radius_10_m": 4.25532,
+    "radius_15_m": 7.27273,
+    "tap_height_m": 0.78431,
+    "tap_air_s": 0.98361,
+    "held_height_m": 2.25470,
+    "held_air_s": 1.71790,
+    "ball_radius_m": 0.9125
+  }
+}

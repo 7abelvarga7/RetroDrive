@@ -34,6 +34,7 @@ func prepare(g: Node) -> void:
 	var mat: Material = g.fleet.material
 	train = g.stream.aboard
 	bars = not train and (car.category=="bike" or car.kind in ["jetski","atv"])
+	var formula: bool = not train and car.kind=="formula"
 	var air: bool = not train and car.flying
 	var boat: bool = not train and car.category=="boat"
 	var bus: bool = not train and car.kind in ["metro","bus"]
@@ -45,8 +46,9 @@ func prepare(g: Node) -> void:
 	if not train:
 		var spec: Array = g.Fleet.SPECS[car.kind]
 		width = spec[0]*0.47
-		var offset := 0.0 if bars or boat or air else minf(0.4,width*0.4)
+		var offset := 0.0 if bars or boat or air or formula else minf(0.4,width*0.4)
 		var height := clampf(spec[2]*0.8,1.03,2.1)
+		if formula: height = 0.92
 		if bars: height = 1.35
 		if boat: height = clampf(spec[2]*0.91,1.05,2.35)
 		var along := 0.24 if air or boat else -0.10
@@ -55,7 +57,25 @@ func prepare(g: Node) -> void:
 		left = -width+offset
 		right = width+offset
 	var mid := (left+right)*0.5
-	if not bars:
+	if formula:
+		# Central open cockpit, mirrors, front uprights and an LED shift strip.
+		geo.box(Vector3(0,-0.4,-0.62),Vector3(0.76,0.32,0.6),INK)
+		geo.box(Vector3(0,-0.47,-1.47),Vector3(0.26,0.17,1.66),paint,Basis(Vector3.RIGHT,-0.14))
+		for side: int in [-1,1]:
+			geo.box(Vector3(side*0.389,-0.36,-0.23),Vector3(0.12,0.32,1.52),paint)
+			geo.beam(Vector3(side*0.33,-0.28,-0.81),Vector3(side*0.63,-0.16,-0.92),0.035,INK)
+			geo.box(Vector3(side*0.63,-0.115,-0.93),Vector3(0.22,0.11,0.089),paint)
+			geo.box(Vector3(side*0.63,-0.115,-0.88),Vector3(0.198,0.085,0.018),SLATE)
+			geo.beam(Vector3(side*0.16,-0.43,-1.29),Vector3(side*0.84,-0.55,-1.71),0.047,INK)
+			for j in 12:
+				var a := Vector2.from_angle(j*TAU/12)*0.324
+				var b := Vector2.from_angle((j+1)*TAU/12)*0.324
+				var p := Vector3(side*0.86,a.x-0.56,a.y-1.71)
+				var q := Vector3(side*0.86,b.x-0.56,b.y-1.71)
+				geo.box((p+q)*0.5,Vector3(0.28,0.051,p.distance_to(q)+0.01),INK,Basis(Vector3.RIGHT,j*TAU/12+PI/12))
+		for j in 13:
+			geo.box(Vector3((j-6)*0.022,-0.14,-0.79),Vector3(0.016,0.012,0.013),CYAN if j<9 else AMBER)
+	elif not bars:
 		var open: bool = boat or (not train and car.kind in ["roadster","sunliner","convertible","coral","vela","buggy"])
 		geo.box(Vector3(mid,-0.54,-0.79),Vector3(width*2,0.49,0.51),SLATE)
 		geo.box(Vector3(mid,-0.293,-0.84),Vector3(width*2,0.047,0.65),INK)
@@ -125,7 +145,9 @@ func prepare(g: Node) -> void:
 func tick(g: Node,dt: float) -> void:
 	var speed: float = g.stream.rail_speed if train else g.riding.velocity.length()
 	var limit: float = 12.0 if train else g.riding.speed_limit
+	if not train and g.riding.dynamics: limit = g.riding.dynamics.top
 	needle.rotation.z = lerpf(2.24,-2.24,clampf(speed/limit,0,1))
 	if train: return
-	steering = lerpf(steering,g._motion(true).x,1.0-exp(-dt*12))
+	var demand: float = g.riding.steering_input if g.riding.dynamics else g._motion(true).x
+	steering = lerpf(steering,demand,1.0-exp(-dt*12))
 	wheel.rotation = Vector3(0,-steering*0.23,0) if bars else Vector3(-0.2,0,-steering*1.85)

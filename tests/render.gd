@@ -79,6 +79,52 @@ func run() -> void:
 	await create_timer(0.4).timeout
 	quit(1 if failed else 0)
 
+# Only render the synthetic guest used by this test. Keep small previews in
+# the log so we can inspect framing even on runners without artifact storage.
+func tour_views(g: Game) -> void:
+	var home := g.home
+	home.open(g)
+	await capture(g,"tour_hub")
+	# The inner viewport alone cannot detect an extra window-sized preview.
+	var window := root.get_texture().get_image()
+	var hud := g.pixels.get_texture().get_image()
+	var mismatched := 0
+	for x in range(90,240,2):
+		for y in range(152,294,2):
+			var pixel := Vector2i((x+0.5)*window.get_width()/640.0,(y+0.5)*window.get_height()/360.0)
+			var source := Vector2i((x+0.5)*hud.get_width()/640.0,(y+0.5)*hud.get_height()/360.0)
+			var diff := window.get_pixelv(pixel)-hud.get_pixelv(source)
+			if absf(diff.r)+absf(diff.g)+absf(diff.b)>0.21: mismatched += 1
+	print("Tour window mismatch ",mismatched)
+	if mismatched>100 or home.preview.view.get_parent()==g:
+		push_error("A viewport is covering the tour menu")
+		failed = true
+	home.key(g,KEY_ENTER)
+	await capture(g,"tour_book")
+	home._select(4)
+	await capture(g,"tour_park")
+	home._select(13)
+	await capture(g,"tour_glass")
+	home._select(0)
+	home.key(g,KEY_ENTER)
+	g.arcade.tick(g,1.0/60)
+	await capture(g,"tour_start")
+	g.arcade.key(g,KEY_ESCAPE)
+	g.arcade.key(g,KEY_BACKSPACE)
+	home.watch(g)
+	home._select(2)
+	home.key(g,KEY_ENTER)
+	await capture(g,"tour_streets")
+	g.race.leave(g)
+	home.watch(g)
+	home._select(24)
+	await capture(g,"tour_final")
+	home.key(g,KEY_ESCAPE)
+	home.key(g,KEY_ESCAPE)
+	if home.active or not g.scene.visible or g.race.active or g.arcade.active:
+		push_error("Unable to resume free drive after tour")
+		failed = true
+
 func grand_prix_views() -> void:
 	var g: Game = Scene.instantiate()
 	g.testing = true
@@ -86,26 +132,157 @@ func grand_prix_views() -> void:
 	root.add_child(g)
 	g.set_physics_process(false)
 	await capture(g,"family_free_drive")
+	await tour_views(g)
 	var r := g.race
 	r.open(g)
 	await capture(g,"grand_prix")
+	r.drivers.show(r)
+	r.league.naming = true
+	r.league.name_edit = "ÁRON"
+	await capture(g,"driver_name")
+	r.drivers._choose(g,r)
+	r._mode(true)
+	await capture(g,"ranked_setup")
+	r._builder()
+	r.builder.key(g,r,KEY_RIGHT)
+	r.builder.key(g,r,KEY_TAB)
+	await capture(g,"circuit_builder")
+	r.builder.key(g,r,KEY_SPACE)
+	await capture(g,"saved_custom_setup")
+	r.choice = 0
+	r.model = 0
+	r._preview()
+	g.atelier.open(g)
+	g.atelier.draft = PackedInt32Array([3,5,4,0,2,2,8,3,2,1,6])
+	g.atelier._refresh(g)
+	await capture(g,"race_tuning")
+	var cancel := InputEventKey.new()
+	cancel.keycode = KEY_ESCAPE
+	cancel.pressed = true
+	g.route_input(cancel)
 	r.amount = 5
 	r.start(g)
 	r.tick(g,0.1)
 	await capture(g,"race_grid")
 	g.view.toggle(g)
 	await capture(g,"race_cockpit")
+	g.view.cycle(g)
+	await capture(g,"chase_close")
+	g.view.cycle(g)
+	await capture(g,"chase_far")
 	g.view.toggle(g)
 	r.leave(g)
-	r.choice = 10
+	r.amount = 0
+	r.start(g)
+	r.state = r.RUN
+	var row: Dictionary = r.racers[0]
+	row.s += 6.6
+	r._pose(row)
+	r.ghost._sample(1,row.s,row.car)
+	r.ghost.reference = r.ghost.attempt
+	r.ghost._index()
+	r._grid(g)
+	r.state = r.RUN
+	r.timer = 0.90
+	row.speed = 18
+	for j in range(7):
+		row.s = -10.6+1.1*j
+		r._pose(row)
+		r.tracks.track(row.car,0.055,true)
+	row.car.sync()
+	r.ghost.tick(r,-4,0.016)
+	await capture(g,"race_ghost")
+	r.leave(g)
+	r.choice = 15
+	r.model = r.GARAGE.find("rally")
+	r._preview()
+	r.start(g)
+	g.view._select(g,2)
+	row = r.racers[0]
+	row.s = r.route.total*0.301
+	r._pose(row)
+	row.car.sync()
+	r.tick(g,0.016)
+	await capture(g,"summit_tunnel")
+	r.leave(g)
+	for id in [24,25,26,27]:
+		r.choice = id
+		r.model = r.GARAGE.find(r.Route.Book.GRID[id])
+		r._preview()
+		r.start(g)
+		g.view._select(g,2 if id in [25,26] else 0)
+		row = r.racers[0]
+		row.s = r.route.total*(0.175 if id==24 else 0.06)
+		if id==26:
+			row.s = r.route.conditions.jumps[0]*r.route.step-32
+			row.speed = 26
+		if id==27:
+			# Put the right wheels in a visible pool at speed.
+			g.view._select(g,2)
+			for k in r.route.points.size():
+				var zone: Vector3 = r.route.conditions.patches[k]
+				if zone.z>0.98:
+					row.s = k*r.route.step
+					row.lane = zone.x-0.8
+					row.speed = 35
+					break
+		r._pose(row)
+		row.car.sync()
+		r.state = r.RUN
+		r.timer = 5
+		r.tick(g,0.016)
+		await capture(g,{24:"blackwater",25:"skyline_formula",26:"caldera_ramp",27:"breakwater_spray"}[id])
+		if id!=27: r.leave(g)
+	g.view._select(g,0)
+	r.leave(g)
+	r.amount = 5
+	r.choice = r.Route.NAMES.size()
 	r._preview()
 	r.state = r.EDIT
 	r.nodes = PackedInt32Array([0,1,5,4])
 	await capture(g,"race_editor")
 	r._edit(g,KEY_Y)
+	await capture(g,"street_setup")
 	r.start(g)
 	await capture(g,"race_street")
 	r.leave(g)
+	r.input(g,cancel)
+	g.pos = Game.Terrain.Heartland.HUB[5]
+	g.stream.focus(g.pos,true)
+	g.stream.update(g,0.0)
+	g.focus = g.ground(g.pos)
+	await capture(g,"mountain_paddock")
+	g.pos = Game.Terrain.Heartland.TUNNELS[2]
+	g.facing = Vector2.RIGHT
+	g.People.pose(g.player,g.pos,g.facing,0,0)
+	g.view.toggle(g)
+	await capture(g,"pass_tunnel")
+	g.arcade.open(g)
+	await capture(g,"afterburn_menu")
+	g.arcade.key(g,KEY_F8)
+	await capture(g,"shore_garage")
+	for i in 9: g.arcade.key(g,KEY_E)
+	await capture(g,"shore_kart")
+	g.arcade.key(g,KEY_ENTER)
+	for index in [0,4,7]:
+		g.arcade.choice = index
+		g.arcade.start(g)
+		g.arcade.run.countdown = 0
+		g.arcade.run.player.v = Vector3.FORWARD*12
+		g.arcade.tick(g,1.0/60)
+		await capture(g,"afterburn_%d"%index)
+		if index==0:
+			g.arcade.key(g,KEY_F1)
+			g.arcade.tick(g,1.0/60)
+			await capture(g,"shore_run")
+		g.arcade.close_round(g)
+	g.arcade.key(g,KEY_F9)
+	await capture(g,"school")
+	g.arcade.lesson = 5
+	g.arcade.start(g)
+	g.arcade.tick(g,1.0/60)
+	await capture(g,"drift_gates")
+	g.arcade.leave(g)
 	g.free()
 
 func first_person_views() -> void:
@@ -146,19 +323,21 @@ func first_person_views() -> void:
 	g.free()
 
 func capture(game: Game,view: String) -> void:
-	if not game.race.site: game.stream.focus(game.pos,true,2 if game.layers.tall else 1)
+	if not game.arcade.active and not game.race.site: game.stream.focus(game.pos,true,2 if game.layers.tall else 1)
 	game.daylight.update(game,0.45)
 	game.focus = game.riding.position if game.race.site else game.ground(game.pos)
 	if game.layers.roof.is_finite(): game.focus.y = game.regions.TERRACE
 	if game.motor_pool.depth>0: game.focus.y = -game.motor_pool.depth
-	game.follow(0)
+	if not game.arcade.active: game.follow(0)
 	game.hud.queue_redraw()
 	for i in 5:
 		await RenderingServer.frame_post_draw
-	var img := game.pixels.get_texture().get_image()
-	if img == null or img.get_size() != Vector2i(640,360):
+	var source := game.arcade.view if game.arcade.view else game.pixels
+	var img := source.get_texture().get_image()
+	if img == null or img.get_size() != game.pixels.size:
 		failed = true
 		return
+	if game.view.active or game.arcade.view: img.resize(640,360,Image.INTERPOLATE_BILINEAR)
 	var colors := {}
 	for x in range(80,560,4):
 		for y in range(60,310,4):
@@ -185,6 +364,10 @@ func capture(game: Game,view: String) -> void:
 	print(view," palette=",colors.size()," calls=",draws)
 	DirAccess.make_dir_recursive_absolute("res://.godot/captures")
 	img.save_png("res://.godot/captures/"+view+".png")
+	if view.begins_with("tour_") and OS.get_environment("GITHUB_ACTIONS")=="true":
+		var data := Marshalls.raw_to_base64(img.save_jpg_to_buffer(0.82))
+		for pos in range(0,data.length(),3000):
+			print("frame-",view.trim_prefix("tour_")," ",data.substr(pos,3000))
 	if view in ["park","highway","modern","classics","rail_turn","vice_canopy","SOUTH_LIGHT","north_key","runway_end"]:
 		await temporal(game,view)
 

@@ -7,6 +7,7 @@ uniform float pixel_world = 0.0666667;
 uniform float dive = 0.0;
 uniform bool monochrome = false;
 uniform bool perspective = false;
+uniform float far_plane = 128.0;
 uniform vec3 haze;
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1., 1.);
@@ -27,27 +28,45 @@ void fragment() {
 	float unit = pixel_world;
 	if (perspective) {
 		// Reconstruct view-space depth from reverse-Z in the driving camera.
-		meters = 10.24/(0.08+127.92*z);
-		gap = 10.24/(vec4(0.08)+127.92*samples)-meters;
-		unit = max(0.002,meters*0.00368);
+		meters = (0.08*far_plane)/(0.08+(far_plane-0.08)*z);
+		gap = (0.08*far_plane)/(vec4(0.08)+(far_plane-0.08)*samples)-meters;
+		unit = max(0.002,meters*1.33/VIEWPORT_SIZE.y);
 	}
 	float edge = max(max(gap.x, gap.y),max(gap.z, gap.w));
 	vec2 normal_change = gap.xz + gap.yw;
-	float crease = smoothstep(1.74*unit,2.35*unit,max(normal_change.x,normal_change.y));
+	float crease = smoothstep(1.50*unit,2.80*unit,max(normal_change.x,normal_change.y));
 	vec3 color = textureLod(frame,uv,0.).rgb;
-	float rim = step(max(0.38,1.73*unit),edge);
+	float limit = max(0.38,1.73*unit);
+	float rim = smoothstep(limit*0.76,limit*1.24,edge);
+	// Resolve isolated high-contrast samples before drawing the ink edge.
+	// Keep the HUD and letters outside this pass.
+	vec3 a = textureLod(frame,uv+vec2(px.x,0.),0.).rgb;
+	vec3 b = textureLod(frame,uv-vec2(px.x,0.),0.).rgb;
+	vec3 c = textureLod(frame,uv+vec2(0.,px.y),0.).rgb;
+	vec3 d = textureLod(frame,uv-vec2(0.,px.y),0.).rgb;
+	vec3 avg = (a+b+c+d)*0.25;
+	float contrast = smoothstep(0.055,0.32,length(color-avg));
+	float isolated = 1.0-smoothstep(0.12,0.7,length(a-b)+length(c-d));
+	color = mix(color,avg,contrast*(0.10+0.32*isolated));
+	// Avoid drawing an opaque black contour on isolated depth noise.
+	float surround = min(min(gap.x,gap.y),min(gap.z,gap.w));
+	float isolated_depth = smoothstep(1.25*unit,4.0*unit,surround);
+	rim *= 1.0-isolated_depth*0.76;
+	crease *= 1.0-isolated_depth*0.75;
 	if (perspective) {
 		// Ignore the continuous depth gradient on roads leading to the horizon.
 		float fold = max(normal_change.x,normal_change.y);
-		rim = smoothstep(unit*3.0,unit*6.0,min(edge,fold));
-		crease *= 1.0-smoothstep(22.0,54.0,meters);
+		rim = smoothstep(unit*2.7,unit*6.4,min(edge,fold));
+		rim *= (1.0-isolated_depth*0.85)*0.55*(1.0-smoothstep(5.0,33.0,meters));
+		crease *= 0.31*(1.0-smoothstep(4.0,23.0,meters));
+		color = mix(color,avg,0.22+0.42*smoothstep(8.,42.,meters));
 	}
 	color = mix(color,vec3(0.085,0.065,0.153),max(0.92*rim,0.62*crease));
 	if (perspective) {
 		vec3 mist = mix(vec3(0.66,0.81,0.90),vec3(1.,0.59,0.51),haze.y);
 		mist = mix(mist,vec3(0.10,0.09,0.22),haze.x);
 		mist = mix(mist,vec3(0.47,0.51,0.61)*(1.0-haze.x*0.70),haze.z*0.7);
-		float density = smoothstep(27.0-haze.z*12.,119.0-haze.z*28.,meters);
+		float density = smoothstep(27.0-haze.z*12.,119.0-haze.z*28.,meters*128.0/far_plane);
 		if (z < 0.000001) {
 			float horizon = abs((INV_VIEW_MATRIX*vec4(normalize((INV_PROJECTION_MATRIX*vec4(uv*2.0-1.0,1.0,1.0)).xyz),0.0)).y);
 			density = 1.0-smoothstep(0.015,0.34,horizon);

@@ -25,6 +25,21 @@ func setup(parent: Node) -> void:
 	map.setup(parent)
 
 func _draw() -> void:
+	if game.home.active:
+		map.visible = false
+		self_modulate.a = 1.0
+		game.home.draw(self)
+		return
+	if game.arcade.active:
+		map.visible = false
+		self_modulate.a = 1.0
+		game.arcade.board.draw(self,game.arcade)
+		return
+	if game.atelier.active:
+		map.visible = false
+		self_modulate.a = 1.0
+		game.atelier.draw(self)
+		return
 	if game.race.active:
 		map.visible = false
 		self_modulate.a = 1.0
@@ -63,17 +78,46 @@ func _draw() -> void:
 	if map.large and map.visible:
 		draw_rect(Rect2(0,0,640,360),Color(0.05,0.035,0.13,0.7))
 		font.text(self,Vector2(320,10),"LS  CURSOR   RS  PAN   LB/RB  ZOOM   A  GPS   X  CLEAR   Y  MAP   DOWN  FILTER   B  CLOSE" if game.pad.active else "SPACE  KEY LENTO   WHEEL  ZOOM   ARROWS  PAN   CLICK  GPS   V  FILTER   M  CLOSE",GOLD,1,true)
-		font.text(self,Vector2(320,342),game.objective(),CREAM,1,true)
+		if not game.family:
+			font.text(self,Vector2(320,342),game.objective(),CREAM,1,true)
 		return
+	if game.family and game.life.gps.is_finite(): _navigator()
+	if game.tour_drive.driving(game):
+		game.hot.draw(self)
+		game.tour_drive.draw(self)
+		return
+	var outer := preload("res://world/heartland.gd")
+	if outer.outside(game.pos) and game.life.inside=="" and game.outcome=="":
+		var park: int = game.stream.venue_id
+		var region: String = outer.DISTRICTS[outer.zone(game.pos)]
+		if park>=0:
+			region = game.race.Route.NAMES[park]+"  /  "+("START + X" if game.pad.active else "F6")+"  GRAND PRIX"
+		if park>=0: region += "    "+("START + L3  JET RALLY" if game.pad.active else "F1  JET RALLY")
+		panel(Rect2(10,246,region.length()*6+12,14),INK)
+		font.text(self,Vector2(16,251),region,GOLD if park<0 else Color("72ebd1"))
+	game.hot.draw(self)
+	var rally: RefCounted = game.arcade.tour
+	if game.home.at_pin(game):
+		var title: String = game.home._name(rally.ORDER[game.home.pinned])+"   /   "+("START + R3" if game.pad.active else "F12")+game.home.t("   WORLD TOUR","   VILÁGTÚRA")
+		panel(Rect2(10,226,title.length()*6+12,16),INK)
+		font.text(self,Vector2(16,231),title,GOLD)
+	elif rally.pinned(game) and game.pos.distance_squared_to(game.life.gps)<55*55:
+		var title: String = rally.TITLES[rally.index]+"   /   "+("START + L3" if game.pad.active else "F1")+"   JET RALLY"
+		panel(Rect2(10,226,title.length()*6+12,16),INK)
+		font.text(self,Vector2(16,231),title,GOLD)
 	if game.family:
-		panel(Rect2(10,9,119,23),INK)
-		font.text(self,Vector2(70,17),"FAMILY DRIVE",GOLD,1,true)
-		var tip := "Y  ENTER     START + X  GRAND PRIX" if game.pad.active else "E  ENTER     F6  GRAND PRIX"
+		var tip := "WALK TO A STOPPED CAR"
+		var car: Car = null if game.riding else game.nearest()
+		if car:
+			tip = ("Y   " if game.pad.active else "E   ")+(Language.get_text("ENTER %s")%Language.get_text(car.kind)).to_upper()
+		if not game.riding:
+			tip = Language.get_text(tip)+("    START + X  GRAND PRIX" if game.pad.active else "    F6  GRAND PRIX")
 		if game.riding:
 			tip = "Y  EXIT    RT/LT  DRIVE    A  BRAKE" if game.pad.active else "E  EXIT    W/S  DRIVE    SPACE  BRAKE"
 			panel(Rect2(496,9,134,28),INK)
 			font.text(self,Vector2(564,16),"%d KM/H"%roundi(game.riding.velocity.length()*3.6),CREAM,2,true)
-		panel(Rect2(183,328,274,24),INK)
+		var w := maxi(274,tip.length()*6+14)
+		panel(Rect2(320-w*0.5,328,w,24),INK)
 		font.text(self,Vector2(320,336),tip,CREAM,1,true)
 		return
 	if game.outcome != "":
@@ -125,11 +169,52 @@ func panel(rect: Rect2,color: Color) -> void:
 	draw_rect(rect.grow(2),INK)
 	draw_rect(rect,color)
 
+func _navigator() -> void:
+	var total := map.gps_distance()
+	var nav := map.guidance
+	var hu := Language.selected==1
+	var wrong := game.riding!=null and not map.direct and nav.wrong_way(game.riding.velocity)
+	var aim := 0.0
+	var caption := "GPS"
+	var tint := Color("7bfbe1")
+	var distance := total
+	if total<8:
+		caption = "CÉL" if hu else "ARRIVED"
+	elif wrong:
+		caption = "FORDULJ MEG" if hu else "TURN BACK"
+		aim = PI
+		tint = GOLD
+	elif not map.direct and nav.next>=0:
+		aim = nav.turn
+		distance = nav.metres
+		caption = ("JOBBRA" if hu else "RIGHT") if aim>0 else ("BALRA" if hu else "LEFT")
+		if absf(aim)>2.35: caption = "HAJTŰ" if hu else "HAIRPIN"
+		if distance<25: tint = GOLD
+	elif map.directions.size()<2: caption = "ÚTVONAL NINCS" if hu else "NO ROAD ROUTE"
+	else: caption = "CÉL" if hu else "DESTINATION"
+	# Keep route guidance above the lap timer and event prompts.
+	var y := 169 if game.family or game.home.at_pin(game) or game.arcade.tour.pinned(game) else 216
+	panel(Rect2(11,y,127,30),Color("19182dee"))
+	draw_rect(Rect2(11,y,3,30),tint)
+	var center := Vector2(32,y+15)
+	if total<8: draw_circle(center,7,tint,false,3)
+	else:
+		var head := Vector2.UP.rotated(aim)
+		var start := center+Vector2.DOWN*(3 if head.y<0.5 else -5)
+		var end := start+head*9
+		draw_line(start+Vector2.DOWN*7,start,tint,3)
+		draw_line(start,end,tint,3)
+		draw_colored_polygon(PackedVector2Array([end+head*5,end+head.orthogonal()*5-head*2,end-head.orthogonal()*5-head*2]),tint)
+	font.text(self,Vector2(50,y+5),caption,tint)
+	font.text(self,Vector2(50,y+18),nav.distance(distance),CREAM)
+	if not game.family and not map.direct and nav.next>=0 and not wrong and total>8:
+		font.text(self,Vector2(104,336),"GPS  "+nav.distance(total),Color("7bfbe1"),1,false,true)
+
 func status() -> void:
 	if game.stream.town_name!="":
 		font.text(self,Vector2(12,254),game.stream.town_name,GOLD,1,false,true)
 	if game.life.gps.is_finite():
-		font.text(self,Vector2(104,336),"GPS  %d M"%roundi(map.gps_distance()),Color("7bfbe1"),1,false,true)
+		_navigator()
 	var title := Language.get_text(game.objective())
 	panel(Rect2(10,10,title.length()*6+14,19),INK)
 	font.text(self,Vector2(17,16),title,CREAM)
@@ -149,7 +234,8 @@ func status() -> void:
 	font.text(self,Vector2(630-money.length()*12,25),money,Color("b6f688"),2,false,true)
 	var name_label := Language.get_text(Combat.NAMES[game.combat.slot])
 	if game.riding:
-		name_label = "%s %d%%" % [Language.get_text(game.riding.kind),ceili(game.riding.health)]
+		var vehicle_title: String = game.riding.shore_setup.spec[1].to_upper() if game.riding.shore_setup else Language.get_text(game.riding.kind)
+		name_label = "%s %d%%" % [vehicle_title,ceili(game.riding.health)]
 		font.text(self,Vector2(514,78),"%3d KM/H"%roundi(game.riding.velocity.length()*3.6),Color("64e5cb"))
 	elif game.sandbox.crouch and not game.stream.aboard and game.life.inside=="":
 		var button := "RB" if game.pad.active else "C"
@@ -208,7 +294,7 @@ func screen_point(at: Vector3) -> Vector2:
 		if relative.z>=-camera.near:
 			var side := Vector2(relative.x,maxf(relative.z,0.1))
 			return Vector2(320,180)+side.normalized()*640
-	return camera.unproject_position(at)
+	return camera.unproject_position(at)/game.view.factor
 
 func guide() -> void:
 	var goal: Vector2 = game.goal()
@@ -294,7 +380,10 @@ func guide() -> void:
 	prompt = pad_prompt(Language.get_text(prompt))
 	if shared:
 		var direct := Language.get_text("F   ENTER %s") % Language.get_text(nearby.kind).to_upper()
-		prompt += "    "+pad_prompt(direct)
+		if game.pad.active:
+			if prompt.begins_with("Y ") or prompt.begins_with("Y:"): prompt = "LEFT"+prompt.substr(1)
+			prompt += "    Y"+pad_prompt(direct).substr(1)
+		else: prompt += "    "+direct
 	if prompt != "":
 		panel(Rect2(313-prompt.length()*3,327,prompt.length()*6+14,19),INK)
 		font.text(self,Vector2(320,333),prompt,CREAM,1,true)

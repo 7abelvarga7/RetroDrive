@@ -1,9 +1,16 @@
 extends RefCounted
 const Terrain := preload("res://world/terrain.gd")
-var graph := AStar2D.new()
+# All sessions use the same static Terrain network. Search is synchronous
+# on the game thread. No per-trip or per-save information is kept here.
+static var _network: AStar2D
+var graph: AStar2D
 var ids := {}
 
 func _init() -> void:
+	if _network:
+		graph = _network
+		return
+	graph = AStar2D.new()
 	# Keep road junctions exactly, decimate the splines between them.
 	for path: PackedVector2Array in Terrain.routes:
 		var last := -1
@@ -26,8 +33,14 @@ func _init() -> void:
 	for center: Vector2 in [Vector2(576,0),Vector2(-576,0),Vector2(50,-512),Vector2(50,-1100)]:
 		_grid(center,[-128,0,128],[-128,0,128])
 	_grid(Vector2.ZERO,[-150,-50,50,150],[-60,0,60])
+	for path: PackedVector2Array in Terrain.frontier.roads:
+		var previous := -1
+		for i in path.size():
+			if i%4==0 or path[i]==path[i].round() or i==path.size()-1: previous = _node(path[i],previous)
 	for p: Vector2 in Terrain.towns.values():
 		_grid(p,[-55,0,55],[-55,0,55])
+	_network = graph
+	ids.clear()
 
 func _node(p: Vector2,previous: int) -> int:
 	var slot := Vector2i(p.round())

@@ -15,6 +15,32 @@ var lamps := {}
 var trees := {}
 var lots: Array[Vector3] = []
 var style := 0
+var permanent := false
+var marker: MeshInstance3D
+var base_y := 0.0
+var roofs: Node3D
+var barriers := {}
+
+func _solid(p: Vector2,angle: float,w: float,d: float) -> void:
+	var xf := Transform2D(angle,p)
+	var shape := Rect2(-w/2,-d/2,w,d)
+	var box := (xf*shape).grow(2.4)
+	var entry := [xf.affine_inverse(),shape]
+	for x in range(floori(box.position.x/12),floori(box.end.x/12)+1):
+		for z in range(floori(box.position.y/12),floori(box.end.y/12)+1):
+			var k := Vector2i(x,z)
+			if not barriers.has(k): barriers[k] = []
+			barriers[k].append(entry)
+
+func blocks(at: Vector2,radius: float) -> bool:
+	var p := at-Vector2(position.x,position.z)
+	var k := Vector2i((p/12).floor())
+	if not barriers.has(k): return false
+	for entry: Array in barriers[k]:
+		var local: Vector2 = entry[0]*p
+		var shape: Rect2 = entry[1]
+		if local.distance_squared_to(local.clamp(shape.position,shape.end))<radius*radius: return true
+	return false
 
 static func xyz(p: Vector2,h := 0.0) -> Vector3:
 	return Vector3(p.x,h,p.y)
@@ -27,7 +53,8 @@ func _surface(a: float,b: float,x: float,y: float,h: float,color: Color) -> void
 	geo.face(xyz(start+da*x,h),xyz(start+da*y,h),xyz(end+db*y,h),xyz(end+db*x,h),color)
 
 func _block(p: Vector2,y: float,w: float,h: float,d: float,c: Color,angle := 0.0,taper := 1.0) -> void:
-	geo.box(xyz(p,y),Vector3(w,h,d),c,Basis(Vector3.UP,-angle),Vector2.ONE*taper)
+	geo.box(xyz(p,y+base_y),Vector3(w,h,d),c,Basis(Vector3.UP,-angle),Vector2.ONE*taper)
+	if (permanent or h>1.55) and y-h*0.5<0.24 and y+h*0.5>0.34: _solid(p,angle,w,d)
 
 func _start() -> void:
 	var width := route.width
@@ -50,6 +77,7 @@ func _start() -> void:
 		_block(p+side*(i-4)*0.85,5.98,0.9,0.48,0.56,LIGHT if i%2 else accent,a)
 
 func _rail(a: float,b: float,side: int,index: int) -> void:
+	if permanent and side<0 and a<18: return
 	var x := (route.width+0.48)*side
 	var u := route.at(a)+route.side(a)*x
 	var v := route.at(b)+route.side(b)*x
@@ -133,9 +161,9 @@ func _landmark(p: Vector2,a: float) -> void:
 					for x in [-4.7,4.7]: _block(bin+d*x,1.27+j*2.56,0.13,2.52,2.65,STEEL,a)
 		7:
 			# Illuminated midway wheels with hanging cars and angled supports.
-			var center := xyz(p,9.7)
+			var center := xyz(p,9.7+base_y)
 			for sign_id: int in [-1,1]:
-				geo.beam(xyz(p+d*4*sign_id),center,0.49,accent)
+				geo.beam(xyz(p+d*4*sign_id,base_y),center,0.49,accent)
 			for i in 16:
 				var v := Vector2.from_angle(i*TAU/16)*7
 				var w := Vector2.from_angle((i+1)*TAU/16)*7
@@ -145,7 +173,7 @@ func _landmark(p: Vector2,a: float) -> void:
 				geo.box(rim-Vector3.UP*0.45,Vector3(1.13,1.09,1.28),accent if i%2 else GLASS)
 		9:
 			_block(p,10,1.48,20,1.48,WHITE,a,0.51)
-			var hub := xyz(p,20)
+			var hub := xyz(p,20+base_y)
 			for i in 3:
 				var v := Vector2.from_angle(i*TAU/3+a)*9
 				geo.beam(hub,hub+xyz(d*v.x,v.y),0.49,WHITE)
@@ -153,6 +181,7 @@ func _landmark(p: Vector2,a: float) -> void:
 				_block(p+d*(i-1.5)*2.5+n*3,1.04,2.35,0.23,4,GLASS,a)
 
 func _free(p: Vector2,r: float) -> bool:
+	if absf(p.x-10)<13+r and p.y<0: return false
 	if not route.clear_of_road(p,r): return false
 	for lot in lots:
 		if p.distance_squared_to(Vector2(lot.x,lot.z))<(lot.y+r)*(lot.y+r): return false
@@ -160,7 +189,7 @@ func _free(p: Vector2,r: float) -> bool:
 	return true
 
 func _grounds() -> void:
-	var area := route.bounds.grow(180)
+	var area := route.bounds.grow(62 if permanent else 180)
 	_block(area.get_center(),-0.18,area.size.x,0.32,area.size.y,Color(route.GROUND[style]))
 	for i in range(0,int(route.total),17):
 		for sign_id: int in [-1,1]:
@@ -178,14 +207,24 @@ func _grounds() -> void:
 				var at := route.at(i)+n*rng.randf_range(11,42)+d*rng.randf_range(-8,8)
 				if not _free(at,2.4): continue
 				var kind: String = SPECIES[style] if j!=2 else ("pine" if style==5 else "leaf")
+				kind += ":"+str((j+i)%3)
 				if not trees.has(kind): trees[kind] = []
 				var size := rng.randf_range(4.5,9.1) if style!=2 else rng.randf_range(2.6,4.1)
+				_solid(at,0.0,0.46,0.46)
 				trees[kind].append(Transform3D(Basis(Vector3.UP,i*1.0).scaled(Vector3.ONE*size),xyz(at)))
 			if i%34==0 and _free(p+n*2,2.5):
 				for j in 5: _block(p+n*2+d*(j-2)*0.87,0.5,0.9,1,1.2,Color("529359"),d.angle(),0.74)
 
 func build(g: Node,track: Route) -> void:
 	route = track
+	if track.competition:
+		roofs = Node3D.new()
+		add_child(roofs)
+		roofs.visible = g.view.active
+		accent = Color(route.ACCENT[route.index])
+		rng.seed = 7510+route.index+route.scenery_seed*5303
+		preload("res://racing/landscape.gd").new().build(self,g.street_material)
+		return
 	style = route.index%10
 	accent = Color(route.ACCENT[style])
 	rng.seed = 7510+style
@@ -204,6 +243,21 @@ func build(g: Node,track: Route) -> void:
 		if i%2==0:
 			for side in [-1,1]: _rail(a,minf(route.total,b+route.step),side,i/2)
 	_start()
+	if permanent:
+		# A single non-colliding timing marker follows the next sector.
+		var sign := Geo.new()
+		for j in [-1,1]:
+			var edge: float = j*(w-0.7)
+			sign.box(Vector3(0,1.1,edge),Vector3(0.22,2.1,0.22),Color("5af9c7"))
+			for dx in [-2,0,2]:
+				sign.beam(Vector3(dx-1,0.13,j*1.35),Vector3(dx,0.13,0),0.19,Color("65ffe5"))
+		marker = MeshInstance3D.new()
+		marker.mesh = sign.build(g.street_material)
+		marker.hide()
+		add_child(marker)
+		_block(Vector2(10,-8),0.015,13.7,0.04,3,Color("515366"))
+		_block(Vector2(5,-145),0.019,26,0.045,19,Color("797381"))
+		for i in 5: _block(Vector2(-5+i*3.4,-143),0.05,0.12,0.012,6.1,WHITE)
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = geo.build(g.street_material)
 	add_child(mesh)
